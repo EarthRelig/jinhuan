@@ -197,3 +197,47 @@ article.on-cover{padding:0;max-width:none}
 .role-options button{font-size:16px;padding:7px 14px}
 .role-stats{font-size:14px}
 }
+
+.wager{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;padding:8px 12px;margin-top:10px;background:linear-gradient(110deg,#30291d,#191c1e);border:1px solid #715b38;border-radius:6px;font-size:14px}
+.wager.raised{background:linear-gradient(110deg,#492024,#21191b);border-color:#dd9568}
+.wager p{flex:1 1 230px;color:#d6c7ad;font-size:13px}
+.wager button{color:#ffe0a3;border-color:#a47c43;white-space:nowrap}
+.wager button.primary{color:#251c11}
+.coins{display:inline-flex;gap:4px;margin-left:10px}
+.coin{display:grid;place-items:center;border-radius:50%;width:23px;height:23px;background:#f2cf8b;color:#382814;box-shadow:inset 0 0 0 2px #b1884f;font:700 13px SimSun,serif}
+.coin.miss{background:#663237;color:#ffdbce;box-shadow:inset 0 0 0 2px #ab6555}
+.card.fate{border-color:#ad8953;background:linear-gradient(135deg,#352e20,#1b2020)}
+.card.fate small{color:#ecca8e}
+@media(max-width:700px){.wager{justify-content:space-between;gap:6px;padding:8px;font-size:13px}.wager p{order:3;flex-basis:100%}.wager button{padding:5px 7px;font-size:13px}}
+
+.fury{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;border:1px solid #92493a;border-radius:6px;padding:10px 12px;margin-block:10px;background:linear-gradient(110deg,#411f21,#1f1719);font-size:13px}
+.fury b{color:#ffac87}.fury p{flex:1 1 155px;color:#efc9b2;font-size:13px}
+.fury button{border-color:#b96751;background:#592623;color:#ffdec5}
+.rage-meter{display:flex;gap:3px;margin-top:5px}
+.rage-meter i{background:#110d0d;height:7px;flex:1}
+.rage-meter i:nth-child(4n+5){margin-left:4px}
+.rage-meter i.lit{background:#fa704a;box-shadow:0 0 6px #ed563b70}
+.upcoming{border-top:1px solid var(--line);padding:16px 0;margin-top:20px}
+.upcoming>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px}
+.upcoming p{font-size:13px}.upcoming b{display:block;color:#dfc79d;margin-bottom:4px}
+@media(max-width:540px){.fury button{font-size:13px;padding:6px 9px}.fury p{order:3;flex-basis:100%}.role-options{padding-right:72px;gap:6px}.role-options button{padding:6px 9px}}
+
+.chips{display:inline-flex;align-items:center;gap:.3em;color:#f2c66f;white-space:nowrap;vertical-align:middle;font-variant-numeric:tabular-nums}
+.chips::before{content:"";width:1.2em;height:1.2em;flex:none;background:center/contain no-repeat url('./chip.svg')}
+
+.bankroll{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:10px;padding:8px 12px;border:1px solid #4c7779;border-radius:6px;background:#14272a}
+.bankroll small{color:#a5c7c5;letter-spacing:0}
+.bankroll>div{margin-left:auto;display:flex;gap:6px}
+.bankroll button{font-size:13px;color:#aaefe4;border-color:#447671;background:#173534;padding:6px 9px}
+.tokens{display:inline-flex;align-items:center;gap:7px;color:#91e4d5;font-variant-numeric:tabular-nums}
+.tokens:before{content:"";width:15px;height:15px;border:3px dashed #c6ffed;border-radius:50%;background:#11665f;box-shadow:inset 0 0 0 2px #13625c,inset 0 0 0 3px #9edace}
+.bankroll+.wager{margin-top:4px}
+@media(max-width:540px){.bankroll{justify-content:space-between;padding:7px 9px}.bankroll>div{width:100%}.bankroll button{flex:1;padding:5px 2px}}
+
+.wager button.raise-low{color:#ffafa1;border-color:#b35848}
+.wager button.raise-high{color:#a4efbe;border-color:#569e7b}
+.venom{color:#a9e591;margin:5px 0 0}
+.malice{color:#e1bafa;border-left:3px solid #ad7ac9;padding:4px 9px;margin:8px 0;background:#321f3b80}
+.card.cursed{border-color:#a97ac7;background:linear-gradient(135deg,#3b2345,#211c2a)}
+.card.cursed small{color:#e1bafa}
+details+h3{margin-top:20px}

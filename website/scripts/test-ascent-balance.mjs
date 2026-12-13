@@ -1,9 +1,9 @@
 // Matched, deterministic stress tests. The probe simulates each legal play once.
 // Its scores compare builds under the same policy; they aren't human win rates.
 import assert from 'node:assert/strict'
-import {fatigueDamage,canRemove,act,create,eventAllowed,playable,intent,cards,relics,card,actualCost,curseDamage} from '../public/ascent/game.js'
+import {cardIds,incoming,canRemove,act,create,eventAllowed,playable,cards,relics,card,actualCost} from '../public/ascent/game.js'
 import {keepers} from '../public/ascent/keepers.js'
-import {schools,schoolOf} from '../public/ascent/expansion.js'
+import {upgraded,builds,schoolOf} from '../public/ascent/expansion.js'
 
 const runs=Number(process.env.ASCENT_SAMPLES||16)
 const decks=[
@@ -14,7 +14,6 @@ const decks=[
 const all=decks.map(d=>[100,0,101,1,1,2,...d])
 const neutral=process.env.ASCENT_MIX?[100,5,76,87,82,96,1,101,2,3,4,12,33]:[100,0,0,1,101,1,2,4,10,12,33,37,57]
 const lost=s=>s.phase==='lost'
-const incoming=s=>s.fight.poison>=s.fight.hp?0:fatigueDamage(s)+curseDamage(s)+(s.fight.stun?0:Math.max(0,(intent(s).attack||0)-s.fight.block))
 function value(s){
   if(lost(s))return -10000
   if(s.phase!=='battle')return 10000+s.hp
@@ -29,7 +28,7 @@ function choose(s){
   for(const [i,id] of s.fight.hand.entries()){
     if(tried.has(id)||!playable(s,id))continue
     tried.add(id)
-    const t={...s,log:[],items:[...s.items],trophies:[...s.trophies],fight:{...s.fight,triggered:{...s.fight.triggered},hand:[...s.fight.hand],pile:[...s.fight.pile],discard:[...s.fight.discard]}}
+    const t={...s,log:[],items:[...s.items],trophies:[...s.trophies],fight:{...s.fight,haunts:[...s.fight.haunts],triggered:{...s.fight.triggered},hand:[...s.fight.hand],pile:[...s.fight.pile],discard:[...s.fight.discard]}}
     act(t,'play',i)
     const cost=actualCost(s,id)
     const score=(value(t)-value(s))/(1+(cost==='X'?s.fight.energy:cost)*.34)
@@ -51,8 +50,8 @@ function fight(s){
   assert.notEqual(s.phase,'battle','stalled '+JSON.stringify(s.room))
   return {win:Number(!lost(s)),score:Math.round((hp-s.hp)*-1+100*(1-f.hp/max)),turns:f.turn}
 }
-const init=(seed,deck)=>{
-  const s=create(Math.imul(seed+577,2654435761)>>>0)
+const init=(seed,deck,role='gambler')=>{
+  const s=create(Math.imul(seed+577,2654435761)>>>0,role)
   s.cash=55;s.deck=deck.slice()
   return s
 }
@@ -64,9 +63,26 @@ function report(label,rows){
   const sorted=rows.sort((a,b)=>a[2]-b[2])
   console.log(label,'lowest / highest [name, win%, score, turns]',JSON.stringify(sorted.length<=10?sorted:[...sorted.slice(0,5),...sorted.slice(-5)]))
 }
+if(process.env.ASCENT_CURSES){
+  const candidates=[[],[96],[97],[98],[99],[96,97],[98,99],[96,97,98,99]]
+  for(const [name,deck] of [['通用',neutral],...all.map((d,i)=>[builds[i],i===7?d.slice(0,-2):d])]){
+    for(const added of candidates){
+      const trials=[]
+      for(let seed=0;seed<runs;seed++)for(const k of keepers){
+        const s=init(seed+Number(process.env.ASCENT_OFFSET||100),[...deck,...added])
+        s.hp=48;s.floor=20
+        s.route[19]=[{kind:'boss',keeper:k.id,id:14+k.id}]
+        act(s,'enter')
+        trials.push(fight(s))
+      }
+      console.log(name,added.join('+')||'无',trials.length,stats(trials))
+    }
+  }
+  process.exit(0)
+}
 const bosses=keepers.map(()=>[]),groups=all.map(()=>[])
 for(const k of keepers)for(const [i,deck] of all.entries())for(let seed=0;seed<runs;seed++){
-  const s=init(seed,deck)
+  const s=init(seed+Number(process.env.ASCENT_OFFSET||0),deck)
   s.hp=48
   s.floor=20
   s.route[19]=[{kind:'boss',keeper:k.id,id:14+k.id}]
@@ -76,13 +92,32 @@ for(const k of keepers)for(const [i,deck] of all.entries())for(let seed=0;seed<r
   groups[i].push(result)
 }
 report('Boss matchup',bosses.map((arr,i)=>[keepers[i].name,...stats(arr)]))
-report('Deck matchup',groups.map((arr,i)=>[schools[i],...stats(arr)]))
+report('Deck matchup',groups.map((arr,i)=>[builds[i],...stats(arr)]))
+if(process.env.ASCENT_MATCHUPS){
+  for(const count of [0,1,2,3,4]){
+    const trials=[]
+    for(const k of keepers)for(let seed=0;seed<runs;seed++){
+      const s=init(seed+Number(process.env.ASCENT_OFFSET||0),[...all[7].slice(0,-2),...[96,97,98,99].slice(0,count)])
+      s.hp=48;s.floor=20
+      s.route[19]=[{kind:'boss',keeper:k.id,id:14+k.id}]
+      act(s,'enter')
+      trials.push(fight(s))
+    }
+    console.log('Curse count',count,trials.length,stats(trials))
+  }
+  process.exit(0)
+}
 function compare(pool,category){
   return pool.map((e,i)=>{
     const trials=[]
     for(let seed=0;seed<runs*4;seed++){
-      const s=init(seed,neutral)
-      if(category==='card')s.deck.push(i)
+      // 狂战士专属牌必须在可使用血怒的职业上测，混合牌组也只取本职业能用的牌。
+      const role=category==='card'&&card(cardIds[i]).owner||'gambler'
+      const s=init(seed,neutral.map(id=>card(id).owner&&card(id).owner!==role?0:id),role)
+      if(category==='card'){
+        s.deck.push(cardIds[i])
+        assert.ok(s.deck.every(id=>!card(id).owner||card(id).owner===role))
+      }
       if(category==='relic'&&i>0)s.items.push(i)
       if(category==='gift')s.trophies.push(i)
       s.cash=[0,25,55,100][seed%4]
@@ -97,7 +132,7 @@ function compare(pool,category){
 report('Card vs 52D',compare(cards,'card'))
 report('Relic vs 52D',compare(relics,'relic'))
 report('Gift vs 52D',compare(keepers,'gift'))
-const totals=schools.map((school,idx)=>{
+const totals=builds.map((school,idx)=>{
   let passed=0,second=0,win=0,final=0
   for(let seed=0;seed<runs*8;seed++){
     const s=create(Math.imul(seed+986,2654435761)>>>0)
@@ -124,8 +159,8 @@ const totals=schools.map((school,idx)=>{
           if(s.floor===20)second++
           act(s,'ascend');break
         case 'event':act(s,eventAllowed(s,0)||eventAllowed(s,1)?'event':'leave',eventAllowed(s,0)&&seed%3===0?0:eventAllowed(s,1)?1:0);break
-        case 'rest':act(s,s.hp>s.max-17&&s.deck.some(id=>id<100)?'upgrade':'rest');break
-        case 'upgrade':act(s,'choose',s.deck.findIndex(id=>id<100));break
+        case 'rest':act(s,s.hp>s.max-17&&s.deck.some(id=>!upgraded(id))?'upgrade':'rest');break
+        case 'upgrade':act(s,'choose',s.deck.findIndex(id=>!upgraded(id)));break
         case 'remove':act(s,'choose',s.deck.findIndex((_,i)=>canRemove(s,i)));break
         default:assert.fail(s.phase)
       }

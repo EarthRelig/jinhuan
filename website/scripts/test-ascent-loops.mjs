@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import {act,create,restore,card,playable,fatigueDamage,fatigueStart} from '../public/ascent/game.js'
+import {cardIds,act,create,restore,card,playable,fatigueDamage,fatigueStart} from '../public/ascent/game.js'
 
-function start(deck,items=[],trophies=[],seed=5){
-  const s=create(seed)
+function start(deck,items=[],trophies=[],seed=5,role='gambler'){
+  const s=create(seed,role)
   s.deck=deck.slice()
   s.items.push(...items)
   s.trophies=trophies.slice()
@@ -70,11 +70,13 @@ function play(s,i){
   assert.ok(s.hp>=0&&s.hp<=s.max&&s.cash>=0)
   if(s.phase==='lost')return
   assert.equal(f.used,used+1)
+  assert.ok(f.energy+f.paid<=10&&f.block<=28&&f.turnShuffles<=2&&f.fury<=12&&(f.healed||0)<=10)
   assert.ok(f.used<=24&&f.hand.length<=12&&f.energy>=0&&f.block>=0)
   assert.deepEqual(contents(f),expected.sort((a,b)=>a-b))
   if(s.phase==='battle'){
-    assert.ok(s.hp<=hp+(c.type==='pulse'?c.v:c.type==='siphon'?3:0))
-    assert.ok(s.cash<=cash+(c.type==='tip'?5:0))
+    assert.ok(s.hp<=hp+(c.type==='pulse'?c.v:c.type==='siphon'?3:c.type==='bandage'?5:0))
+    assert.equal(s.cash,cash)
+    assert.ok(f.chips>=0&&f.chips<=(s.role==='gambler'?30:0))
   }
   // 回能只能来自一次性牌或每个触发点的一次奖励。
   const grant=['bet','debt','price'].includes(c.type)?c.v:0
@@ -87,31 +89,41 @@ function play(s,i){
 // 同时装备多个抽牌、洗牌、弃牌与能量触发器，覆盖超出正常掉落的极端组合。
 const gear=[6,9,23,26,27,30,36,37,40,45,46,48,53,63,66,71,73,74,77]
 const tokens=[0,4,10,18,20,33,39]
-for(let a=0;a<100;a++)for(let b=0;b<100;b++){
-  const s=start([a,b,4,62,66,81,96,97,99],gear,tokens,100*a+b)
+let pairs=0
+const variants=cardIds.flatMap(id=>[id,id+100])
+for(const role of ['gambler','berserker'])for(const a of variants)for(const b of variants){
+  if([a,b].some(id=>card(id).owner&&card(id).owner!==role))continue
+  pairs++
+  const s=start([a,b,4,62,66,81,96,97,99],gear,tokens,400*a+b,role)
   const f=s.fight
   f.hand=[a,b,4,62,66,81,96,97,99];f.pile=[]
   f.energy=6
+  if(role==='gambler')f.chips=12
   play(s,0)
   if(s.phase==='battle'&&f.hand.includes(b)&&playable(s,b))play(s,f.hand.indexOf(b))
 }
 const engines=[
   [4,12,13,26,61,62,64,66,76,78,95],
   [3,17,24,35,42,44,45,62,66,93],
-  [4,24,47,48,49,51,52,53,61,73],
-  [26,55,59,61,75,76,78,79,80,81],
-  [82,83,86,89,90,93,95,96,97,98,99],
+  [4,24,47,48,49,51,52,53,61,73,202,203,220,221,222,223],
+  [26,55,59,61,75,76,78,79,80,81,206,207,210,211],
+  [82,83,86,88,89,90,93,95,96,97,98,99,212,213,218,224,225,226],
 ]
 for(let seed=0;seed<5000;seed++){
-  const pool=engines[seed%engines.length]
+  const role=seed%2?'gambler':'berserker'
+  const pool=engines[seed%engines.length].filter(id=>!card(id).owner||card(id).owner===role)
   let n=seed
   const rand=k=>((n=(Math.imul(n,1664525)+1013904223)>>>0)%k)
   const deck=Array.from({length:3+rand(16)},()=>pool[rand(pool.length)]+(rand(3)?100:0))
-  const s=start(deck,gear,tokens,seed+1)
+  const s=start(deck,gear,tokens,seed+1,role)
   s.hp=36
   for(let t=0;t<6&&s.phase==='battle';t++){
     const f=s.fight
     for(let j=0;j<=24&&s.phase==='battle';j++){
+      if(role==='gambler'&&!f.exchanged){
+        act(s,rand(2)?'buyFix':'buyEnergy')
+        assert.ok(f.energy+f.paid<=10&&f.block<=28&&f.chips>=0)
+      }
       const options=f.hand.flatMap((id,i)=>playable(s,id)?[i]:[])
       if(!options.length)break
       assert.ok(j<24)
@@ -124,4 +136,4 @@ for(let seed=0;seed<5000;seed++){
     }
   }
 }
-console.log('10000 ordered pairs, 5000 engine decks passed',{moves,maxEnergy,maxHand,maxPlays})
+console.log(pairs,'role and ordered pair combinations, 5000 engine decks passed',{moves,maxEnergy,maxHand,maxPlays})

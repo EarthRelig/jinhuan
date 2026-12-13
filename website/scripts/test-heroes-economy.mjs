@@ -102,15 +102,18 @@ export async function testHeroEconomy({db,d1,api,svc,owner,other,subject,second,
   }
   await recycle(buyer,mats,409);await recycle(buyer,[rare],409,forgeId)
   assert.deepEqual(await economy(buyer),pit)
-  const special=Array.from({length:4},()=>fixtureCard(other,'stone','special'))
-  await forge(other,special.slice(0,3),'river',409)
-  await recycle(other,special,409)
+  // A random draw earlier in the suite can already have awarded other a stone special.
+  const recycler=77805
+  seedUser(recycler)
+  const special=Array.from({length:4},()=>fixtureCard(recycler,'stone','special'))
+  await forge(recycler,special.slice(0,3),'river',409)
+  await recycle(recycler,special,409)
   const recyclingId=randomUUID()
-  const destroyed=await recycle(other,special.slice(0,3),200,recyclingId)
+  const destroyed=await recycle(recycler,special.slice(0,3),200,recyclingId)
   assert.equal(destroyed.card,null);assert.equal(destroyed.consumed_ids.length,3)
-  assert.equal((await recycle(other,special.slice(0,3),200,recyclingId)).replayed,true)
-  await recycle(other,[special[3]],409)
-  await api('cards/'+special[3],other,200)
+  assert.equal((await recycle(recycler,special.slice(0,3),200,recyclingId)).replayed,true)
+  await recycle(recycler,[special[3]],409)
+  await api('cards/'+special[3],recycler,200)
   const shared=fixtureCard(buyer,'river','r',{request:randomUUID()})
   await recycle(buyer,[shared])
   const freeKey=db.prepare('SELECT request_id FROM heroes_cards WHERE id=?').get(shared).request_id

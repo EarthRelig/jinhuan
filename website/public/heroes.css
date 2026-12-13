@@ -239,6 +239,49 @@
     linear-gradient(94deg, #72495a, #fee1a0 35%, #e39a67 60%, #654560);
   clip-path: polygon(0 9%, 35% 14%, 50% 0, 65% 14%, 100% 9%, 92% 40%, 62% 65%, 50% 100%, 38% 65%, 8% 40%);
 }
+/* Paper town. Keep the sign and the envelope seal in the frame's own padding. */
+.hh-plate[data-story-set=comet-address] > .dp-motion { z-index: 3; }
+.hh-plate[data-story-set=comet-address][data-edition=n] { background: #9991c7; }
+.hh-plate[data-story-set=comet-address][data-edition=r] {
+  background: linear-gradient(135deg, #eea799 18%, #ffe0ae 18% 23%, #7da7e5 23% 77%, #ffe0ae 77% 82%, #ef907e 82%);
+}
+.hh-plate[data-story-set=comet-address][data-edition=sr] {
+  background: repeating-conic-gradient(from 15deg, #ffde87 0 45deg, #ae84df 45deg 135deg, #65418a 135deg 180deg) 0 0 / 13px 13px;
+}
+.hh-plate[data-story-set=comet-address][data-edition=ssr] {
+  background: radial-gradient(circle, #fff7b0 0 1px, transparent 1.6px) 0 0 / 12px 12px,
+    linear-gradient(120deg,#61213c,#ef8e59 28%,#ffe9a0 30%,#663356 35%,#1c1950 66%,#f1965e 94%);
+}
+.hh-plate[data-story-set=comet-address][data-edition=ur] {
+  background: repeating-linear-gradient(133deg, #50bec9, #b9fff4 6px, #ffd9a9 8px, #afa1fe 14px, #6963bf 23px);
+  box-shadow: 0 0 0 1px #b1f8ff, 0 4px 13px #a195ff47;
+}
+.hh-plate[data-story-set=comet-address][data-edition=special] {
+  --crown-height: clamp(23px, 7cqi, 40px);
+  border-radius: 14% 14% 6% 6% / 4% 4% 2.5% 2.5%;
+  box-shadow: 0 0 0 1px #fff7bb, 0 0 0 3px #8d415f, 0 0 0 4px #ffd178, 0 6px 20px #df7baa72;
+  background: radial-gradient(ellipse 44% 11% at 50% 0, #231a52 30%, #4c3069 62%, #ffe6a1 65%, transparent 68%),
+    repeating-conic-gradient(from 45deg, #f58d7b 0 90deg, #ffc56b 90deg 180deg, #813159 180deg 270deg, #b14c55 270deg) 0 0 / 18px 18px;
+}
+.hh-plate.hh-mini[data-story-set=comet-address][data-edition=special] { --crown-height: 20px; }
+.hh-plate[data-story-set=comet-address] .dr-edition-frame .dr-sacred-crown {
+  aspect-ratio: 160 / 38;
+  background-image: url('/comet-crown.svg');
+  filter: drop-shadow(0 1px 2px #35172b) drop-shadow(0 0 3px #ffcb6a9c);
+}
+.hh-plate[data-story-set=comet-address] .dr-sacred-seal {
+  clip-path: polygon(0 0, 27% 17%, 50% 0, 73% 17%, 100% 0, 85% 76%, 50% 100%, 15% 76%);
+  background: radial-gradient(circle, #ffed92 0 10%, #884642 12% 15%, transparent 17%),
+    conic-gradient(from 135deg, #ffbc7e 90deg, #d03c65 90deg 178deg, #ffec9e 180deg, #f16a65 182deg 268deg, #ffe19a 270deg, #b52c54 272deg);
+}
+.hh-plate[data-story-set=comet-address][data-edition=ur] .dr-art-gleam:is([data-material=glass],[data-material=paper])::after {
+  inset: 5%;
+  filter: drop-shadow(-3px 2px 0 #71fffa) drop-shadow(3px -2px 0 #ff84db);
+}
+.hh-plate[data-story-set=comet-address][data-edition=special] .dr-art-gleam:last-child::after {
+  background: linear-gradient(50deg,#ffc058,#fffce8 45%,#ffef86);
+  filter: drop-shadow(0 0 3px #ff8120);
+}
 .hh-mini .dr-art-light *,.hh-mini .dr-edition-frame *,.hh-mini .dr-edition-frame::before,.hh-mini .dr-edition-frame::after{animation:none!important}
 .hh-caption{display:flex;align-items:baseline;justify-content:space-between;gap:6px;padding:7px 1px 0;color:#e7dac0;line-height:1.45}
 .hh-caption strong{color:#fff2d9;font-family:var(--hh-display);font-size:clamp(15px,1.55vw,20px);font-weight:650;overflow-wrap:anywhere}.hh-caption .hh-tier{font-size:11px}

@@ -619,3 +619,67 @@
   24% { clip-path: inset(0 100% 0 0); opacity: .25; }
   76% { clip-path: inset(0); opacity: 1; }
 }
+
+/* A stamped envelope, a rotating mobile, a paper fish, the lamp, a tail, and the reply. */
+.dp-motion > .dp-motif[class*="dp-comet-"] { opacity: .74; animation: none; }
+.dp-comet-letter {
+  left: 4%; bottom: 3%; width: 8%; height: 3.6%; transform-origin: bottom;
+  background: radial-gradient(circle at 50% 54%, #fff2a5 0 10%, transparent 12%),
+    conic-gradient(from 130deg, #ed6271 100deg, #c33356 100deg 196deg, #ffcca5 196deg 260deg, #bd3555 260deg);
+  border: 1px solid #ffd283;
+}
+.dp-comet-mobile {
+  right: 5%; top: 3%; height: 9%; width: 1px; transform-origin: top;
+  background: linear-gradient(#feefc8,#ee9f55);
+}
+.dp-comet-mobile::after {
+  content: ''; position: absolute; left: 50%; bottom: 0; width: clamp(6px,2cqi,14px); aspect-ratio: 1;
+  background: linear-gradient(45deg,#f49b73 50%,#fff5b7 50%); transform: translate(-50%,50%) rotate(45deg);
+}
+.dp-comet-fish {
+  right: 10%; bottom: 3%; width: 10%; height: 4%;
+  background: radial-gradient(circle at 27% 45%, #602450 0 5%, transparent 6%),
+    conic-gradient(from 45deg, #ffd165, #fb8567, #ffec9c, #ffd165);
+  clip-path: polygon(0 50%, 40% 0, 100% 15%, 80% 50%, 100% 85%, 40% 100%);
+}
+.dp-comet-beam {
+  left: 3%; top: 3%; width: 21%; height: 1.4%;
+  background: radial-gradient(circle,#fffddd 0 20%,transparent 25%) 0 0 / 13% 100%;
+}
+.dp-comet-tail {
+  right: 5%; bottom: 3%; width: 6.5%; height: 4%;
+  background: conic-gradient(from 68deg at 20% 50%,#66efe2,#fff5b9,#fc89bf,#aca8ff,#81fff3);
+  clip-path: polygon(0 50%,100% 0,70% 50%,100% 100%); transform-origin: left;
+}
+.dp-comet-chime {
+  left: 3%; top: 12%; width: 3%; height: 8%; border-top: 1px solid #fff3cc;
+  background: linear-gradient(90deg, transparent 44%, #ffda99 44% 56%, transparent 56%);
+  transform-origin: top;
+}
+.dp-comet-chime::after {
+  content: ''; position: absolute; inset: 58% -36% 0;
+  background: linear-gradient(100deg,#ffd878,#e6ffff 45%,#f79cd8 72%,#dd963a);
+  clip-path: polygon(0 83%,19% 63%,23% 17%,50% 0,77% 17%,81% 63%,100% 83%,58% 85%,50% 100%,42% 85%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dp-motion > .dp-motif.dp-comet-letter { animation: dp-comet-tap 3.2s ease 3; }
+  .dp-motion > .dp-motif.dp-comet-mobile { animation: dp-comet-tilt 3.7s ease-in-out 3; }
+  .dp-motion > .dp-motif.dp-comet-fish { animation: dp-comet-bob 3s ease-in-out 4; }
+  .dp-motion > .dp-motif.dp-comet-beam { animation: dp-comet-project 3s ease-in-out 4; }
+  .dp-motion > .dp-motif.dp-comet-tail { animation: dp-comet-bob 3s ease-in-out 4, dp-comet-swim 1.5s ease-in-out 8; }
+  .dp-motion > .dp-motif.dp-comet-chime { animation: dp-comet-tilt 2.2s ease-in-out 5; }
+  .hh-plate[data-story-set=comet-address].dr-edition-art .dr-sacred-crown {
+    animation: dp-comet-gilt 3.8s ease-in-out 3;
+  }
+}
+@keyframes dp-comet-gilt {
+  46% { filter: brightness(1.22) drop-shadow(0 0 5px #f5a850); }
+}
+@keyframes dp-comet-tap {
+  12%, 28% { transform: translateY(-14%) rotate(4deg); }
+  20%, 38% { transform: none; }
+}
+@keyframes dp-comet-tilt { 25% { transform: rotate(12deg); } 75% { transform: rotate(-12deg); } }
+@keyframes dp-comet-bob { 50% { transform: translateY(-24%); } }
+@keyframes dp-comet-swim { 50% { rotate: 15deg; filter: brightness(1.45); } }
+@keyframes dp-comet-project { 0%,100% { clip-path: inset(0 96% 0 0); } 46%,70% { clip-path: inset(0); } }

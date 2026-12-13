@@ -154,31 +154,31 @@ const rules=`<h2>赌桌规矩</h2>
 <p>判定基础成功率为 50%。只有写着判定的牌消耗必胜次数。力量提高每段伤害，易伤增加一半攻击伤害，虚弱令敌方攻击减半。欠款无视护甲。</p>
 <p>每场战斗结束清空临时状态。精英和守桥人掉落遗物。群友守关者掉落信物并恢复 8 点生命。生命归零本局结束。进度仅存本机，不涉及站内 D 币。</p>`
 function coverArt(){
-  // 门拱和逐渐变宽的台阶共用中心轴。窄屏保持门洞和楼梯的比例。
-  const steps=Array.from({length:19},(_,i)=>{
-    const t=i/18,y=192+175*t**1.65,w=47+284*t**1.85
-    return `<path d="M${500-w} ${y}h${w*2}" stroke-width="${1+t*2}"/>`
-  }).join('')
-  const arches=[55,66,93,98,154,166,260,266,403].map((w,i)=>
-    `<path d="M${500-w} 340V144a${w} ${w} 0 0 1 ${w*2} 0v196" opacity="${i<2 ? .85 : .35}"/>`).join('')
-  return `<svg class="gate" aria-hidden="true" viewBox="0 0 1000 380" fill="none">
-    <defs>
-      <linearGradient id="door" x2="0" y2="1"><stop stop-color="#79552f"/><stop offset="1" stop-color="#ffe4a4"/></linearGradient>
-      <radialGradient id="light"><stop stop-color="#e8b965" stop-opacity=".5"/><stop offset="1" stop-color="#e8b965" stop-opacity="0"/></radialGradient>
-      <linearGradient id="edge" x2="0" y2="1"><stop stop-color="#ffdf91"/><stop offset="1" stop-color="#6f5129" stop-opacity=".1"/></linearGradient>
-    </defs>
-    <ellipse cx="500" cy="184" rx="265" ry="230" fill="url(#light)"/>
-    <g stroke="#c49b59">${arches}</g>
-    <path d="M455 192v-48a45 45 0 0 1 90 0v48Z" fill="url(#door)"/>
-    <path d="M456 192v-48q0-22 23-37v75Zm88 0v-48q0-22-23-37v75Z" fill="#312b21"/>
-    <path d="M455 192h90l332 188H123Z" fill="#13191a"/>
-    <g stroke="url(#edge)"><path d="M455 192 123 380M545 192l332 188"/></g>
-    <g stroke="#efc57a" opacity=".8">${steps}</g>
-    <g fill="#f6d492"><path d="M500 20l5 21 12 4-12 4-5 21-5-21-12-4 12-4Z"/>
-      <path d="M329 120l4 17 9 3-9 3-4 17-4-17-9-3 9-3ZM671 120l4 17 9 3-9 3-4 17-4-17-9-3 9-3Z"/>
-    </g>
-    <text x="500" y="162" text-anchor="middle" font-size="31" fill="#453221">♠</text>
-  </svg>`
+  // Pamela Colman Smith, The Tower (1909), public domain.
+  // https://commons.wikimedia.org/wiki/File:RWS_Tarot_16_Tower.jpg
+  const ticks=Array.from({length:120},(_,i)=>
+    `<path transform="rotate(${3*i})" d="M0 -292v${i%5?5:16}"/>`).join('')
+  const stars=Array.from({length:84},(_,i)=>
+    `<circle cx="${(i*739)%997}" cy="${(i*i*137+31)%641}" r="${.4+i%4*.23}"/>`).join('')
+  return `<svg class="sky" aria-hidden="true" viewBox="0 0 1000 650" preserveAspectRatio="none" fill="#f3d693">${stars}</svg>
+    <div class="spread" aria-hidden="true">
+      <svg class="orbit" viewBox="-330 -330 660 660" fill="none" stroke="currentColor">
+        <circle r="314"/><circle r="297"/><circle r="266"/><circle r="260"/>${ticks}
+        <path d="M0 -260 225 130H-225Z M0 260 225 -130H-225Z"/>
+        ${Array.from({length:12},(_,i)=>`<path transform="rotate(${i*30})" fill="#ffdc91" d="M0 -328 3 -317 10 -314 3 -311 0 -300 -3 -311 -10 -314 -3 -317Z"/>`).join('')}
+      </svg>
+      <img class="cover-card wheel" alt="" src="/ascent/wheel-of-fortune.webp">
+      <svg class="cover-card reverse" viewBox="0 0 180 312" stroke="#dbb574" fill="none">
+        <rect x="6" y="6" width="168" height="300" rx="4"/><rect x="11" y="11" width="158" height="290"/>
+        <path d="M90 12 169 156 90 300 11 156Z M11 11 169 301M11 301 169 11"/>
+        <g transform="translate(90 156)">
+          ${Array.from({length:16},(_,i)=>`<ellipse transform="rotate(${i*11.25})" rx="19" ry="69"/>`).join('')}
+          <circle r="34" fill="#581f26"/><path d="M-28 0Q0 -32 28 0Q0 32 -28 0Z"/><circle r="10" fill="#dbb574"/>
+        </g>
+        <circle cx="90" cy="53" r="14"/><circle cx="90" cy="259" r="14"/>
+      </svg>
+      <img class="cover-card tower" alt="" src="/ascent/tower.webp">
+    </div>`
 }
 function chooseRole(r,active,home){
   const counts=new Map()
@@ -214,6 +214,7 @@ function homePage(s,started,saved,close){
     <div class="cover-top"><small>52D MEME　 /　文字版</small>${close?button('close','退出'):''}</div>
     ${coverArt()}
     <div class="home-body">
+      <div class="arcana-title" aria-hidden="true">XVI　✦　THE TOWER</div>
       <h1>草饲高塔</h1>
       <p class="motto">知足是凡人的美德，胆怯是赌徒的禁忌。</p>
       <div class="home-actions">

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {roles,roleOf,relics,preview,activeKeeper,restore,practice,act,create,playable,card,cards,events,eventAllowed,intent} from '../public/ascent/game.js'
+import {hexCount,roles,roleOf,relics,preview,activeKeeper,restore,practice,act,create,playable,card,cards,events,eventAllowed,intent} from '../public/ascent/game.js'
 
 const start=seed=>{
   const s=create(seed)
@@ -306,6 +306,67 @@ for(const k of keepers)probe(k.item,k.effect,null,k.id)
   other.items=[]
   act(other,'enter')
   assert.equal(other.fight.fix,0)
+}
+// 四种构筑：临时诅咒只计入本场，抽牌触发的洗牌也计入本次攻击。
+{
+  const s=start(8),f=s.fight
+  f.hp=f.max=100
+  f.hand=[93,89,95]
+  f.pile=[1,96]
+  act(s,'play')
+  assert.equal(hexCount(restore(copy(s))),1)
+  act(s,'play')
+  assert.equal(f.hp,85)
+  act(s,'play')
+  assert.deepEqual([f.hp,f.fix],[77,2])
+  assert.equal(hexCount(practice(s,0)),0)
+}
+{
+  const s=start(3),f=s.fight
+  f.hand=[91]
+  act(s,'play')
+  assert.equal(f.block,4)
+  act(s,'end')
+  assert.equal(f.block,3)
+  s.deck.push(96,97,98,99)
+  act(s,'end')
+  assert.equal(f.block,9)
+}
+{
+  const s=start(9),f=s.fight
+  f.hp=f.max=100
+  f.hand=[12,8,36]
+  f.pile=[]
+  f.discard=[1]
+  for(let i=0;i<3;i++)act(s,'play')
+  assert.deepEqual([f.hp,f.shuffles],[72,1])
+  f.hand=[66,63]
+  f.energy=2
+  f.block=0
+  act(s,'play')
+  assert.equal(f.energy,1)
+  act(s,'play')
+  assert.deepEqual([f.hp,f.block],[59,3])
+}
+{
+  const s=start(5),f=s.fight
+  f.hand=[26,80,81,0,1,2,3]
+  f.pile=[1,1,77]
+  f.hp=f.max=100
+  act(s,'play')
+  assert.deepEqual([f.dropped,f.block,f.poison],[6,10,4])
+  act(s,'play')
+  assert.equal(f.hp,76)
+}
+{
+  const s=start(5),f=s.fight
+  f.hand=[54,54,56]
+  f.hp=f.max=100
+  act(s,'play')
+  act(s,'play')
+  assert.deepEqual([f.poison,f.hp],[2,86])
+  act(s,'play')
+  assert.deepEqual([f.poison,f.hp],[0,72])
 }
 let wins=0,first=0,second=0,hidden=0,trueWins=0
 for(let seed=1;seed<=200;seed++){

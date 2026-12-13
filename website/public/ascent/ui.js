@@ -1,6 +1,6 @@
 import {keepers,keeperOf,chapter,chapters} from './keepers.js'
 import {eventText,schools,relicTier} from './expansion.js'
-import {fatigueDamage,fatigueStart,roles,roleOf,canRemove,actualCost,curseDamage,cards,activeKeeper,restore,practice,create,act,preview,roomName,card,relics,intent,playable,restGain,events,eventAllowed} from './game.js'
+import {hexCount,fatigueDamage,fatigueStart,roles,roleOf,canRemove,actualCost,curseDamage,cards,activeKeeper,restore,practice,create,act,preview,roomName,card,relics,intent,playable,restGain,events,eventAllowed} from './game.js'
 
 export function openAscent(doc,uid) {
   const dialog=doc.createElement('dialog')
@@ -76,7 +76,7 @@ function battle(s){
   const f=s.fight,a=intent(s)
   const damage=fatigueDamage(s)+curseDamage(s)+(f.stun?0:Math.max(0,(a.attack||0)-f.block))
   const tags=[['易伤',f.mark],['虚弱',f.weak],['欠款',f.poison],['狂怒',f.rage?4:0]]
-  const mine=[['力量',f.str],['必胜',f.fix],['双倍',f.double],['鸿运',f.lucky],['蓄能',f.reserve],['减费',f.discount],['长红',f.fortune],['红线',f.painPower],['分期',f.installment],['铸甲',f.forge],['黑契',f.pact],['分红',f.profit],['败中求胜',f.scrap],['返场',f.whirl]]
+  const mine=[['力量',f.str],['必胜',f.fix],['双倍',f.double],['鸿运',f.lucky],['蓄能',f.reserve],['减费',f.discount],['长红',f.fortune],['红线',f.painPower],['分期',f.installment],['铸甲',f.forge],['诅咒层数',hexCount(s)],[f.triggered.shuffle?'本回合已洗牌 · 累计':'累计洗牌',f.shuffles],['本回合弃牌',f.dropped],['黑契',f.pact],['分红',f.profit],['败中求胜',f.scrap],['返场',f.whirl]]
   const stats=arr=>arr.filter(([,v])=>v).map(([k,v])=>k+' '+v).join('　')
   const playableNow=f.hand.some(id=>playable(s,id))
   return `<div class="encounter">
@@ -147,7 +147,7 @@ function scene(s){
   }
 }
 const rules=`<h2>赌桌规矩</h2>
-<p>手牌上限 12 张，每回合最多打出 24 张。单场战斗从第 ${fatigueStart} 回合起，回合末因疲劳失去 1 点生命，之后每回合多失去 1 点，无视护甲。能力牌打出后本场持续生效，消耗牌打出后本场移除。主动弃牌不包括回合结束时的自动弃牌。诅咒会在回合末触发，提前打出或丢弃即可避开。</p>
+<p>手牌上限 12 张，每回合最多打出 24 张。单场战斗从第 ${fatigueStart} 回合起，回合末因疲劳失去 1 点生命，之后每回合多失去 1 点，无视护甲。能力牌打出后本场持续生效，消耗牌打出后本场移除。主动弃牌不包括回合结束时的自动弃牌。诅咒会在回合末触发，提前打出或丢弃即可避开。诅咒层数按永久牌组中的诅咒张数加上本场「代价」生成的噩梦计算。净化只移除本场手牌，不扣层数。</p>
 <p>第一张奖励更容易匹配已有的流派，精英与守关者提高稀有牌的出现权重。商店出售普通、罕见和稀有卡牌。选牌前可以在主菜单查看构筑图鉴。</p>
 <p>三章共 30 层。第 10 层击败 52D 后，群友守关者登场。击败第 13 和 23 层试炼守关者可开启第 31 层。每回合抽五张牌，每回合基础能量为 3。牌面数字是费用，点击立即使用，目标只有当前对手。</p>
 <p>结束回合后敌人按意图行动。护甲先抵伤，下回合清空。手牌进入弃牌堆，抽牌堆用尽时重新洗牌。减费效果会在打出下一张非 X 费牌时用掉，包括原本就是零费的牌。</p>

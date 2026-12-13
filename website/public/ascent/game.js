@@ -28,7 +28,7 @@ export const cards=[
   ['虚张声势',1,'weak',1,2,'敌人接下来 # 回合攻击减半'],
   ['看穿',1,'mark',2,3,'敌人易伤 # 回合，受攻击伤害增加一半'],
   ['底气',1,'power',3,5,'本场力量 +#，每段攻击都加成'],
-  ['开门红',1,'rush',6,10,'造成 # 点伤害，抽 1 张牌'],
+  ['开门红',1,'rush',6,10,'抽 1 张牌，造成 # 点伤害。本场洗过牌则多造成 4 点'],
   ['收手',1,'cover',5,9,'获得 # 点护甲，抽 1 张牌'],
   ['孤注一掷',2,'coin',29,40,'判定成功造成 # 点伤害，失败造成 2 点'],
   ['小赌怡情',0,'coin',7,11,'判定成功造成 # 点伤害，失败造成 2 点'],
@@ -42,7 +42,7 @@ export const cards=[
   ['拆台',1,'shatter',8,13,'清除敌方护甲，造成 # 点伤害'],
   ['拆东墙',0,'debt',2,3,'失去 3 点生命，获得 # 点能量'],
   ['血本',0,'blood',10,15,'失去 2 点生命，造成 # 点伤害'],
-  ['换手',1,'cycle',3,5,'丢弃其余手牌，抽 # 张牌'],
+  ['换手',1,'cycle',3,5,'弃掉其余手牌，每张获得 1 点护甲（最多 5 点），抽 # 张牌'],
   ['截胡',2,'stun',7,13,'造成 # 点伤害，跳过敌人本次行动'],
   ['最后通牒',2,'finish',14,20,'造成 # 点伤害，敌方生命不超过三成时翻倍'],
   ['鸿运当头',1,'lucky',4,7,'本场每次判定成功获得 # 点护甲'],
@@ -52,8 +52,8 @@ export const cards=[
   ['讨价还价',1,'bargain',5,8,'获得 # 点护甲，并造成等量基础伤害'],
   ['闭嘴',2,'mute',12,17,'造成 # 点伤害，敌人本回合攻击减半'],
   ['藏牌',1,'reserve',1,2,'下一回合额外获得 # 点能量和 1 张牌'],
-  ['虹夏的三连拍',2,'rain',4,6,'造成 3 次 # 点伤害'],
-  ['连庄',1,'chain',4,7,'造成 # 点伤害，本回合此前每出一张牌再加 3 点'],
+  ['虹夏的三连拍',2,'rain',4,6,'造成 3 次 # 点伤害。本回合此前已出至少两张牌，每次多造成 2 点'],
+  ['连庄',1,'chain',4,7,'造成 # 点伤害，本回合此前每出一张牌再加 4 点'],
   ['保底',1,'safe',9,14,'判定成功获得 # 点护甲，失败抽 2 张牌'],
   ['逆风局',0,'risk',5,9,'造成 # 点伤害，敌人准备进攻时再加 4 点'],
   ...additions,
@@ -275,7 +275,7 @@ function fire(s,when){
     log(s,name+' · '+effect.text.split('，').at(-1))
   }
 }
-const hexCount=s=>s.deck.filter(id=>id%100>=96).length
+export const hexCount=s=>s.deck.filter(id=>id%100>=96).length+(s.fight?.extraHex??0)
 function charge(s,n){
   const f=s.fight
   f.poison+=n+(has(s,15)?2:0)+(has(s,22)?Math.floor(n/2):0)
@@ -343,7 +343,7 @@ function turn(s){
   f.charged=f.wounded=false
   f.armor+=guard(f,activeKeeper(s))
   const keep=Math.max(has(s,24)?Math.min(15,Math.floor(f.block/2)):0,Math.min(f.retain,f.block||0))
-  f.block=(keep||0)+(has(s,16)?3:0)+(f.turn===1&&has(s,10)?10:0)+f.pact*Math.min(3,hexCount(s))
+  f.block=(keep||0)+(has(s,16)?3:0)+(f.turn===1&&has(s,10)?10:0)+f.pact*Math.min(3,Math.max(1,hexCount(s)))
   f.retain=0
   f.poison+=f.installment
   f.energy=3+(f.turn===1&&has(s,9)?1:0)+(has(s,13)&&f.turn%3===0?1:0)+f.reserve
@@ -508,7 +508,7 @@ function play(s,i) {
     case 'weak':f.weak+=v;break
     case 'mark':f.mark+=v;break
     case 'power':f.str+=v;break
-    case 'rush':damage=v;draw(s,1);break
+    case 'rush':draw(s,1);damage=v+(f.shuffles?4:0);break
     case 'cover':f.block+=v;draw(s,1);break
     case 'hurt':damage=f.hurt?v*2:v;break
     case 'bet':if(check(s))f.energy+=v;else bleed(s,4);break
@@ -520,7 +520,7 @@ function play(s,i) {
     case 'shatter':f.armor=0;damage=v;break
     case 'debt':bleed(s,3);if(s.hp)f.energy+=v;break
     case 'blood':bleed(s,2);damage=v;break
-    case 'cycle':discard(s,f.hand.length);draw(s,v);break
+    case 'cycle':f.block+=Math.min(5,f.hand.length);discard(s,f.hand.length);draw(s,v);break
     case 'stun':damage=v;f.stun=true;break
     case 'finish':damage=f.hp<=f.max*.3?2*v:v;break
     case 'lucky':f.lucky+=v;break
@@ -530,8 +530,8 @@ function play(s,i) {
     case 'bargain':damage=v;f.block+=v;break
     case 'mute':damage=v;f.weak++;break
     case 'reserve':f.reserve+=v;f.carry++;break
-    case 'rain':damage=v;hits=3;break
-    case 'chain':damage=v+3*f.used;break
+    case 'rain':damage=v+(f.used>=2?2:0);hits=3;break
+    case 'chain':damage=v+4*f.used;break
     case 'safe':if(check(s))f.block+=v;else draw(s,2);break
     case 'hedge':if(check(s))f.block+=v;else damage=v;break
     case 'streak':damage=v+Math.min(12,2*f.successes);break
@@ -539,7 +539,8 @@ function play(s,i) {
     case 'jackpot':damage=v*Math.max(1,Number(check(s))+Number(check(s)));break
     case 'luckDraw':if(check(s)){draw(s,v);f.energy+=paid}else draw(s,1);break
     case 'badLuck':f.block+=v;if(f.failures)f.fix++;break
-    case 'fortune':case 'painPower':case 'installment':case 'whirl':case 'forge':case 'scrap':case 'profit':case 'pact':f[type]+=v;break
+    case 'fortune':case 'painPower':case 'installment':case 'whirl':case 'forge':case 'scrap':case 'profit':f[type]+=v;break
+    case 'pact':f.pact+=v;f.block+=4;break
     case 'cut':bleed(s,1);f.block+=v;break
     case 'siphon':damage=v;if(f.bled)heal(s,3);break
     case 'bloodDebt':bleed(s,2);if(!s.hp)return;charge(s,v);draw(s,1);break
@@ -554,7 +555,7 @@ function play(s,i) {
       }
       break
     case 'sacrifice':bleed(s,4);damage=v;f.weak++;break
-    case 'collect':damage=v+Math.min(15,f.poison);break
+    case 'collect':damage=v+Math.min(15,f.poison);if(!f.poison)charge(s,2);break
     case 'badDebt':charge(s,v);discard(s,1);break
     case 'settle':damage=v+Math.min(40,2*f.poison);f.poison=0;break
     case 'due':f.block+=v;charge(s,2);break
@@ -562,9 +563,9 @@ function play(s,i) {
     case 'default':charge(s,v);f.mark+=2;break
     case 'retrieve':damage=v;if(f.discard.length&&f.hand.length<12)f.hand.push(f.discard.pop());break
     case 'tailwind':draw(s,v);f.discount++;break
-    case 'shuffleHit':damage=v+Math.min(16,f.shuffles*4);break
-    case 'flow':damage=v;if(f.used>=3)draw(s,1);break
-    case 'carry':f.block+=5;f.carry+=v;break
+    case 'shuffleHit':damage=v+Math.min(16,f.shuffles*4);if(f.triggered.shuffle)f.block+=3;break
+    case 'flow':damage=v;if(f.used>=2)draw(s,1);break
+    case 'carry':f.block+=8;f.carry+=v;break
     case 'wave':damage=v;hits=Math.min(4,Math.max(1,f.hand.length));break
     case 'retain':f.block+=v;f.retain=10;break
     case 'fortify':f.block+=v+(intent(s).attack!==undefined?5:0);break
@@ -574,7 +575,7 @@ function play(s,i) {
     case 'parry':f.block+=v;if(f.block>=intent(s).attack)damage=6;break
     case 'pitch':discard(s,1);damage=v;break
     case 'pocket':discard(s,1);draw(s,v);f.block+=4;break
-    case 'echo':damage=v+Math.min(16,f.dropped*4);break
+    case 'echo':damage=v+Math.min(16,f.dropped*5);break
     case 'reorder':f.block+=v*Math.min(4,f.hand.length);discard(s,f.hand.length);draw(s,2);break
     case 'rebound':case 'nightmare':case 'burn':f.block+=v;break
     case 'dart':case 'shackle':damage=v;break
@@ -584,16 +585,27 @@ function play(s,i) {
     case 'poor':damage=v*(s.cash<30?2:1);break
     case 'ransom':if(pay(s,5))f.block+=v;else draw(s,1);break
     case 'bribe':charge(s,v);if(pay(s,6))f.weak++;break
-    case 'hex':damage=v+Math.min(16,hexCount(s)*4);break
+    case 'hex':damage=v+Math.min(18,hexCount(s)*6);break
     case 'purge':{
       const n=f.hand.length
       f.hand=f.hand.filter(x=>x%100<96)
       draw(s,n-f.hand.length);f.block+=v;break
     }
     case 'exorcise':charge(s,v);if(f.hand.some(x=>x%100>=96))draw(s,1);break
-    case 'price':f.energy+=v;f.discard.push(96);break
+    case 'price':
+      f.energy+=v
+      f.discard.push(96)
+      f.extraHex=(f.extraHex??0)+1
+      log(s,'代价 · 噩梦入堆，本场诅咒计数 +1。')
+      break
     case 'dark':damage=v;if(hexCount(s))f.mark+=2;break
-    case 'omen':{const before=f.cursesDrawn;draw(s,v);if(f.cursesDrawn>before)f.fix++;break}
+    case 'omen':{
+      const before=f.cursesDrawn
+      draw(s,v)
+      if(f.cursesDrawn>before)f.fix++
+      damage=5+Math.min(9,hexCount(s)*3)
+      break
+    }
     case 'greed':charge(s,v);break
     case 'risk':damage=v+(intent(s).attack!==undefined?4:0);break
     default:throw Error('未知牌型 '+type)
@@ -673,7 +685,7 @@ const repeatDamage=new Set([
   'hit','coin','rush','hurt','return','all','armor','low','shatter','blood','finish','poison',
   'interest','bargain','mute','rain','chain','risk','streak','jackpot','bloodDebt','scar',
   'sacrifice','collect','badDebt','settle','due','default','retrieve','shuffleHit','wave',
-  'shieldSmash','echo','dart','pitch','spend','rich','poor','bribe','hex','exorcise','dark','shackle','greed',
+  'shieldSmash','echo','dart','pitch','spend','rich','poor','bribe','hex','exorcise','dark','omen','shackle','greed',
 ])
 export const canRemove=(s,i)=>s.deck.length>3&&s.deck.some((id,j)=>j!==i&&repeatDamage.has(card(id).type))
 export function eventAllowed(s,index) {

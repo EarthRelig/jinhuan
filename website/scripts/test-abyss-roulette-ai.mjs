@@ -5,7 +5,7 @@ import {weights} from '../src/services/abyss-roulette-weights.ts'
 import {startBoard,boardView,computerMove,play,AI_LEVELS} from '../src/services/abyss-roulette-game.ts'
 function rng(seed){return()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/2**32}}
 {
- const b=startBoard(rng(40),'death')
+ const b=fixedBoard(rng(40),'death')
  b.turn=0
  b.deck=[false,false,true,true]
  b.hands=[['lens','probe','barrel'],['invert','barrel']]
@@ -44,8 +44,14 @@ function rng(seed){return()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;retu
  }
  assert.ok(good>=40)
 }
+// 固定题面需要清除发牌时的私有读数，避免新题沿用上一副牌的信息。
+function fixedBoard(random,level) {
+ const b=startBoard(random,level)
+ delete b.priorHints
+ return b
+}
 function testSeriesDecisions(level) {
- const b=startBoard(rng(21),level)
+ const b=fixedBoard(rng(21),level)
  b.turn=1
  b.hp=[2,1]
  b.shield=[0,0]
@@ -58,7 +64,7 @@ function testSeriesDecisions(level) {
    assert.equal(decide(),move)
    assert.ok(play(b,1,move,rng(42)))
  }
- const c=startBoard(rng(12),level)
+ const c=fixedBoard(rng(12),level)
  c.turn=1
  c.hp=[2,1]
  c.shield=[0,0]
@@ -78,7 +84,50 @@ function testSeriesDecisions(level) {
  c.hands[1]=['cuffs']
  assert.equal(choose(),'cuffs')
 }
-assert.deepEqual(AI_LEVELS.map(x=>x.name),['简单','普通','困难'])
+for(const seat of [0,1]) {
+ for(let seed=1;seed<=100;seed++) {
+   const b=startBoard(rng(seed*7919),'death',seat)
+   const secret=boardView(b,seat).priorHints
+   assert.equal(secret.length,1)
+   const [{index,live}]=secret
+   assert.ok(index>=1 && index<b.deck.length)
+   assert.equal(b.deck[index],live)
+   assert.deepEqual(boardView(b,1-seat).priorHints,[])
+   assert.deepEqual(boardView(b,null).priorHints,[])
+   assert.equal(boardView(b,seat).phoneReadout,null)
+   b.turn=seat
+   b.hands[seat]=['probe']
+   assert.ok(play(b,seat,'probe',()=> (index-.5)/(b.deck.length-1)))
+   assert.equal(boardView(b,seat).priorHints.length,0)
+   assert.deepEqual(boardView(b,seat).hint,{index,live})
+ }
+}
+for(const level of [undefined,'easy','keeper']) {
+ const b=startBoard(rng(10),level)
+ for(const seat of [0,1]) assert.deepEqual(boardView(b,seat).priorHints,[])
+}
+{
+ const normal=fixedBoard(rng(18),'keeper')
+ normal.turn=1;normal.hp=[1,2];normal.deck=[false,true]
+ normal.hands=[[],['lens','serum','invert']]
+ assert.equal(computerMove(boardView(normal,1),rng(8)),'serum','normal keeps the original recovery priority')
+ const b=fixedBoard(rng(18),'death')
+ b.turn=1;b.hp=[1,2];b.deck=[false,true]
+ b.hands=[[],['lens','serum','invert']]
+ for(const expected of ['lens','invert','opponent']) {
+   assert.equal(computerMove(boardView(b,1),rng(8)),expected)
+   assert.ok(play(b,1,expected,rng(8)))
+ }
+ assert.equal(b.series.wins[1],1)
+ assert.equal(b.priorHints[1].length,1)
+ assert.ok(b.priorHints[1][0].index>0)
+ b.turn=1;b.deck=[false];b.priorHints=[[],[]]
+ assert.ok(play(b,1,'self',rng(48)))
+ assert.equal(b.round,2)
+ assert.equal(b.priorHints[1].length,1)
+ assert.ok(b.priorHints[1][0].index>0)
+}
+assert.deepEqual(AI_LEVELS.map(x=>x.name),['教学关','普通','困难'])
 for(const level of AI_LEVELS) {
  const b=startBoard(rng(19),level.id)
  assert.deepEqual(b.series.initialShield,[0,0])
@@ -86,7 +135,7 @@ for(const level of AI_LEVELS) {
  assert.deepEqual(b.deck,startBoard(rng(19)).deck)
 }
 {
- const b=startBoard(rng(1),'death')
+ const b=fixedBoard(rng(1),'death')
  b.turn=1
  b.hp=[3,2]
  b.deck=[false]
@@ -191,7 +240,7 @@ assert.ok(Number.isInteger(pairs)&&pairs>0)
 for(const level of AI_LEVELS.slice(1)) {
  let wins=0,total=0,ms=0
  for(let seed=1;seed<=pairs;seed++)for(const seat of [0,1]){
-  const deal=rng(seed*2654435761),think=rng(seed^0xff123),base=rng(seed^0xabc123),b=startBoard(deal)
+  const deal=rng(seed*2654435761),think=rng(seed^0xff123),base=rng(seed^0xabc123),b=startBoard(deal,level.id,seat)
   let steps=0
   while(b.winner===null&&steps++<300){const s=b.turn,t=Date.now();const m=computerMove(boardView(b,s),s===seat?think:base,s===seat?level.id:'keeper');ms=Math.max(ms,Date.now()-t);if(!play(b,s,m,deal))throw Error('illegal')}
   if(b.winner===null)throw Error('unfinished')

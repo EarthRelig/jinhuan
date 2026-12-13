@@ -1,3 +1,4 @@
+import {createDealer,defeatLine,dealerVerdict} from '/abyss-roulette-dealer.js?v=1'
 import {cards,createRouletteItemEffect,itemIcon,itemReadouts,itemStatuses} from '/abyss-roulette-items.js?v=1'
 
 const resultNames={live:'实弹',blank:'空弹'}
@@ -37,11 +38,14 @@ export function createRouletteScene(h,{onReplay,onReady,onItemMove}) {
   const duelScore=h('span',{class:'roulette-duel-score'})
   const duelTransition=h('div',{class:'roulette-duel-transition',role:'status',hidden:true},
     h('div',{class:'roulette-duel-caption'},duelHeading,duelWinner,duelScore))
+  const endingFace=h('img',{class:'roulette-ending-face',alt:'',hidden:true})
+  const lastWord=h('p',{class:'roulette-last-word',hidden:true})
   const settlementHeading=h('strong',{class:'roulette-settlement-heading'})
   const settlementWinner=h('p',{class:'roulette-settlement-winner'})
   const settlementScore=h('p',{class:'roulette-settlement-score'})
   const settlement=h('div',{class:'roulette-settlement',role:'status',hidden:true},
-    h('div',{class:'roulette-settlement-plate'},settlementHeading,settlementWinner,settlementScore,
+    endingFace,
+    h('div',{class:'roulette-settlement-plate'},lastWord,settlementHeading,settlementWinner,settlementScore,
       h('blockquote',{class:'roulette-settlement-motto'},rouletteMotto)))
   const seats=[0,1].map(i=>{
     const name=h('strong',{class:'roulette-stage-name'})
@@ -53,10 +57,10 @@ export function createRouletteScene(h,{onReplay,onReady,onItemMove}) {
       h('div',{class:'roulette-stage-vitals'},name,vitality),meter,status,effects)
     return {element,name,vitality,meter,status,effects}
   })
+  const dealer=createDealer(h)
   const room=h('div',{class:'roulette-stage-room'},
       h('div',{class:'roulette-stage-backdrop','aria-hidden':'true'}),
-      h('img',{class:'roulette-opponent-dealer',src:'/roulette-art/dealer.webp',alt:''}),
-      h('img',{class:'roulette-opponent-dealer','data-raised':true,src:'/roulette-art/dealer-raised.webp',alt:''}),
+      dealer.portrait,dealer.speech,
       h('div',{class:'roulette-stage-header'},round,score,turn,clock,ammunition,skip),
       log,
       props,
@@ -91,12 +95,14 @@ export function createRouletteScene(h,{onReplay,onReady,onItemMove}) {
   }
 
   function syncBoard(state,deal) {
+    dealer.update(element,state,latest)
     shownHp=state.hp
     shownHandSizes=state.handSizes
     element.toggleAttribute('data-player-critical',latest.seat!==null&&state.hp[latest.seat]===1)
     const duel=state.series?.duel??state.duel
     const wins=state.series?.wins??state.duelWins
     round.textContent=duel?'第 '+duel+' 回合 · 第 '+state.round+' 阶段':'第 '+state.round+' 轮'
+    if(state.pact) round.textContent='契约 '+state.pact+'/3 · '+duel+' 回合 · '+state.round+' 阶段'
     score.hidden=!wins
     if(wins) score.textContent='比分 '+wins.join(' : ')
     live.textContent=stockLive.textContent=state.live
@@ -115,6 +121,11 @@ export function createRouletteScene(h,{onReplay,onReady,onItemMove}) {
       const hand=state.handSizes?.[i]??latest.board.handSizes[i]
       status.textContent='道具 '+hand+(armor?' · 护盾 '+armor:'')
       const tags=itemStatuses(state,i).map(({kind,text})=>h('small',{'data-item-status':kind},text))
+      if(latest.mode==='pc' && latest.board.intuitionSeat===i && state.hp[0]>0 && state.hp[1]>0) {
+        const hunt=state.hp[0]===1
+        tags.unshift(h('small',{'data-trait':hunt?'hunt':'insight',
+          title:hunt?'优先验弹、控制和连击':'庄家每阶段得知一个随机非首发弹位'},hunt?'猎手本能':'庄家的直觉'))
+      }
       effects.hidden=!tags.length
       effects.replaceChildren(...tags)
       element.toggleAttribute('data-current',!playing&&latest.status==='playing'&&state.turn===i)
@@ -215,9 +226,24 @@ export function createRouletteScene(h,{onReplay,onReady,onItemMove}) {
     settlement.hidden=data?.status!=='finished'
     if(settlement.hidden) return
     const won=data.seat===data.winner
+    const pc=data.mode==='pc'
+    const verdict=dealerVerdict(data)
+    const perfect=verdict==='完美征服'
+    settlement.toggleAttribute('data-perfect',perfect)
+    settlement.toggleAttribute('data-portrait',pc)
+    lastWord.hidden=endingFace.hidden=!pc
+    if(pc) {
+      const defeated=data.winner===0
+      endingFace.src='/roulette-art/dealer-'+(perfect?'perfect':defeated?'defeat':'triumph')+'.webp'
+      endingFace.alt=perfect?'52D 闭眼落泪，向你低头认输':defeated?'庄家垂眼落泪':'庄家仰头大笑'
+      lastWord.textContent=perfect?'「一次都没赢……原来被看穿的人，是我。」':
+        defeated?'「……我认输。现在，我是你的俘虏了。」':defeatLine(data.id)
+    }
     settlement.dataset.result=data.seat===null?'closed':won?'win':'loss'
     settlementHeading.textContent=data.seat===null?'终局':won?'胜利':'失败'
-    settlementWinner.textContent=data.names[data.winner]+' 获胜'
+    if(data.board.pact) settlementHeading.textContent=data.winner===0?'契约达成':'契约破灭'
+    if(verdict && !data.board.pact) settlementHeading.textContent=verdict
+    settlementWinner.textContent=data.names[data.winner]+' 获胜'+(data.board.pact?' · 第 '+data.board.pact+' 局'+(verdict?' · '+verdict:''):'')
     const wins=data.board.series?.wins
     settlementScore.hidden=!wins
     if(wins) settlementScore.textContent=wins.join(' : ')
@@ -329,14 +355,15 @@ export function createRouletteScene(h,{onReplay,onReady,onItemMove}) {
     syncBoard(event)
     updateLog(event.log,true)
     const next=queue[0]
-    if(next?.kind!=='round'||next.duel!==event.duel+1) {
+    const advance=next?.pact>event.pact
+    if(next?.kind!=='round'||(!advance && next.duel!==event.duel+1)) {
       timer=setTimeout(playNext,fast?240:560)
       return
     }
 
     const dissolve=fast?180:360
-    duelHeading.textContent='第 '+event.duel+' 回合结束'
-    duelWinner.textContent=latest.names[event.actor]+' 赢下本回合'
+    duelHeading.textContent=advance?'地狱契约 · 第 '+event.pact+' 局胜利':'第 '+event.duel+' 回合结束'
+    duelWinner.textContent=advance?'已连胜 '+event.pact+' 局，庄家记住了你的打法。':latest.names[event.actor]+' 赢下本回合'
     duelScore.textContent=event.duelWins.join(' : ')
     duelTransition.style.setProperty('--duel-dissolve',dissolve+'ms')
     duelTransition.dataset.phase='result'
@@ -357,6 +384,7 @@ export function createRouletteScene(h,{onReplay,onReady,onItemMove}) {
     clock.hidden=!deadline
     if(!deadline) return
     const seconds=Math.max(0,Math.ceil(deadline-Date.now()/1000))
+    if(!playing && latest.seat===0 && latest.board.turn===0) dealer.clock(seconds)
     clock.textContent=seconds+' 秒'
     clock.setAttribute('aria-label','出牌剩余 '+seconds+' 秒')
     clock.toggleAttribute('data-urgent',seconds<=10)
@@ -395,14 +423,16 @@ export function createRouletteScene(h,{onReplay,onReady,onItemMove}) {
     duelTransition.hidden=true
     skip.hidden=true
     showResult(null)
+    element.removeAttribute('data-pressure')
     if(!latest) return
     const {board,status,seat,names,winner,scene}=latest
     element.hidden=!enabled||!board||(status!=='playing'&&status!=='finished')
+    if(element.hidden || document.hidden) dealer.pause()
     if(!element.hidden) {
       syncBoard(board)
       showItemReadouts(status==='playing'?board:null)
       syncClock()
-      turn.textContent=status==='finished'?'对局结束':board.turn===seat?'轮到你了':'轮到 '+names[board.turn]
+      turn.textContent=latest.mode==='tutorial'&&!board.legal.length?'教学完成':status==='finished'?'对局结束':board.turn===seat?'轮到你了':'轮到 '+names[board.turn]
       const recent=scene?.at(-1)
       const lastLog=board.log?.at(-1)
       const event=recent?.log.at(-1)?.text===lastLog?.text?recent:null
@@ -422,6 +452,7 @@ export function createRouletteScene(h,{onReplay,onReady,onItemMove}) {
     clearImpact()
     clearItemEffects()
     hideReload()
+    dealer.begin(element,event,latest)
     element.dataset.actor=event.actor??''
     element.dataset.target=event.target??''
     element.dataset.facing=shot?(event.target===(latest.seat??0)?'near':'far'):''
@@ -439,7 +470,7 @@ export function createRouletteScene(h,{onReplay,onReady,onItemMove}) {
       return
     }
     function reveal() {
-      if(shot) showResult(event.kind)
+      if(shot) {dealer.shot(event.kind);showResult(event.kind)}
       element.dataset.effect=event.kind
       const damage=showImpact(event)
       showItemEffects(event)
@@ -478,6 +509,7 @@ export function createRouletteScene(h,{onReplay,onReady,onItemMove}) {
   }
 
   function reset() {
+    dealer.reset()
     latest=null
     cursor=null
     finish()
@@ -493,5 +525,5 @@ export function createRouletteScene(h,{onReplay,onReady,onItemMove}) {
     element.hidden=true
   }
 
-  return {element,receive,syncClock,finish,reset,setEnabled(value) {enabled=value;finish()},dispose() {observer.disconnect();reset()}}
+  return {element,sound:dealer.toggle,unlock:dealer.unlock,receive,syncClock,finish,reset,setEnabled(value) {enabled=value;finish()},dispose() {observer.disconnect();reset();dealer.dispose()}}
 }

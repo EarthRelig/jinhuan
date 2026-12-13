@@ -31,7 +31,7 @@ export async function probationBrowser({db,address,tickets,alice,bob,duel,unprot
     await table.getByRole('checkbox').check()
     await table.getByRole('combobox',{name:'AI 难度'}).selectOption('death')
     await table.getByText(/庄家会推演你的反击/).waitFor()
-    await button(table,'挑战困难').click()
+    await button(table,'挑战困难 52D').click()
     await button(table,'认输').waitFor()
     const match=db.prepare("SELECT id,version,board FROM abyss_roulette_matches WHERE host=? AND status='playing' AND mode='pc'").get(alice)
     const board=JSON.parse(match.board)

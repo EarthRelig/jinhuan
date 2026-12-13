@@ -1,5 +1,6 @@
 import type { Move, boardView } from './abyss-roulette-game.ts'
 import {features,probability} from './abyss-roulette-value.ts'
+import {weights as normalWeights} from './abyss-roulette-normal-weights.ts'
 import {weights} from './abyss-roulette-weights.ts'
 
 type View=ReturnType<typeof boardView>
@@ -64,7 +65,7 @@ export class DecisionTree {
   }
 }
 
-export function estimate(v:View,seat:number) {
-  const p=probability(features(v),weights)
+export function estimate(v:View,seat:number,normal=v.intuitionSeat===undefined) {
+  const p=probability(features(v),normal?normalWeights:weights)
   return seat===v.turn?p:1-p
 }

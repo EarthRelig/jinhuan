@@ -15,6 +15,7 @@ type SceneEvent = {
   seq: number; kind: SceneKind; actor: Seat | null; target: Seat | null; log: PublicLog[]
   round: number; hp: Pair<number>; maxHps: Pair<number>; shield: Pair<number>; handSizes: Pair<number>; live: number; blanks: number
   invertNext?: boolean
+  pact?: number
   duel?: number
   duelWins?: Pair<number>
   hands?: Pair<Item[]>
@@ -35,9 +36,9 @@ const seats = [0,1] as const
 const maxHp = (round:number) => round+2
 
 export const AI_LEVELS = [
-  {id:'easy',shield:0,name:'简单',help:'庄家按固定顺序使用道具，适合熟悉规则。',trials:12,depth:24,tactical:false},
-  {id:'keeper',shield:0,name:'普通',help:'庄家会判断弹型概率，组合使用道具。',trials:48,depth:64,tactical:false},
-  {id:'death',shield:0,name:'困难',help:'庄家会推演你的反击，根据本局出手习惯调整策略。',trials:192,depth:128,tactical:true},
+  {id:'easy',shield:0,name:'教学关',help:'跟着 52D 练习八种道具和两回合实战。不限时，不计战绩，不触发或解除处罚。',trials:12,depth:24,tactical:false},
+  {id:'keeper',shield:0,name:'普通',help:'庄家会记住你的习惯，推演多步连招。双方信息规则相同。',trials:192,depth:128,tactical:true},
+  {id:'death',shield:0,name:'困难',help:'庄家会推演你的反击。庄家的直觉让她每阶段随机得知一发非首发的弹型。你仅剩 1 点生命时，她会发动猎手本能，优先争取连击。',trials:192,depth:128,tactical:true},
 ] as const
 export type AiLevel = typeof AI_LEVELS[number]['id']
 // 旧对局保留已发放的护盾，复仇时使用对应的新难度。
@@ -49,6 +50,8 @@ export const isAiLevel = (id:unknown):id is AiLevel => AI_LEVELS.some(p=>p.id===
 
 export interface Board {
   series?: MatchSeries
+  pact?: number
+  intuitionSeat?: Seat
   habits?: Pair<Habits|undefined>
   aiLevel?: AiLevel
   baseHp?: Pair<number>
@@ -99,7 +102,7 @@ function record(b: Board, seat: Seat | null, text: string, effect?: Effect, mark
 function recordScene(b: Board, kind: SceneKind, actor: Seat | null, target: Seat | null, log: PublicLog[]) {
   if (!b.scene) return
   const live=b.deck.filter(Boolean).length
-  b.scene.push({seq:(b.scene.at(-1)?.seq??0)+1,kind,actor,target,log,round:b.round,
+  b.scene.push({pact:b.pact,seq:(b.scene.at(-1)?.seq??0)+1,kind,actor,target,log,round:b.round,
     hp:[...b.hp],maxHps:hpLimits(b),shield:[...(b.shield??[0,0])],handSizes:[b.hands[0].length,b.hands[1].length],live,blanks:b.deck.length-live,
     doubleDamage:[...(b.doubleDamage??[false,false])],skipTurns:[...(b.skipTurns??[0,0])],sealed:b.sealed,
     bets:[...(b.bets??[null,null])],traps:[b.traps[0]&&{turns:b.traps[0].turns},b.traps[1]&&{turns:b.traps[1].turns}],
@@ -113,10 +116,13 @@ function refill(b: Board, rng: Random) {
   if(b.hints) b.hints=[null,null]
   if(b.priorHints) b.priorHints=[[],[]]
   if(b.phoneReadouts) b.phoneReadouts=[null,null]
-  let live=b.round*3,blanks=maxHp(b.round)
+  let live=b.round*3,blanks=maxHp(b.round),insight=0
   if(b.series) {
     b.firedShells=[]
-    const total=3+Math.floor(rng()*6)
+    // 同一个均匀随机数的整数部分决定数量，区间内的小数部分独立选位，不改变后续发牌。
+    const roll=rng()*6
+    const total=3+Math.floor(roll)
+    insight=1+Math.floor((roll-Math.floor(roll))*(total-1))
     // 两种弹药各至少占约三分之一，允许范围内的每种配比等概率出现。
     const minPerType=Math.round(total/3)
     live=minPerType+Math.floor(rng()*(total-2*minPerType+1))
@@ -128,6 +134,11 @@ function refill(b: Board, rng: Random) {
   for (let i = b.deck.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1))
     ;[b.deck[i], b.deck[j]] = [b.deck[j], b.deck[i]]
+  }
+  if(b.series && b.intuitionSeat!==undefined) {
+    // 复用私有弹位记忆，随消耗前移，与电话重复查到同一位置时只计一次。
+    b.priorHints=[[],[]]
+    b.priorHints[b.intuitionSeat].push({index:insight,live:b.deck[insight]})
   }
   const dealt:Pair<number>=[0,0]
   for (const s of seats) {
@@ -143,7 +154,8 @@ function refill(b: Board, rng: Random) {
   const bullets=live+' 发实弹、'+blanks+' 发空弹。'
   if(b.series) {
     const supplies=dealt[0]===dealt[1]?'各补 '+dealt[0]+' 件道具':'双方分别补 '+dealt.join(' / ')+' 件道具'
-    const phase='第 '+b.round+' 阶段，'+supplies+'，装入 '+bullets
+    const phase='第 '+b.round+' 阶段，'+supplies+'，装入 '+bullets+
+      (b.intuitionSeat===undefined?'':' 庄家的直觉已生效。')
     record(b,null,b.round===1?'第 '+b.series.duel+' 回合开始，双方各有 '+b.series.maxHp+' 点生命。'+phase:phase)
   } else record(b,null,'第 '+b.round+' 轮开始，'+(b.round===1?'双方生命 '+b.hp[0]+' / '+b.hp[1]:'双方各回复 1 点生命，上限 '+limits[0]+' / '+limits[1]+' 点')+'，'+bullets)
 }
@@ -154,6 +166,7 @@ export function startBoard(rng: Random = random,level?:AiLevel,aiSeat:Seat=1): B
   const shield:Pair<number>=[0,0]
   if(level) shield[other(aiSeat)]=aiProfile(level).shield
   const board: Board = {
+    intuitionSeat:level==='death'?aiSeat:undefined,
     series:{maxHp:cap,duel:1,wins:[0,0],starter,initialShield:[...shield]}, aiLevel:level, shield,
     turn:starter,hp:[cap,cap],hands:[[],[]],traps:[null,null],
     reading: [null,null], distorted: [false,false], spentSeal: [false,false], sealed: null,
@@ -164,8 +177,9 @@ export function startBoard(rng: Random = random,level?:AiLevel,aiSeat:Seat=1): B
   return board
 }
 
-export function startTableBoard(level?:AiLevel): Board {
-  const board=startBoard(random,level)
+export function startTableBoard(level?:AiLevel,pact=false,rng:Random=random): Board {
+  const board=startBoard(rng,level)
+  if(pact && level==='death') board.pact=1
   board.scene=[]
   recordScene(board,'round',null,null,board.log.slice(-1))
   return board
@@ -182,7 +196,17 @@ function winDuel(b:Board,winner:Seat,rng:Random) {
   series.wins[winner]++
   record(b,winner,'赢下第 '+series.duel+' 回合，当前比分 '+series.wins.join(' : ')+'。')
   if(b.scene) recordScene(b,'duel-won',winner,other(winner),b.log.slice(-1))
-  if(series.wins[winner]===2) {b.winner=winner;return}
+  if(series.wins[winner]===2) {
+    if(!b.pact || winner===1 || b.pact===3) {b.winner=winner;return}
+    // 同一张桌只结算一次。重抽生命上限和先手，保留公开行动习惯和回放序号。
+    const next=startBoard(rng,'death')
+    const pact=b.pact+1
+    Object.assign(b,next,{pact,turnSerial:(b.turnSerial??0)+1,hints:undefined,
+      phoneReadouts:undefined,invertNext:false})
+    record(b,null,'地狱契约 · 已连胜 '+(pact-1)+' 局，进入第 '+pact+' 局。')
+    if(b.scene) recordScene(b,'round',null,null,b.log)
+    return
+  }
   series.duel++
   series.starter=other(series.starter)
   b.turn=series.starter
@@ -254,10 +278,11 @@ function endTurn(b: Board) {
 const reveal = (hit:boolean) => hit ? '实弹' : '空弹'
 
 function moveHints(b:Board,indexAfter:(index:number)=>number) {
-  if(!b.hints) return
+  if(!b.hints && !b.priorHints) return
   for(const seat of seats) {
     if(b.priorHints) b.priorHints[seat]=b.priorHints[seat]
       .map(h=>({...h,index:indexAfter(h.index)})).filter(h=>h.index>=0)
+    if(!b.hints) continue
     const hint=b.hints[seat]
     if(!hint) continue
     const index=indexAfter(hint.index)
@@ -294,7 +319,7 @@ function transfer(b:Board,from:Seat,to:Seat,rng:Random) {
 export function play(b: Board, s: Seat, move: Move, rng: Random = random): boolean {
   if (!moves(b,s).includes(move)) return false
   if(b.hints&&!b.phoneReadouts) b.phoneReadouts=[...b.hints]
-  if(b.aiLevel==='death' && b.series && ['self','opponent','lens','probe'].includes(move)) {
+  if((b.aiLevel==='death' || b.aiLevel==='keeper') && b.series && ['self','opponent','lens','probe'].includes(move)) {
     b.habits??=[undefined,undefined]
     b.habits[s]=observe(b.habits[s],move,b.hands[s].length,b.deck.includes(true)&&b.deck.includes(false))
   }
@@ -476,7 +501,7 @@ export function boardView(b: Board, seat: Seat | null) {
   const live = b.deck.filter(Boolean).length
   return {
     seat, turn:b.turn, hp:b.hp, maxHp:b.series?.maxHp??maxHp(b.round),maxHps:hpLimits(b),baseHp:b.baseHp??[3,3],shield:b.shield??[0,0],
-    series:b.series??null,round:b.round,live,blanks:b.deck.length-live,
+    intuitionSeat:b.intuitionSeat,pact:b.pact,series:b.series??null,round:b.round,live,blanks:b.deck.length-live,
     visibleHands:visibleHands(b),
     hand:seat === null ? [] : b.hands[seat], handSizes:b.hands.map(hand => hand.length),
     traps:b.traps.map((trap,i) => trap && {turns:trap.turns,card:i === seat ? trap.card : null,
@@ -617,9 +642,20 @@ export function hardSeriesChoices(v:View):Move[] {
   const best=seriesChoices(v)
   if(known!==null && (known || has('invert')) &&
     health<=(has('barrel') || v.doubleDamage[s]?2:1)) return best
-  if(known===null && has('serum')) return ['serum']
+  if(known===null && (health>1 || v.intuitionSeat!==s) && has('serum')) return ['serum']
   const forced=winningChain(v,health)
   if(forced) return [forced]
+  // 猎手本能：先取得确定信息或锁住下一次行动，再考虑消耗恢复类道具。
+  if(health===1 && v.intuitionSeat===s) {
+    if(known===null && has('lens')) return ['lens']
+    if(known===null && has('probe')) return ['probe']
+    if(has('steal') && v.visibleHands?.[foe].some(item=>['cuffs','invert','lens','probe','serum'].includes(item))) return ['steal']
+    if(known===false) return ['self']
+    if(has('cuffs')) return ['cuffs']
+    const {live,blanks}=remainingShots(v)
+    if(has('invert') && blanks>live) return ['invert']
+    if(v.skipTurns[foe]) return ['opponent']
+  }
   if(has('serum')) return ['serum']
   if(has('steal') && v.visibleHands?.[foe].some(card=>card!=='heal')) return ['steal']
   // 只剩一点生命时，末发若不能取胜，先保住下一阶段的行动权。
@@ -752,7 +788,7 @@ function imaginedBoard(v: View, rng: Random): Board {
   const board: Board = {
     turn:s, hp:[...v.hp], hands, traps, deck, reading:[null,null], distorted:[false,false],
     sealed:v.sealed, spentSeal:[...v.spentSeal], doubleDamage:[...v.doubleDamage], skipTurns:[...v.skipTurns], bets:[...v.bets], turnSerial:v.turnSerial,invertNext:v.invertNext,
-    baseHp:[...v.baseHp],shield:[...v.shield], contract:v.contract, round:v.round, winner:null, log:[],
+    intuitionSeat:v.intuitionSeat,baseHp:[...v.baseHp],shield:[...v.shield], contract:v.contract, round:v.round, winner:null, log:[],
   }
   if(v.series) board.series={...v.series,wins:[...v.series.wins]}
   board.reading[s] = v.next
@@ -796,7 +832,7 @@ function searchSeries(v:View,choices:Move[],rng:Random,trials:number):Move {
       if(b.round>=v.round+2) break
     }
     const won=b.series!.wins[s]>v.series!.wins[s], lost=b.series!.wins[other(s)]>v.series!.wins[other(s)]
-    const value=won?1:lost?0:estimate(view,s)
+    const value=won?1:lost?0:estimate(view,s,v.intuitionSeat!==s)
     totals[trial%choices.length]+=value
     tree.backpropagate(value)
   }

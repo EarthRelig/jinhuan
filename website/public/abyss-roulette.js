@@ -1,3 +1,4 @@
+import {dealerVerdict} from '/abyss-roulette-dealer.js?v=1'
 import {rouletteNickname} from '/abyss-roulette-nickname.js?v=1'
 import {requestRouletteInvitation} from '/abyss-roulette-invitations.js?v=1'
 import {createRouletteScene,rouletteMotto} from '/abyss-roulette-scene.js?v=1'
@@ -27,22 +28,27 @@ export function mountRoulette(host,{h,api,onRemoval,groupId,tableId,groups,onLea
   const scene=createRouletteScene(h,{
     onReplay:()=>{content.inert=true;host.setAttribute('data-roulette-replay','')},
     onReady:data=>{content.inert=false;host.removeAttribute('data-roulette-replay');drawTable(data)},
-    onItemMove:(move,version)=>void submit(tablePath()+'/move',{move,version}),
+    onItemMove:(move,version)=>view==='tutorial'?practice(move,version):void submit(tablePath()+'/move',{move,version}),
   })
   const displayButtons=['animated','text'].map((mode,i)=>h('button',{
     class:'roulette-mode',type:'button','aria-pressed':String(display===mode),onclick:()=>{if(display!==mode) setDisplay(mode)},
   },i===0?'动画版':'文字版'))
   const toolbar=h('div',{class:'roulette-toolbar'},navigation,
-    h('div',{class:'roulette-modes',role:'group','aria-label':'赌桌显示模式'},displayButtons))
+    h('div',{class:'roulette-modes',role:'group','aria-label':'赌桌显示模式'},displayButtons,scene.sound))
   const chat=h('section',{class:'roulette-chat',hidden:true,'aria-label':'观战席'})
   const messages=h('ol',{class:'roulette-history','aria-label':'观战发言',role:'log','aria-live':'polite'})
   const composer=h('div',{class:'roulette-composer'})
   chat.append(h('h3',null,'观战席'),messages,composer)
   const controls=h('fieldset',{class:'roulette-controls'},toolbar,scene.element,content,chat)
+  controls.addEventListener('click',event=>{
+    if(display==='animated' && event.target!==scene.sound &&
+      (!scene.element.hidden || event.target.closest('[data-ai-challenge],[data-tutorial]'))) scene.unlock()
+  },true)
   const rules=h('details',{class:'roulette-rules'},h('summary',null,'玩法与道具'),
     h('p',null,'每局三回合两胜。开局随机决定双方共用的生命上限（3–5 点），整局固定。每个回合重新满血、重新发道具，双方轮流先手。'),
     h('p',null,'弹舱打空进入下一阶段，只补弹、把道具补到生命上限。生命和护盾照旧。每阶段重新随机装入 3–8 发，实弹和空弹各至少占约三分之一，配比和顺序随机。自射遇到空弹可以继续行动。'),
     h('p',null,'双方道具公开，可以在自己行动时连续使用。每次行动限时 60 秒，主动认输或超时按整局认输结算。'),
+    h('p',null,'困难 52D 每阶段随机得知一发非首发弹药的类型。你只剩一点生命时，她会发动猎手本能，优先争取连击。单局以 2∶0 完胜可解锁专属结算。'),
     h('dl',null,tableItems.map(id=>h('div',null,h('dt',null,cards[id][0]),h('dd',null,cards[id][1])))),
     h('p',null,'每次赢都解除原群的放逐禁言，五分钟保护从本次获胜重新计时。地狱连胜按不同对手计算，守门人也只算一位。落败或中断对局会断连胜。两场计入连胜的胜局相隔满两小时，从后一局重新起算。'),
     h('p',null,'每场落败昵称追加(输掉了唧唧)；获胜追加(重振雄风)，连续两胜为(长枪依在)，三胜起为(屹立不倒)。每次结算刷新五分钟，到期自动恢复。昵称连胜包含重复对手与守门人，落败、中断或两小时未获胜后重新起算，与出狱奖励分别记录。'),
@@ -55,8 +61,8 @@ export function mountRoulette(host,{h,api,onRemoval,groupId,tableId,groups,onLea
   let pageKey='', chatKey='', composerKey='', pendingCreate=null, draft=''
   let sourceGroup=null
   let probation=[]
-  let aiLevel='keeper'
-  let aiLevels=[]
+  let aiLevel='keeper',pact=false
+  let aiLevels=[], lessons=[], step=0
   const base=(gid=group)=>'/chat/groups/'+gid+'/roulette'
   const tablePath=()=>'/tables/'+table
   function setDisplay(mode,save=true) {
@@ -71,7 +77,7 @@ export function mountRoulette(host,{h,api,onRemoval,groupId,tableId,groups,onLea
     request?.abort()
     request=null
   }
-  const wake=()=>{if(document.hidden) scene.finish();else void refresh()}
+  const wake=()=>{scene.finish();if(!document.hidden) void refresh()}
   const turnClock=setInterval(()=>{
     const invitation=content.querySelector('[data-invite-deadline]')
     if(invitation) invitation.textContent='邀请剩余 '+Math.max(0,Math.ceil(Number(invitation.dataset.inviteDeadline)-Date.now()/1000))+' 秒，超时自动撤回'
@@ -90,6 +96,7 @@ export function mountRoulette(host,{h,api,onRemoval,groupId,tableId,groups,onLea
     stopRead()
     revision++
     group=gid; view=next; table=id
+    lessons=[]; step=0
     if (next==='ranks') goBackTo=id
     else goBackTo=null
     busy=false; controls.disabled=false; accepted=false; draft=''; pendingCreate=null
@@ -111,18 +118,22 @@ export function mountRoulette(host,{h,api,onRemoval,groupId,tableId,groups,onLea
   }
 
   async function refresh() {
-    if(stopped||busy) return
+    if(stopped||busy||lessons.length) return
     stopRead()
     const read=new AbortController()
     request=read
     let poll=true
     try {
-      const path=view==='table'?tablePath():view==='ranks'?'/ranks':''
+      const path=view==='tutorial'?'/tutorial':view==='table'?tablePath():view==='ranks'?'/ranks':''
       const data=await api(base()+path,{signal:read.signal})
       if(stopped||request!==read) return
       if(Array.isArray(data.probation)) probation=data.probation
       if(Array.isArray(data.ai_levels)) aiLevels=data.ai_levels
-      if(view==='table') {
+      if(view==='tutorial') {
+        poll=false
+        lessons=data.steps
+        showLesson(0,true)
+      } else if(view==='table') {
         onTableState?.(data)
         const {messages:feed,...board}=data
         const key=JSON.stringify(board)
@@ -216,24 +227,39 @@ export function mountRoulette(host,{h,api,onRemoval,groupId,tableId,groups,onLea
       row(button('离开地狱',()=>choose('leave'),true),button('继续留在地狱',()=>choose('stay'))))
   }
   function create(mode) {
-    if(pendingCreate?.mode!==mode||(mode==='pc'&&pendingCreate.ai_level!==aiLevel)) pendingCreate={mode,id:nonce(),...(mode==='pc'?{ai_level:aiLevel}:{})}
+    if(pendingCreate?.mode!==mode||(mode==='pc'&&(pendingCreate.ai_level!==aiLevel||!!pendingCreate.pact!==pact))) pendingCreate={mode,id:nonce(),...(mode==='pc'?{ai_level:aiLevel,pact}:{})}
     void submit('/tables',{...pendingCreate,accept_risk:accepted,accept_retry:accepted,origin:sourceGroup},result=>{pendingCreate=null;go('table',result.id)})
   }
+  const challengeLabel=()=>'挑战'+(aiLevels.find(p=>p.id===aiLevel)?.name||'普通')+' 52D'
   function aiPicker() {
     if(!aiLevels.length) return null
-    const describe=p=>p?p.help+' 双方生命上限同为 3–5 点。':''
+    const start=button('开始教学',()=>go('tutorial'),true)
+    start.dataset.tutorial=''
+    start.hidden=aiLevel!=='easy'
+    const describe=p=>p?p.help+(p.id==='easy'?(probation.length?' 翻盘倒计时仍在继续。':''):' 双方生命上限同为 3–5 点。'):''
     const help=note(describe(aiLevels.find(p=>p.id===aiLevel)))
+    const toggle=h('input',{type:'checkbox',onchange:()=>{pact=toggle.checked}})
+    toggle.checked=pact
+    const option=h('label',{class:'roulette-pact',hidden:aiLevel!=='death'},toggle,
+      h('span',null,h('strong',null,'地狱契约 · 连胜三局'),h('span',{class:'muted sm'},'每局三回合两胜。庄家记得你的习惯，输一局即终止。整份契约只结算一次。')))
     const select=h('select',{class:'input','aria-label':'AI 难度',onchange:()=>{
       aiLevel=select.value
+      option.hidden=aiLevel!=='death'
+      if(option.hidden) pact=toggle.checked=false
       help.textContent=describe(aiLevels.find(p=>p.id===aiLevel))
-      for(const el of host.querySelectorAll('[data-ai-challenge]')) el.textContent='挑战'+(aiLevels.find(p=>p.id===aiLevel)?.name||'地狱守门人')
+      start.hidden=aiLevel!=='easy'
+      for(const el of host.querySelectorAll('[data-ai-challenge]')) {
+        el.hidden=!start.hidden
+        el.textContent=challengeLabel()
+      }
     }},aiLevels.map(p=>h('option',{value:p.id},p.name)))
     select.value=aiLevel
-    return h('label',{class:'roulette-origin'},'选择 AI 难度',select,help)
+    return h('div',null,h('label',{class:'roulette-origin'},'选择 AI 难度',select,help),option,start)
   }
   function aiChallenge() {
-    const el=button('挑战'+(aiLevels.find(p=>p.id===aiLevel)?.name||'地狱守门人'),()=>create('pc'),true)
+    const el=button(challengeLabel(),()=>create('pc'),true)
     el.setAttribute('data-ai-challenge','')
+    el.hidden=aiLevel==='easy'
     return el
   }
   function drawLobby(data) {
@@ -269,13 +295,53 @@ export function mountRoulette(host,{h,api,onRemoval,groupId,tableId,groups,onLea
     content.replaceChildren(ranking('胜者榜',wins),ranking('败者榜',losses))
   }
 
+  function showLesson(index,opening=false) {
+    if(index<step) scene.reset()
+    step=index
+    const {board,scene:events}=lessons[index]
+    const log=lessons.slice(0,index+1).flatMap(s=>s.board.log).slice(-8)
+    tableData={id:'tutorial',mode:'tutorial',status:'playing',seat:0,names:['你','教官 52D'],
+      version:index+1,scene:events,board:{...board,log}}
+    scene.receive(tableData,opening)
+  }
+  function practice(move,version) {
+    if(content.inert||version!==step+1||lessons[step]?.move!==move) return
+    showLesson(step+1)
+  }
+  function lessonPanel(version) {
+    const {title,tip,move}=lessons[step]
+    const total=lessons.length-1
+    const progress=h('progress',{max:total,'aria-label':'教学进度'})
+    progress.value=step
+    const actions=row()
+    if(!move) actions.append(button('回大厅 · 选择普通',()=>{aiLevel='keeper';go('lobby')},true))
+    else if(fireLabels[move]) {
+      const feedback=h('span',{role:'status'})
+      for(const target of ['self','opponent']) actions.append(button(fireLabels[target],()=>{
+        if(target===move) practice(move,version)
+        else feedback.textContent=move==='self'?'对手遇到空弹会接过行动权。再选一次。':'这是实弹，会扣自己的生命。再选一次。'
+      },true))
+      actions.append(feedback)
+    } else {
+      const use=button('使用'+cards[move][0],()=>practice(move,version),true)
+      use.prepend(itemIcon(h,move,'roulette-action-icon'))
+      actions.append(use)
+    }
+    if(step) actions.append(button('上一步',()=>showLesson(step-1)))
+    if(step>1) actions.append(button('重新练习',()=>showLesson(0,true)))
+    return h('section',{class:'roulette-lesson'},progress,
+      h('h3',{'aria-live':'polite'},move?'教学 '+(step+1)+' / '+total+' · ':'2∶0 · ',title),
+      h('p',null,tip),actions)
+  }
+
   function drawTable(data) {
     if(data.status==='finished') window.dispatchEvent(new Event('roulette-nickname-change'))
     const {board:b,seat,status,names,version,hell}=data
+    const tutorial=data.mode==='tutorial'
     const animated=display==='animated'&&b&&(status==='playing'||status==='finished')
     const nodes=[]
     if(!animated) nodes.push(h('h3',null,names[0],' 对 ',names[1]||'待应战玩家'))
-    if(probation.length&&(status==='waiting'||status==='playing')&&seat!==null) nodes.push(probationNotice())
+    if(!tutorial&&probation.length&&(status==='waiting'||status==='playing')&&seat!==null) nodes.push(probationNotice())
     if(status==='waiting') {
       nodes.push(note(data.invitation?'等待 '+names[1]+' 接受邀请。':'等待应战。'))
       if(data.invitation) nodes.push(h('p',{role:'timer','data-invite-deadline':data.invitation.deadline},'邀请限时 30 秒'))
@@ -293,22 +359,25 @@ export function mountRoulette(host,{h,api,onRemoval,groupId,tableId,groups,onLea
       ({rejected:'对方拒绝了邀请，赌局已撤回。',expired:'三十秒内无人接受，邀请已过期并撤回。',cancelled:'邀请已撤回。'}[data.invitation.state]||'邀请已撤回。'):
       '这张桌已关闭，本局不计战绩。'))
     else if(b) {
+      if(!animated&&b.pact) nodes.push(note('地狱契约 · 第 '+b.pact+' / 3 局'))
       if(!animated) nodes.push(h('div',{class:'roulette-fighters'},names.map((name,i)=>
         h('div',{class:'roulette-fighter'+(status==='playing'&&b.turn===i?' current':'')},
           h('strong',null,rouletteNickname(h('span',null,name),{roulette_nickname:data.nicknames?.[i]}),seat===i?'（我）':''),
           h('span',null,'生命 '+b.hp[i]+' / '+(b.maxHps?.[i]??b.maxHp??3)+' · 道具 '+b.handSizes[i]),
           b.visibleHands&&h('span',null,b.visibleHands[i].map(item=>cards[item][0]).join('、')||'没有道具'),
           b.shield?.[i]>0&&h('small',null,'初始护盾 '+b.shield[i]+' 点'),
+          data.mode==='pc'&&b.intuitionSeat===i&&status==='playing'&&h('small',null,b.hp[0]===1?'猎手本能':'庄家的直觉'),
           itemStatuses(b,i).map(({text})=>h('small',null,text))))))
       if(status==='playing') {
-        if(!animated) nodes.push(h('p',{class:'roulette-turn-clock',role:'timer','data-turn-deadline':data.turn_deadline},'每次行动限时 60 秒'),
-          h('div',{class:'roulette-dial'},h('strong',null,b.series?'第 '+b.series.duel+' 回合 · 第 '+b.round+' 阶段':'第 '+b.round+' 轮'),
+        if(!animated&&!tutorial) nodes.push(h('p',{class:'roulette-turn-clock',role:'timer','data-turn-deadline':data.turn_deadline},'每次行动限时 60 秒'))
+        if(!animated) nodes.push(h('div',{class:'roulette-dial'},h('strong',null,b.series?'第 '+b.series.duel+' 回合 · 第 '+b.round+' 阶段':'第 '+b.round+' 轮'),
           b.series&&h('span',null,'比分 '+b.series.wins.join(' : ')),
           h('span',null,'实弹 '+b.live+' · 空弹 '+b.blanks)),
-          h('p',{class:'roulette-turn',role:'status'},b.turn===seat?'轮到你了':'轮到 '+names[b.turn]))
+          h('p',{class:'roulette-turn',role:'status'},tutorial&&!b.legal.length?'教学完成':b.turn===seat?'轮到你了':'轮到 '+names[b.turn]))
         if(!animated&&b.invertNext) nodes.push(note('下一枪会反转弹种，弹量按原弹种扣减。'))
         if(!animated) nodes.push(...itemReadouts(b).map(({text})=>h('p',{class:'roulette-private'},text)))
-        if(seat!==null) {
+        if(tutorial) nodes.push(lessonPanel(version))
+        else if(seat!==null) {
           if(b.hand.length&&!b.series) nodes.push(note('我的手牌：'+b.hand.map(item=>cards[item][0]).join('、')))
           if(!animated&&b.contract&&b.turn===seat) nodes.push(note(b.contract===2?'契约第一步：选对手，或交出两张验弹镜。':'契约第二步：必须选自己。'))
           if(b.legal.length) {
@@ -333,7 +402,9 @@ export function mountRoulette(host,{h,api,onRemoval,groupId,tableId,groups,onLea
       } else {
         if(!animated) {
           nodes.push(h('p',{class:'roulette-turn',role:'status'},names[data.winner]+' 获胜'))
-          if(b.series) nodes.push(note('比分 '+b.series.wins.join(' : ')))
+          const verdict=dealerVerdict(data)
+          if(b.series) nodes.push(note('比分 '+b.series.wins.join(' : ')+(verdict?' · '+verdict:'')))
+          if(verdict==='完美征服') nodes.push(note('「一次都没赢……原来被看穿的人，是我。」'))
           nodes.push(h('blockquote',{class:'roulette-result-quote'},rouletteMotto))
         }
         if(seat!==null&&data.winner!==seat) nodes.push(button('复仇，再来一把',()=>void requestRouletteInvitation({groupId:group,rematchId:data.id,targetLabel:names[data.winner]}).catch(e=>{errorBox.textContent=e.message}),true))
@@ -353,7 +424,7 @@ export function mountRoulette(host,{h,api,onRemoval,groupId,tableId,groups,onLea
         const history=h('ol',{class:'roulette-history roulette-events'},b.log.slice(-8).map(e=>h('li',null,e.seat===null?'':names[e.seat]+' ',e.text)))
         nodes.push(h('section',null,h('h3',null,'对局记录'),history))
       }
-      if(status==='playing' && seat!==null) {
+      if(!tutorial && status==='playing' && seat!==null) {
         nodes.push(button('认输',async()=>{if(await window.siteConfirm('认输将按本局败者结算。确定认输吗？'))
           void submit(tablePath()+'/move',{move:'resign',version})}))
       }

@@ -106,7 +106,7 @@ export async function testRouletteInvitations({db,fixture,api,post,address,ticke
  assert.equal(pcBoard.aiLevel,'death')
  assert.ok(pcBoard.series.maxHp>=3&&pcBoard.series.maxHp<=5)
  assert.deepEqual(pcBoard.series.initialShield,[0,0])
- assert.match(one("SELECT body FROM chat_messages WHERE system_ref=? AND system_kind='roulette_open'",pcRow.id).body,/1081.*向.*困难.*第 1 次复仇/)
+ assert.match(one("SELECT body FROM chat_messages WHERE system_ref=? AND system_kind='roulette_open'",pcRow.id).body,/1081.*向.*困难 52D.*第 1 次复仇/)
  assert.equal(one("SELECT count(*) n FROM chat_messages WHERE system_ref=? AND system_kind='roulette_join'",pcRow.id).n,0)
  if(pcRow.status==='playing') await loss(pcRevenge)
  clear()

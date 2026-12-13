@@ -17,6 +17,28 @@ function fixture(hostHand, guestHand) {
 }
 function act(b,s,m) { assert.ok(play(b,s,m,random(29)), 'expected legal action ' + m) }
 
+// A pact is a single settlement with three independent best-of-three boards.
+for(const lossAt of [0,1,2,3]) {
+  const b=startBoard(random(15),'death')
+  b.pact=1
+  b.scene=[]
+  for(let game=1;game<=3;game++) {
+    assert.equal(b.pact,game)
+    assert.deepEqual(b.series.wins,[0,0])
+    assert.ok(b.hp.every(h=>h===b.series.maxHp))
+    assert.equal(b.winner,null)
+    const side=lossAt===game?1:0
+    for(let i=0;i<2;i++) {
+      b.turn=side;b.hp[1-side]=1;b.deck=[true];b.invertNext=false
+      act(b,side,'opponent')
+      assert.ok(b.habits[side].shots>=2*(game-1)+i+1 || side===1)
+    }
+    if(side===1) break
+  }
+  assert.equal(b.winner,lossAt?1:0)
+  assert.equal(b.scene.at(-1).pact,lossAt||3)
+  assert.ok(b.scene.every((e,i)=>e.seq===i+1))
+}
 // A fixed life cap applies to both sides across all phases and all three duels.
 {
   const rolls=[.31,.95]

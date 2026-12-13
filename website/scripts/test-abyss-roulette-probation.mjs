@@ -19,21 +19,35 @@ export async function testRouletteProbation({db,fixture,qualify,api,post,address
     for(const gid of [1,8]) run('INSERT INTO chat_members(group_id,user_id,joined_at) VALUES(?,?,?)',gid,uid,now()-30*86400)
   }
   const levels=(await get(base,alice)).ai_levels
-  assert.deepEqual(levels.map(p=>p.name),['简单','普通','困难'])
+  assert.deepEqual(levels.map(p=>p.name),['教学关','普通','困难'])
   await send(base+'/tables',alice,{id:nonce(),mode:'pc',accept_risk:true,ai_level:'god'},400)
   await send(base+'/tables',alice,{id:nonce(),mode:'pvp',accept_risk:true,ai_level:'death'},400)
-  for(const level of levels) {
+  await send(base+'/tables',alice,{id:nonce(),mode:'pc',accept_risk:true,ai_level:'keeper',pact:true},400)
+  await send(base+'/tables',alice,{id:nonce(),mode:'pvp',accept_risk:true,pact:true},400)
+  await send(base+'/tables',alice,{id:nonce(),mode:'pc',accept_risk:true,ai_level:'easy'},400)
+  const count=()=>one('SELECT count(*) n FROM abyss_roulette_matches').n
+  const before=count()
+  const {steps}=await get(base+'/tutorial',alice)
+  assert.deepEqual(new Set(steps.map(s=>s.move)),new Set(['lens','probe','self','cuffs','barrel','opponent','heal','serum','steal','invert',null]))
+  assert.deepEqual(steps.at(-1).board.series.wins,[2,0])
+  assert.equal(count(),before)
+  assert.equal(pending(alice),undefined)
+  for(const level of [...levels.slice(1),{...levels[2],pact:true}]) {
     const id=nonce()
-    await send(base+'/tables',alice,{id,mode:'pc',accept_risk:true,ai_level:level.id})
+    await send(base+'/tables',alice,{id,mode:'pc',accept_risk:true,ai_level:level.id,pact:level.pact})
     const path=base+'/tables/'+id,table=await get(path,alice)
-    assert.equal(table.names[1],level.name)
+    assert.equal(table.names[1],level.name+' 52D')
     assert.equal(table.board.aiLevel,level.id)
+    if(level.pact) {
+      assert.equal(table.board.pact,1)
+      await send(base+'/tables',alice,{id,mode:'pc',accept_risk:true,ai_level:level.id},409)
+    }
     const {maxHp}=table.board.series
     assert.ok(maxHp>=3&&maxHp<=5)
     assert.deepEqual(table.board.maxHps,[maxHp,maxHp])
     assert.deepEqual(table.board.series.initialShield,[0,0])
     assert.ok(table.board.shield[0]<=level.shield)
-    await send(base+'/tables',alice,{id,mode:'pc',accept_risk:true,ai_level:level.id})
+    await send(base+'/tables',alice,{id,mode:'pc',accept_risk:true,ai_level:level.id,pact:level.pact})
     await send(base+'/tables',alice,{id,mode:'pc',accept_risk:true,ai_level:level.id==='death'?'keeper':'death'},409)
     if(table.status==='playing') await move(path,alice,'resign')
     run('DELETE FROM abyss_roulette_probation WHERE user_id=?',alice)

@@ -19,7 +19,7 @@ export async function testRouletteProbation({db,fixture,qualify,api,post,address
     for(const gid of [1,8]) run('INSERT INTO chat_members(group_id,user_id,joined_at) VALUES(?,?,?)',gid,uid,now()-30*86400)
   }
   const levels=(await get(base,alice)).ai_levels
-  assert.deepEqual(levels.map(p=>p.name),['地狱守门人','不死者','摆渡人','死亡执政官','苍白皇帝','死神'])
+  assert.deepEqual(levels.map(p=>p.name),['简单','普通','困难'])
   await send(base+'/tables',alice,{id:nonce(),mode:'pc',accept_risk:true,ai_level:'god'},400)
   await send(base+'/tables',alice,{id:nonce(),mode:'pvp',accept_risk:true,ai_level:'death'},400)
   for(const level of levels) {
@@ -31,7 +31,7 @@ export async function testRouletteProbation({db,fixture,qualify,api,post,address
     const {maxHp}=table.board.series
     assert.ok(maxHp>=3&&maxHp<=5)
     assert.deepEqual(table.board.maxHps,[maxHp,maxHp])
-    assert.equal(table.board.shield[1],0)
+    assert.deepEqual(table.board.series.initialShield,[0,0])
     assert.ok(table.board.shield[0]<=level.shield)
     await send(base+'/tables',alice,{id,mode:'pc',accept_risk:true,ai_level:level.id})
     await send(base+'/tables',alice,{id,mode:'pc',accept_risk:true,ai_level:level.id==='death'?'keeper':'death'},409)

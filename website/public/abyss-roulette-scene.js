@@ -28,7 +28,7 @@ export function createRouletteScene(h,{onReplay,onReady,onItemMove}) {
   const reloadRack=h('div',{class:'roulette-reload-rack',hidden:true})
   const props=h('div',{class:'roulette-stage-props','aria-hidden':'true'},
     gun('rest','prop',stock),gun('held','prop-held'),gun('far','prop-at-dealer'),gun('near','prop-at-viewer'),
-    gun('dealer-near','prop-from-dealer'),targetLabel,tray,...itemEffects,reloadRack)
+    gun('dealer-self','prop-dealer-self'),gun('dealer-near','prop-from-dealer'),targetLabel,tray,...itemEffects,reloadRack)
   const kits=h('div',{class:'roulette-table-kits',hidden:true})
   const readouts=h('div',{class:'roulette-stage-readouts',role:'status','aria-label':'私密道具结果',hidden:true})
   const chamber=h('div',{class:'roulette-chamber',role:'group','aria-label':'桌面弹槽',hidden:true})
@@ -156,7 +156,9 @@ export function createRouletteScene(h,{onReplay,onReady,onItemMove}) {
       const number=Number(slot.dataset.shellNumber)
       const readings=[]
       if(i===0&&read?.next!=null) readings.push({item:'lens',live:read.next})
-      if(phone?.index===number-1) readings.push({item:'probe',live:phone.live})
+      const previous=read?.priorHints?.find(h=>h.index+(read.firedShells?.length??0)===number-1)
+      const tip=phone?.index===number-1?phone:previous
+      if(tip) readings.push({item:'probe',live:tip.live})
       const details=readings.map(({item,live})=>cards[item][0]+'：'+(live?'实弹':'空弹')+(read.invertNext?'（原弹种）':''))
       const label='第 '+number+' 发 · 待发'+(details.length?' · '+details.join(' · '):'')
       slot.setAttribute('aria-label',label)

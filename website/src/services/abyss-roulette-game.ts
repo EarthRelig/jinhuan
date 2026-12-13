@@ -1,3 +1,4 @@
+import {DecisionTree,behavior,estimate,observe,type Habits} from './abyss-roulette-search.ts'
 export type Seat = 0 | 1
 type Pair<T> = [T, T]
 type TrapCard = 'ward' | 'cancel' | 'mirage' | 'puppet' | 'debt'
@@ -34,19 +35,21 @@ const seats = [0,1] as const
 const maxHp = (round:number) => round+2
 
 export const AI_LEVELS = [
-  {id:'keeper',hp:3,shield:0,name:'地狱守门人',help:'现有难度，适合熟悉规则。',trials:48,depth:64,tactical:false},
-  {id:'undying',hp:5,shield:1,name:'不死者',help:'更充分评估风险与保命时机。',trials:96,depth:80,tactical:true},
-  {id:'ferryman',hp:6,shield:1,name:'摆渡人',help:'规划窥视、拆陷阱与道具连招。',trials:144,depth:96,tactical:true},
-  {id:'consul',hp:8,shield:2,name:'死亡执政官',help:'更仔细推演对手的反击与资源消耗。',trials:208,depth:112,tactical:true},
-  {id:'emperor',hp:8,shield:2,name:'苍白皇帝',help:'高难挑战，深入权衡多回合攻防与残局。',trials:288,depth:128,tactical:true},
-  {id:'death',hp:10,shield:3,name:'死神',help:'最高难度，充分推演攻防和不利局面。',trials:384,depth:160,tactical:true},
+  {id:'easy',shield:0,name:'简单',help:'庄家按固定顺序使用道具，适合熟悉规则。',trials:12,depth:24,tactical:false},
+  {id:'keeper',shield:0,name:'普通',help:'庄家会判断弹型概率，组合使用道具。',trials:48,depth:64,tactical:false},
+  {id:'death',shield:0,name:'困难',help:'庄家会推演你的反击，根据本局出手习惯调整策略。',trials:192,depth:128,tactical:true},
 ] as const
 export type AiLevel = typeof AI_LEVELS[number]['id']
-export const aiProfile = (id:AiLevel='keeper') => AI_LEVELS.find(p=>p.id===id)??AI_LEVELS[0]
+// 旧对局保留已发放的护盾，复仇时使用对应的新难度。
+export function aiProfile(id:string='keeper') {
+  if(id==='consul'||id==='emperor') return AI_LEVELS[2]
+  return AI_LEVELS.find(p=>p.id===id)??AI_LEVELS[1]
+}
 export const isAiLevel = (id:unknown):id is AiLevel => AI_LEVELS.some(p=>p.id===id)
 
 export interface Board {
   series?: MatchSeries
+  habits?: Pair<Habits|undefined>
   aiLevel?: AiLevel
   baseHp?: Pair<number>
   shield?: Pair<number>
@@ -56,6 +59,7 @@ export interface Board {
   traps: Pair<Trap | null>
   reading: Pair<boolean | null>
   hints?: Pair<BulletHint|null>
+  priorHints?: Pair<BulletHint[]>
   phoneReadouts?: Pair<BulletHint|null>
   firedShells?: FiredShell[]
   distorted: Pair<boolean>
@@ -105,7 +109,9 @@ function recordScene(b: Board, kind: SceneKind, actor: Seat | null, target: Seat
 
 function refill(b: Board, rng: Random) {
   b.round++
+  for(const h of b.habits??[]) if(h) h.checked=false
   if(b.hints) b.hints=[null,null]
+  if(b.priorHints) b.priorHints=[[],[]]
   if(b.phoneReadouts) b.phoneReadouts=[null,null]
   let live=b.round*3,blanks=maxHp(b.round)
   if(b.series) {
@@ -250,6 +256,8 @@ const reveal = (hit:boolean) => hit ? '实弹' : '空弹'
 function moveHints(b:Board,indexAfter:(index:number)=>number) {
   if(!b.hints) return
   for(const seat of seats) {
+    if(b.priorHints) b.priorHints[seat]=b.priorHints[seat]
+      .map(h=>({...h,index:indexAfter(h.index)})).filter(h=>h.index>=0)
     const hint=b.hints[seat]
     if(!hint) continue
     const index=indexAfter(hint.index)
@@ -286,6 +294,10 @@ function transfer(b:Board,from:Seat,to:Seat,rng:Random) {
 export function play(b: Board, s: Seat, move: Move, rng: Random = random): boolean {
   if (!moves(b,s).includes(move)) return false
   if(b.hints&&!b.phoneReadouts) b.phoneReadouts=[...b.hints]
+  if(b.aiLevel==='death' && b.series && ['self','opponent','lens','probe'].includes(move)) {
+    b.habits??=[undefined,undefined]
+    b.habits[s]=observe(b.habits[s],move,b.hands[s].length,b.deck.includes(true)&&b.deck.includes(false))
+  }
   const previousLog=b.scene ? b.log.at(-1) : undefined
   let kind: SceneKind='item', target: Seat | null=null
   let duelWinner: Seat|null=null
@@ -303,6 +315,7 @@ export function play(b: Board, s: Seat, move: Move, rng: Random = random): boole
   }
   if (move === 'self' || move === 'opponent') {
     target = move === 'self' ? s : foe
+    if(b.habits?.[foe]) b.habits[foe].checked=false
     const original=takeBullet(b)
     const hit=b.invertNext?!original:original
     if(b.invertNext) record(b,s,'反转生效，原本的'+reveal(original)+'变成了'+reveal(hit)+'。','invert',hit)
@@ -357,6 +370,13 @@ export function play(b: Board, s: Seat, move: Move, rng: Random = random): boole
         const first=b.series?1:0
         const index=first+Math.floor(rng()*(b.deck.length-first))
         b.hints??=[null,null]
+        const previous=b.hints[s]
+        if(b.series && (previous || b.priorHints)) {
+          b.priorHints??=[[],[]]
+          const kept=b.priorHints[s].filter(h=>h.index!==index)
+          if(previous && previous.index!==index) kept.push(previous)
+          b.priorHints[s]=kept
+        }
         b.hints[s]={index,live:b.deck[index]}
         b.phoneReadouts??=[null,null]
         b.phoneReadouts[s]={index:index+(b.firedShells?.length??0),live:b.deck[index]}
@@ -462,21 +482,175 @@ export function boardView(b: Board, seat: Seat | null) {
     traps:b.traps.map((trap,i) => trap && {turns:trap.turns,card:i === seat ? trap.card : null,
       preset:i === seat ? trap.preset : null}),
     next:seat === null ? null : b.reading[seat], distorted:seat !== null && b.distorted[seat],
+    opponentHabits:seat===null?undefined:b.habits?.[other(seat)]??undefined,
+    priorHints:seat===null?[]:b.priorHints?.[seat]??[],
     hint:seat===null?null:b.hints?.[seat]??null,
     phoneReadout:seat===null?null:(b.phoneReadouts??b.hints)?.[seat]??null,
     firedShells:b.series?b.firedShells??[]:null,
     spentSeal:b.spentSeal, legal:seat === null ? [] : moves(b,seat),
     sealed:b.sealed, doubleDamage:b.doubleDamage??[false,false], skipTurns:b.skipTurns??[0,0],
-    aiLevel:b.aiLevel??'keeper', turnSerial:b.turnSerial??0, bets:b.bets??[null,null], invertNext:!!b.invertNext,
+    aiLevel:aiProfile(b.aiLevel).id, turnSerial:b.turnSerial??0, bets:b.bets??[null,null], invertNext:!!b.invertNext,
     contract:b.contract, winner:b.winner, log:b.log,
   }
 }
 
 type View = ReturnType<typeof boardView>
 
+// 电话揭示的后续弹位不参与首弹概率计算。
+function remainingShots(v:View) {
+  const later=v.hint && v.hint.index>0 ? v.hint.live : null
+  let live=v.live-Number(later===true), blanks=v.blanks-Number(later===false)
+  for(const h of v.priorHints) {
+    if(h.index===0) continue
+    if(h.live) live--
+    else blanks--
+  }
+  return v.invertNext ? {live:blanks,blanks:live} : {live,blanks}
+}
+
 function knownShot(v:View) {
-  const raw=v.blanks===0?true:v.live===0?false:v.hint?.index===0?v.hint.live:v.distorted?null:v.next
+  const {live,blanks}=remainingShots(v)
+  if(!blanks || !live) return !blanks
+  const raw=v.hint?.index===0?v.hint.live:v.priorHints.find(h=>h.index===0)?.live??(v.distorted?null:v.next)
   return raw===null?null:raw!==v.invertNext
+}
+
+// 每次道具结算后重新读取公开盘面。只在确认空弹时保留自射机会。
+function seriesChoices(v:View):Move[] {
+  const s=v.turn, foe=other(s), known=knownShot(v)
+  const has=(move:Move)=>v.legal.includes(move)
+  const health=v.hp[foe]+v.shield[foe]
+  const damage=v.doubleDamage[s]?2:1
+  if(known!==null && health<=(has('barrel')?2:damage)) {
+    if(known) return [health<=damage?'opponent':'barrel']
+    if(has('invert')) return ['invert']
+  }
+  if(has('serum')) return ['serum']
+  if(known===false) return has('invert')?['self','invert']:['self']
+  if(known===null) {
+    if(has('lens')) return ['lens']
+    if(!v.hint && has('probe')) return ['probe']
+  }
+  if(has('steal') && v.visibleHands?.[foe].some(item=>item!=='heal')) return ['steal']
+  if(has('cuffs')) return ['cuffs']
+  if(known && has('barrel')) return ['barrel']
+  const {live,blanks}=remainingShots(v)
+  if(known===null && has('invert') && blanks>live) return ['invert']
+  // 未验明时可权衡是否保留枪管。过期血清的期望收益为负，尤其不能用它赌最后一滴血。
+  return has('barrel') && health>1 ? ['barrel','opponent'] : ['opponent']
+}
+
+// 简单档只看当前一发，不为下一步保留道具，也不预判对方的手牌。
+function simpleSeriesMove(v:View):Move {
+  const known=knownShot(v)
+  if(v.legal.includes('serum')) return 'serum'
+  if(known===false) return v.legal.includes('invert')?'invert':'self'
+  if(known===null && v.legal.includes('lens')) return 'lens'
+  if(v.legal.includes('steal')) return 'steal'
+  if(v.legal.includes('cuffs')) return 'cuffs'
+  if(v.legal.includes('barrel')) return 'barrel'
+  if(known===null && !v.hint && v.legal.includes('probe')) return 'probe'
+  return 'opponent'
+}
+
+// 只用公开弹数和自己的读数证明连招。未确认的弹位只在两种结果都能赢时才算必胜。
+function winningChain(v:View,health:number):Move|null {
+  const s=v.turn, foe=other(s)
+  const count=(item:Item)=>v.hand.filter(card=>card===item).length
+  const turns=1+v.skipTurns[foe]+count('cuffs')
+  const power=count('barrel')+Number(v.doubleDamage[s])
+  const attacks=health-Math.min(power,Math.floor(health/2))
+  if(attacks>turns || attacks>v.live+v.blanks) return null
+  const invert=count('invert')
+  const known=knownShot(v)
+  // 透镜可确保辨认一发。未验弹时先按最坏结果推算，绝不赌未知空弹。
+  const first=known===null?null:known!==v.invertNext
+  const later=v.hint && v.hint.index>0 ? v.hint : null
+  const counts=remainingShots(v)
+  const live=(v.invertNext?counts.blanks:counts.live)-Number(first===true)
+  const blank=(v.invertNext?counts.live:counts.blanks)-Number(first===false)
+  // 每次交出行动权需要消耗一次手铐。保留已装的加倍状态，空弹也会消耗它。
+  function plan(i:number,l:number,b:number,hp:number,shots:number,boosts:number,flips:number,lenses:number):Move|null {
+    const remaining=v.live+v.blanks-i
+    const limit=Math.min(shots,remaining)
+    if(limit+Math.min(limit,boosts)<hp) return null
+    const fixed=i===0?first:later?.index===i?later.live:v.priorHints.find(h=>h.index===i)?.live??null
+    const loaded=i===0 && v.doubleDamage[s]
+    const reversed=i===0 && v.invertNext
+    const unknown=fixed===null && l>0 && b>0
+    function after(raw:boolean,flip:boolean,boost:boolean,inspect:boolean):boolean {
+      const hit=(raw!==reversed)!==flip
+      const damage=hit?(boost?2:1):0
+      if(damage>=hp) return true
+      // 未验明时只能选对手，空弹同样交出行动权。
+      const cost=Number(hit || (unknown && !inspect))
+      return plan(i+1,l-Number(fixed===null && raw),b-Number(fixed===null && !raw),
+        hp-damage,shots-cost,boosts-Number(boost),flips-Number(flip),lenses-Number(inspect))!==null
+    }
+    function revealed(raw:boolean):Move|null {
+      const flip=!raw && !reversed && flips>0
+      const hit=(raw!==reversed)!==flip
+      if(!after(raw,flip,loaded || (hit && boosts>0),unknown)) return null
+      if(!hit) return 'self'
+      if(flip) return 'invert'
+      return !loaded && boosts>0?'barrel':'opponent'
+    }
+    if(!unknown) return revealed(fixed??(l>0))
+    if(lenses>0 && revealed(true) && revealed(false)) return 'lens'
+    if(shots<2) return null
+    for(const boost of loaded?[true]:boosts?[false,true]:[false]) {
+      if(after(false,false,boost,false) && after(true,false,boost,false))
+        return boost && !loaded?'barrel':'opponent'
+    }
+    return null
+  }
+  const move=plan(0,live,blank,health,turns,power,invert,count('lens'))
+  if(move && move!=='self' && move!=='lens' && v.legal.includes('cuffs')) return 'cuffs'
+  return move
+}
+
+// 困难档在确定性决策之外比较留牌、抢行动权和腾出补给位的价值。
+export function hardSeriesChoices(v:View):Move[] {
+  const s=v.turn, foe=other(s), known=knownShot(v)
+  const has=(move:Move)=>v.legal.includes(move)
+  const health=v.hp[foe]+v.shield[foe]
+  const best=seriesChoices(v)
+  if(known!==null && (known || has('invert')) &&
+    health<=(has('barrel') || v.doubleDamage[s]?2:1)) return best
+  if(known===null && has('serum')) return ['serum']
+  const forced=winningChain(v,health)
+  if(forced) return [forced]
+  if(has('serum')) return ['serum']
+  if(has('steal') && v.visibleHands?.[foe].some(card=>card!=='heal')) return ['steal']
+  // 只剩一点生命时，末发若不能取胜，先保住下一阶段的行动权。
+  if(known===true && v.hp[s]===1 && v.live+v.blanks===1 &&
+    !v.skipTurns[foe] && !has('cuffs') && has('invert')) return ['invert']
+  // 只剩两发时电话也能确定首发，留下不受弹数限制的透镜。
+  // 某种弹只剩一发且仍有透镜时，先用电话有机会直接排除该弹型。
+  if(known===null && !v.hint && has('probe') &&
+    (v.live+v.blanks===2 || (has('lens') && Math.min(v.live,v.blanks)===1))) return ['probe']
+  if(known===null && has('lens')) return ['lens']
+  if(known===null && has('probe')) return ['probe']
+  if(known!==false && has('cuffs')) return ['cuffs']
+  if(known===true && has('barrel')) return ['barrel']
+  // 有手铐保护时优先把空弹转成伤害，尤其是已装好枪管时。
+  if(known===false && has('invert') && (v.skipTurns[foe] || has('cuffs')) &&
+    (v.doubleDamage[s] || has('barrel') || v.live===0)) return ['invert']
+  // 末发空弹保留行动权，下一阶段可以先使用整手新道具。
+  if(known===false && v.live+v.blanks===1 && !has('cuffs') && !v.skipTurns[foe]) return ['self']
+  // 先消耗即将失去信息价值的电话，补给时能多抽一件道具。
+  if(has('probe') && v.live+v.blanks===2 && known!==null && !v.hint) return ['probe']
+  const choices=new Set(best)
+  if(known===null) {
+    const {live,blanks}=remainingShots(v)
+    choices.add('opponent')
+    if(has('invert') && blanks>=live) choices.add('invert')
+    if(has('barrel') && health>1) choices.add('barrel')
+  }
+  // 过期血清会占用下一阶段的补给位。只有能承受反噬且能充分利用两点恢复时才纳入推演。
+  if(has('heal') && v.hp[s]>1 && v.maxHp-v.hp[s]>=2) choices.add('heal')
+  if(has('probe') && !v.hint && v.live && v.blanks) choices.add('probe')
+  return [...choices]
 }
 
 export function heuristicMove(view: View, rng: Random): Move {
@@ -546,6 +720,7 @@ function imaginedBoard(v: View, rng: Random): Board {
   const knownSlots=new Map<number,boolean>()
   if(known!==null) knownSlots.set(0,known)
   if(v.hint) knownSlots.set(v.hint.index,v.hint.live)
+  for(const h of v.priorHints) knownSlots.set(h.index,h.live)
   let live=v.live,blanks=v.blanks
   for(const hit of knownSlots.values()) {
     if(hit) live--
@@ -577,13 +752,55 @@ function imaginedBoard(v: View, rng: Random): Board {
   const board: Board = {
     turn:s, hp:[...v.hp], hands, traps, deck, reading:[null,null], distorted:[false,false],
     sealed:v.sealed, spentSeal:[...v.spentSeal], doubleDamage:[...v.doubleDamage], skipTurns:[...v.skipTurns], bets:[...v.bets], turnSerial:v.turnSerial,invertNext:v.invertNext,
-    baseHp:[...v.baseHp],shield:[...v.shield],aiLevel:v.aiLevel, contract:v.contract, round:v.round, winner:null, log:[],
+    baseHp:[...v.baseHp],shield:[...v.shield], contract:v.contract, round:v.round, winner:null, log:[],
   }
   if(v.series) board.series={...v.series,wins:[...v.series.wins]}
   board.reading[s] = v.next
   board.distorted[s] = v.distorted
-  if(v.hint) board.hints=s===0?[v.hint,null]:[null,v.hint]
+  if(v.hint || v.priorHints.length) board.hints=s===0?[v.hint,null]:[null,v.hint]
+  if(v.priorHints.length) board.priorHints=s===0?[v.priorHints,[]]:[[],v.priorHints]
   return board
+}
+
+function predictResponse(v:View,style:ReturnType<typeof behavior>,rng:Random):Move {
+  const known=knownShot(v)
+  if(known===null && rng()<style.risk && remainingShots(v).blanks>remainingShots(v).live) return 'self'
+  if(known===null && rng()<style.inspect) {
+    if(v.legal.includes('lens')) return 'lens'
+    if(v.legal.includes('probe') && !v.hint) return 'probe'
+  }
+  const move=seriesChoices(v)[0]
+  if((move==='cuffs'||move==='barrel'||move==='steal') && rng()<style.hold)
+    return known===false?'self':'opponent'
+  return move
+}
+
+function searchSeries(v:View,choices:Move[],rng:Random,trials:number):Move {
+  const totals=choices.map(()=>0)
+  const tree=new DecisionTree(), style=behavior(v.opponentHabits)
+  const s=v.turn, seed=Math.floor(rng()*0x100000000)
+  for(let trial=0;trial<trials;trial++) {
+    // 每组对所有首步使用相同的隐状态和随机流，后续按信息集共享搜索统计。
+    const simulate=simulationRandom(seed+Math.imul(Math.floor(trial/choices.length)+1,0x9e3779b1))
+    const b=imaginedBoard(v,simulate)
+    let view=v
+    for(let step=0;step<28;step++) {
+      let move:Move
+      if(b.turn===s) {
+        const moves=step===0?choices:hardSeriesChoices(view)
+        move=step===0?choices[trial%choices.length]:moves.length===1?moves[0]:tree.choose(view,moves)
+      } else move=predictResponse(view,style,simulate)
+      play(b,b.turn,move,simulate)
+      if(b.series!.wins[s]!==v.series!.wins[s] || b.series!.wins[other(s)]!==v.series!.wins[other(s)]) break
+      view=boardView(b,b.turn)
+      if(b.round>=v.round+2) break
+    }
+    const won=b.series!.wins[s]>v.series!.wins[s], lost=b.series!.wins[other(s)]>v.series!.wins[other(s)]
+    const value=won?1:lost?0:estimate(view,s)
+    totals[trial%choices.length]+=value
+    tree.backpropagate(value)
+  }
+  return choices[totals.indexOf(Math.max(...totals))]
 }
 
 export function computerMove(v: View, rng: Random = random, level:AiLevel=v.aiLevel): Move {
@@ -592,20 +809,32 @@ export function computerMove(v: View, rng: Random = random, level:AiLevel=v.aiLe
   const s = v.turn, foe = other(s)
   const certainHit=knownShot(v)===true
   if (certainHit && v.hp[foe]+v.shield[foe] <= (v.doubleDamage[s]?2:1)-(profile.tactical&&v.traps[foe]?1:0) && v.legal.includes('opponent')) return 'opponent'
-  const scores = v.legal.map(()=>0)
+  const series=v.series && !v.contract
+  if(series && profile.id==='easy') return simpleSeriesMove(v)
+  const choices=series ? (profile.tactical ? hardSeriesChoices(v) : seriesChoices(v)) : v.legal
+  if(choices.length===1) return choices[0]
+  if(series && profile.tactical) return searchSeries(v,choices,rng,profile.trials*choices.length)
+  const scores = choices.map(()=>0)
   for (let trial = 0; trial < profile.trials; trial++) {
     const seed = Math.floor(rng() * 0x100000000)
     // 同一组未知手牌、同一盘序分别试每个合法动作，避免不同抽样偏袒某张牌。
-    for (const [i,move] of v.legal.entries()) {
+    for (const [i,move] of choices.entries()) {
       const simulate = simulationRandom(seed)
       const b = imaginedBoard(v,simulate)
       play(b,s,move,simulate)
       let steps = 0
-      while (b.winner === null && steps++ < profile.depth) {
-        const action = (profile.tactical&&trial%2?tacticalMove:heuristicMove)(boardView(b,b.turn),simulate)
+      while (b.winner === null && b.series?.duel===v.series?.duel && steps++ < profile.depth) {
+        const view=boardView(b,b.turn)
+        const policy=profile.tactical&&trial%2?tacticalMove:heuristicMove
+        const action=view.series && !view.contract
+          ? seriesChoices(view)[0]
+          : policy(view,simulate)
         play(b,b.turn,action,simulate)
       }
-      if(b.winner!==null) scores[i] += (b.winner===s?1:-1)*(1-steps/10000)
+      // 下一回合完全重置。只比较本回合胜负，避免后续随机发牌淹没当前动作的差异。
+      if(b.series && v.series && b.series.duel!==v.series.duel)
+        scores[i] += b.series.wins[s]>v.series.wins[s]?1:-1
+      else if(b.winner!==null) scores[i] += (b.winner===s?1:-1)*(1-steps/10000)
       else {
         const limits=hpLimits(b)
         const health=(b.hp[s]+(b.shield?.[s]??0))/limits[s]-(b.hp[foe]+(b.shield?.[foe]??0))/limits[foe]
@@ -614,7 +843,7 @@ export function computerMove(v: View, rng: Random = random, level:AiLevel=v.aiLe
       }
     }
   }
-  return v.legal[scores.indexOf(Math.max(...scores))]
+  return choices[scores.indexOf(Math.max(...scores))]
 }
 
 export function finishComputerTurn(b: Board, rng: Random = random) {

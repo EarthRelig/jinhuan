@@ -242,7 +242,10 @@ roulette.post(base+'/invitations',async c=>{
     if(previous.status!=='finished'||s===null||previous.winner===null||s===previous.winner) return fail(403,'只有本局败者可以发起复仇')
     target=previous.winner===0?previous.host:previous.guest
     label=(previous.winner===0?previous.host_name:previous.guest_name)??'地狱守门人'
-    if(previous.mode==='pc') level=JSON.parse(previous.board!).aiLevel??'keeper'
+    if(previous.mode==='pc') {
+      level=aiProfile(JSON.parse(previous.board!).aiLevel).id
+      label=aiProfile(level).name
+    }
   } else {
     const {g}=await needHistoryReader(c,r.gid),anonymous=isAnonGroup(r.gid)&&!seesAnonGroup(c.env,r.user)
     const author=await r.db.prepare(`SELECT x.id,x.user_id,x.created_at,u.name,u.username FROM chat_messages x

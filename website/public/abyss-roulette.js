@@ -221,7 +221,7 @@ export function mountRoulette(host,{h,api,onRemoval,groupId,tableId,groups,onLea
   }
   function aiPicker() {
     if(!aiLevels.length) return null
-    const describe=p=>p?p.help+' 双方生命上限同为 3–5 点，玩家每回合初始护盾 '+p.shield+' 点。':''
+    const describe=p=>p?p.help+' 双方生命上限同为 3–5 点。':''
     const help=note(describe(aiLevels.find(p=>p.id===aiLevel)))
     const select=h('select',{class:'input','aria-label':'AI 难度',onchange:()=>{
       aiLevel=select.value

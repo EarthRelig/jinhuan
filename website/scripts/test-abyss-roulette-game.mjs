@@ -22,7 +22,7 @@ function act(b,s,m) { assert.ok(play(b,s,m,random(29)), 'expected legal action '
   const rolls=[.31,.95]
   const b=startBoard(()=>rolls.shift()??.33,'death')
   assert.deepEqual(b.hp,[5,5])
-  assert.deepEqual(b.shield,[3,0])
+  assert.deepEqual(b.shield,[0,0])
   assert.deepEqual(b.series.wins,[0,0])
   assert.ok(b.hands.every(hand=>hand.length===5))
   assert.deepEqual(boardView(b,null).visibleHands,b.hands)
@@ -51,7 +51,7 @@ function act(b,s,m) { assert.ok(play(b,s,m,random(29)), 'expected legal action '
   assert.equal(b.round,1)
   assert.equal(b.turn,1)
   assert.deepEqual(b.hp,[5,5]);assert.deepEqual(b.doubleDamage,[false,false])
-  assert.deepEqual(b.shield,[3,0]);assert.deepEqual(b.hands.map(hand=>hand.length),[5,5])
+  assert.deepEqual(b.shield,[0,0]);assert.deepEqual(b.hands.map(hand=>hand.length),[5,5])
   b.hp=[1,5];b.shield=[0,0];b.deck=[true]
   act(b,1,'opponent')
   assert.deepEqual(b.series.wins,[1,1])

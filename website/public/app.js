@@ -11621,7 +11621,11 @@ function chatPane(g, { onHead, targetDocument = document, topBarsToggle } = {}) 
   // 电脑上还是原来那一行。同一组按钮随屏幕宽度搬家，红点、展开状态都跟着按钮走。
   const guessBar = h('div', { class: 'cm-guess-bar' })
   const rouletteOpen=S.me&&h('button',{type:'button',class:'cm-bag-open',title:'恶魔轮盘','aria-label':'恶魔轮盘',onclick:()=>openRoulette(g.id)},icon('dice','i tiny'),h('span',null,'恶魔轮盘'))
-  const toolItems = (g.abyss ? [rouletteOpen] : [bagOpen, botOpen, S.me && rollcallsOpen, S.me && pollsOpen, rouletteOpen]).filter(Boolean)
+  const ascentOpen=S.me&&h('button',{type:'button',class:'cm-bag-open',title:'登神长阶',onclick:async()=>{
+    const {openAscent}=await import('/ascent/ui.js')
+    if(S.me&&ascentOpen.isConnected)openAscent(targetDocument,S.me.id)
+  }},h('b',{'aria-hidden':'true'},'♠'),h('span',null,'登神长阶'))
+  const toolItems = (g.abyss ? [rouletteOpen,ascentOpen] : [bagOpen, botOpen, S.me && rollcallsOpen, S.me && pollsOpen, rouletteOpen, ascentOpen]).filter(Boolean)
   const toolsBtn = h('button', { type: 'button', class: 'cm-tools-btn', title: '工具', 'aria-label': '工具', 'aria-expanded': 'false', onclick: () => setToolsOpen(!toolsOpen) },
     icon('apps', 'i tiny'), h('span', null, '工具'), icon('chevD', 'i tiny cm-tools-chev'))
   const toolsMenu = h('div', { class: 'cm-tools-menu', role: 'group', 'aria-label': '群工具' })

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {act,create,playable,card,cards,events,eventAllowed,intent} from '../public/ascent/game.js'
+import {roles,roleOf,relics,preview,activeKeeper,restore,practice,act,create,playable,card,cards,events,eventAllowed,intent} from '../public/ascent/game.js'
 
 const start=seed=>{
   const s=create(seed)
@@ -16,6 +16,7 @@ for(const base of cards.keys())for(const id of [base,base+100]){
   const restored=copy(s)
   act(s,'play')
   act(restored,'play')
+  assert.ok(s.log.includes('打出「'+info.name+'」。'))
   assert.deepEqual(s,restored)
   assert.ok(card(id).text&&!card(id).text.includes('#'))
   assert.equal(s.fight?.energy>=0||s.phase==='reward',true)
@@ -54,10 +55,262 @@ for(const id of events.keys())for(const i of [0,1]){
   act(s,'buy',5)
   assert.equal(s.phase,'shop')
 }
-let wins=0
+const {keepers}=await import('../public/ascent/keepers.js')
+assert.equal(keepers.length,48)
+assert.ok(keepers.every(k=>!k.name.toLowerCase().endsWith('bot')))
+for(const key of ['name','skill','item'])assert.equal(new Set(keepers.map(k=>k[key])).size,48)
+{
+  const old=create(19)
+  delete old.trophies
+  delete old.seals
+  Object.assign(old,{phase:'won',floor:10,hp:9})
+  restore(old)
+  assert.equal(old.phase,'pass')
+  act(old,'ascend')
+  assert.equal(old.hp,35)
+  assert.equal(old.floor,11)
+  const saved=copy(old)
+  for(const k of keepers){
+    const trial=practice(old,k.id)
+    assert.equal(trial.hp,trial.max)
+    assert.ok(intent(trial).text)
+    trial.fight.hp=1
+    trial.fight.hand=[105]
+    act(trial,'play')
+    assert.equal(trial.phase,'won')
+    assert.deepEqual(old,saved)
+  }
+  for(let floor=11;floor<=30;floor++){
+    old.floor=floor
+    old.phase='route'
+    if(old.route[floor-1][0].kind!=='boss')continue
+    act(old,'enter')
+    old.fight.hp=1
+    old.fight.hand=[105]
+    act(old,'play')
+    if(floor===20)act(old,'ascend')
+  }
+  assert.equal(old.trophies.length,10)
+  assert.equal(new Set(old.trophies.map(id=>keepers[id].kind)).size,10)
+  assert.equal(old.seals,2)
+  const normal=copy(old)
+  act(normal,'finish')
+  assert.equal(normal.phase,'won')
+  act(old,'ascend')
+  assert.equal(old.floor,31)
+  act(old,'enter')
+  const expected=activeKeeper(old,1)
+  assert.equal(activeKeeper(old).id,old.trophies.at(-1))
+  old.hp=old.max
+  act(old,'end')
+  assert.equal(activeKeeper(old),expected)
+  old.fight.hp=1
+  old.fight.hand=[105]
+  act(old,'play')
+  assert.equal(old.phase,'won')
+}
+assert.deepEqual([cards.length,relics.length,events.length],[100,80,40])
+for(const list of [cards,relics,events])assert.equal(new Set(list.map(a=>a[0])).size,list.length)
+for(const key of ['rule','boon'])assert.equal(new Set(keepers.map(k=>k[key])).size,48)
+// Exercise each trigger through normal actions. A matching rule in the catalog alone isn't sufficient.
+function probe(name,rule,item,trophy){
+  const s=create(37)
+  if(item!=null)s.items.push(item)
+  if(trophy!=null)s.trophies.push(trophy)
+  s.floor=10
+  s.deck.push(96)
+  s.cash=rule.when==='poor'?0:100
+  if(rule.when==='danger')s.hp=30
+  const before=copy(s),hint=preview(s,12)
+  assert.deepEqual(s,before)
+  act(s,'enter')
+  assert.ok(hint.endsWith(intent(s).text))
+  const f=s.fight
+  const play=(...ids)=>{f.hand=ids;act(s,'play')}
+  switch(rule.when){
+    case 'zero':play(6);break
+    case 'fourth':case 'fourthOdd':case 'sixth':
+      for(let i=0;i<6;i++)play(8)
+      break
+    case 'twice':play(0);play(0);break
+    case 'attack':play(0);break
+    case 'heavy':play(5);break
+    case 'loss':play(47);break
+    case 'empty':play(1);break
+    case 'success':play(2);break
+    case 'fail':f.fix=0;s.seed=1234;play(2);break
+    case 'shuffle':f.pile=[];f.discard=[1];play(12);break
+    case 'discard':play(75,81);break
+    case 'pay':play(82);break
+    case 'debt':play(30);break
+    case 'exhaust':play(3);break
+    case 'victory':f.hp=1;play(0);break
+    case 'hit':act(s,'end');break
+    case 'blocked':f.block=99;act(s,'end');break
+    case 'even':case 'third':case 'quartet':case 'late':
+      while(f.turn<({even:2,third:3,quartet:4,late:5})[rule.when]){f.block=100;act(s,'end')}
+  }
+  assert.ok(s.log.some(line=>line.startsWith(name+' · ')),name+' '+rule.when)
+  for(const n of Object.values(f))if(typeof n==='number')assert.ok(Number.isFinite(n),name)
+}
+for(const [i,[name,,rule]] of relics.entries())if(rule)probe(name,rule,i)
+for(const k of keepers)probe(k.item,k.effect,null,k.id)
+{
+  const s=start(5),f=s.fight
+  delete f.triggered
+  restore(s)
+  f.hand=[31];f.poison=25
+  act(s,'play')
+  assert.equal(f.poison,40)
+  f.hand=[75,81]
+  act(s,'play')
+  assert.equal(f.poison,44)
+  f.used=24
+  assert.ok(!playable(s,6))
+}
+{
+  const s=start(1),f=s.fight
+  s.items.push(63)
+  f.hand=[8,8,8,8]
+  for(let i=0;i<4;i++)act(s,'play')
+  act(s,'end')
+  assert.deepEqual([f.energy,f.hand.length],[4,5])
+  f.discard.push(...f.hand)
+  f.hand=[35]
+  act(s,'play')
+  act(s,'end')
+  assert.deepEqual([f.energy,f.hand.length],[4,6])
+}
+{
+  const s=start(3)
+  s.items.push(29)
+  s.fight.hp=1;s.fight.hand=[0]
+  act(s,'play');act(s,'skip')
+  assert.equal(s.picks,2)
+  assert.equal(new Set(s.offer).size,3)
+  act(s,'take')
+  assert.equal(s.phase,'reward')
+  act(s,'take')
+  assert.equal(s.deck.length,12)
+  assert.equal(s.floor,2)
+}
+{
+  const s=create(5)
+  s.items.push(25)
+  s.route[0]=[{kind:'shop'}]
+  act(s,'enter')
+  const hp=Math.ceil(s.stock[0].price/4)
+  s.hp=hp;act(s,'barter')
+  assert.equal(s.deck.length,10)
+  s.hp++;act(s,'barter')
+  assert.deepEqual([s.hp,s.cash,s.deck.length],[1,36,11])
+  s.deck=[0,1,1,8]
+  act(s,'buy',5);act(s,'choose')
+  assert.equal(s.phase,'remove')
+  act(s,'choose',1)
+  assert.deepEqual(s.deck,[0,1,8])
+}
+{
+  const s=create(1)
+  s.hp=1;s.deck=[100,101,101]
+  s.route[0]=[{kind:'event',id:2}]
+  act(s,'enter')
+  assert.ok(!eventAllowed(s,0)&&!eventAllowed(s,1))
+  act(s,'leave')
+  assert.equal(s.floor,2)
+}
+{
+  const s=start(8)
+  s.hp=1;s.fight.hand=[49]
+  act(s,'play')
+  assert.equal(s.phase,'lost')
+  assert.equal(s.fight.poison,0)
+}
+{
+  const s=create(7)
+  s.items.push(20,22,23,24,26,27,28)
+  s.cash=0
+  act(s,'enter')
+  const f=s.fight
+  assert.equal(f.energy,7)
+  f.hand=[30,24,2]
+  act(s,'play')
+  assert.equal(f.poison,7)
+  act(s,'play')
+  assert.equal(f.hand.length,2)
+  f.fix=0;s.seed=1234
+  act(s,'play')
+  assert.ok(f.flipped&&f.fix===1)
+  f.block=60
+  f.hp=100;f.max=100
+  f.hand=[];f.pile=[]
+  act(s,'end')
+  assert.deepEqual([f.block,f.energy,f.shuffles],[15,4,1])
+}
+{
+  const s=start(7),f=s.fight
+  f.hand=[66,12];f.discard=[12];f.pile=[]
+  act(s,'play');act(s,'play')
+  assert.deepEqual([f.discount,f.block],[1,5])
+  act(s,'play')
+  assert.deepEqual([f.discount,f.block,f.shuffles],[0,5,2])
+}
+{
+  const s=start(88)
+  const owner=keepers.find(k=>k.name==='麦麦')
+  assert.equal(owner.item,'麦麦的麦穗扣')
+  assert.equal(card(52).name,'小可爱的夹心糖')
+  assert.equal(relics[7][0],'大肥鱼的加餐券')
+  assert.equal(events[8][0],'结城理的第十三响')
+  assert.equal(keepers[0].item,'蕉叶签')
+  s.trophies.push(owner.id)
+  s.items.push(7)
+  s.hp=30
+  s.fight.hand=[52,0]
+  s.fight.hp=1
+  act(s,'play')
+  assert.equal(s.hp,34)
+  act(s,'play')
+  assert.equal(s.hp,41)
+  assert.ok(s.log.includes('麦麦的麦穗扣 · 生命 +3。'))
+  assert.ok(s.log.some(line=>line.includes('大肥鱼')))
+  assert.ok(s.log.some(line=>line.includes('小可爱的夹心糖在嘴里')))
+  const t=start(88)
+  t.fight.hand=[152]
+  act(t,'play')
+  assert.equal(t.fight.hand.length,1)
+}
+{
+  const s=create(7,'gambler'),r=roleOf(s)
+  assert.equal(r,roles[0])
+  assert.deepEqual(s.deck,r.deck)
+  assert.notEqual(s.deck,r.deck)
+  assert.notEqual(s.items,r.items)
+  delete s.role
+  restore(s)
+  assert.equal(s.role,'gambler')
+  act(s,'enter')
+  const f=s.fight
+  f.hp=f.max=100
+  f.hand=[2,2,2]
+  for(let i=0;i<3;i++){
+    s.seed=1234
+    act(s,'play')
+    assert.equal(f.block,i===0?0:4)
+  }
+  assert.equal(f.failures,2)
+  assert.equal(s.log.filter(line=>line.startsWith('留一手')).length,1)
+  const trial=practice(s,1)
+  assert.equal(trial.fight.failures,0)
+  const other=create(7)
+  other.items=[]
+  act(other,'enter')
+  assert.equal(other.fight.fix,0)
+}
+let wins=0,first=0,second=0,hidden=0,trueWins=0
 for(let seed=1;seed<=200;seed++){
   const s=create(seed)
-  for(let step=0;step<500&&!['lost','won'].includes(s.phase);step++){
+  for(let step=0;step<1800&&!['lost','won'].includes(s.phase);step++){
     if(s.phase==='battle'){
       const f=s.fight
       const rank=id=>{
@@ -71,9 +324,19 @@ for(let seed=1;seed<=200;seed++){
       const best=Math.max(-1,...scores)
       if(best<=0)act(s,'end')
       else act(s,'play',scores.indexOf(best))
+    }else if(s.phase==='pass'){
+      if(s.floor===10)first++
+      if(s.floor===20)second++
+      if(s.floor===30)hidden++
+      act(s,'ascend')
     }else if(s.phase==='route')act(s,'enter',seed%2&&s.route[s.floor-1][1]?.kind==='event'?1:0)
     else if(s.phase==='event')act(s,'event',eventAllowed(s,1)?1:0)
     else if(s.phase==='reward')act(s,'take')
+    else if(s.phase==='shop'){
+      act(s,'buy',3)
+      act(s,'buy',4)
+      act(s,'leave')
+    }
     else if(s.phase==='rest')act(s,s.hp>s.max-18?'upgrade':'rest')
     else if(s.phase==='upgrade')act(s,'choose',s.deck.findIndex(id=>id<100))
     else if(s.phase==='remove')act(s,'choose')
@@ -82,7 +345,8 @@ for(let seed=1;seed<=200;seed++){
     if(s.fight)assert.ok(s.fight.energy>=0&&s.fight.hp>=0)
   }
   assert.ok(['lost','won'].includes(s.phase))
-  if(s.phase==='won')wins++
+  if(s.phase==='won'){wins++;if(s.floor===31)trueWins++}
 }
+console.log({first,second,hidden,wins,trueWins})
 assert.ok(wins>0&&wins<200)
-console.log('40 cards + upgrades, 10 events, shop, save replay, 200 runs passed. Wins:',wins)
+console.log('100 cards + upgrades, 80 relics, 48 keepers and trophies, 40 events, shop, save replay, 200 runs passed. Wins:',wins)

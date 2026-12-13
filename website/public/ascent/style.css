@@ -88,3 +88,95 @@ h1{font-size:25px}header{gap:6px}nav{gap:6px;width:100%}nav button{flex:1;paddin
 .choice{gap:5px;padding:14px}.choice h3{margin:0;font-size:19px}.choice strong{padding-top:4px}
 }
 @media(max-width:360px){.health{display:block}.health .life-bar{margin-top:4px}}
+
+.signature{padding:8px 12px;border-left:2px solid #dca658;color:#dfd9ca;background:#29251e;font-size:14px;line-height:1.6}
+.signature b{color:#ffd280}
+.encounter+.signature{margin-top:8px}
+.roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,218px),1fr));gap:12px}
+.roster section{background:#1b2121;border:1px solid #484739;border-radius:6px;padding:14px;display:flex;flex-direction:column;gap:9px;overflow-wrap:anywhere}
+.roster h3{margin:0}
+.roster button{margin-top:auto}
+.encounter h2,.choice h3{overflow-wrap:anywhere}
+.encounter>div{min-width:0}
+.encounter{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:540px){
+nav button{white-space:nowrap;padding:6px 2px;font-size:13px}
+.signature{font-size:13px}
+.status{font-size:12px;gap:4px}
+}
+
+.roster section[hidden]{display:none}
+.lookup{display:flex;gap:12px;align-items:center;color:var(--gold);font-size:14px}
+.lookup input{min-width:0;flex:1;border:1px solid #50524c;border-radius:5px;background:#1b2121;padding:9px 12px;font:inherit;color:#efe6d4}
+.lookup input:focus{outline:1px solid var(--gold)}
+main>.echo{margin:5px 0;font-size:13px}
+
+article.on-cover{padding:0;max-width:none}
+.cover{position:relative;isolation:isolate;overflow:hidden;display:grid;place-items:center;min-height:min(868px,calc(96dvh - 2px));padding:clamp(198px,32vh,308px) 18px 30px;background:radial-gradient(ellipse at 50% 20%,#21302c,transparent 57%),linear-gradient(155deg,#0c1416,#101819 60%,#080f10)}
+.cover:before,.cover:after{content:"";position:absolute;inset:13px;border:1px solid #91713f69;pointer-events:none}
+.cover:after{inset:18px;border-color:#91713f30}
+.cover-top{position:absolute;inset:28px 32px auto;display:flex;align-items:center;justify-content:space-between;z-index:1}
+.cover-top button{background:#111918b0;border-color:#806a45;color:#e2cca5;padding:5px 14px}
+.gate{position:absolute;z-index:-1;top:0;left:50%;transform:translateX(-50%);width:max(100%,740px);height:clamp(285px,47vh,445px);mask-image:linear-gradient(#000 43%,transparent 96%)}
+.home-body{text-align:center;width:100%;position:relative}
+.home-body h1{color:#ffe5ad;font:900 clamp(44px,7vw,82px)/1.3 "Songti SC","SimSun",serif;letter-spacing:.18em;text-indent:.18em;text-shadow:0 4px 18px #000,0 0 38px #201909}
+.motto{font:16px/1.8 "Songti SC",SimSun,serif;letter-spacing:.12em;color:#d5c6a8;margin:8px auto 0}
+.home-actions{display:grid;gap:10px;margin:clamp(20px,4vh,40px) auto 0;width:min(322px,90%)}
+.home-actions button{min-height:43px;border:1px solid #786340;background:#131c1ce6;color:#ecdcb9;letter-spacing:.18em;font-size:16px;border-radius:3px}
+.home-actions button.primary{min-height:50px;font-size:19px;background:linear-gradient(110deg,#c59451,#f4d797 46%,#d8ab65);color:#251c0f;border:1px solid #f1ca7e;box-shadow:inset 0 0 0 3px #33260e30}
+.home-actions button:is(:hover,:focus-visible){border-color:#ffdc94;filter:brightness(1.13);box-shadow:0 0 16px #e7b96930}
+.progress{color:#e5c17f;font-size:13px;margin-bottom:4px}
+.save-note{margin-top:20px;font-size:12px;color:#a8ada5;letter-spacing:.1em}
+.menu-view{margin:20px auto;max-width:920px}
+@media(max-width:540px){
+.cover-top{inset:23px 24px auto}.cover-top small{font-size:10px;letter-spacing:.04em}
+.motto{font-size:13px;letter-spacing:0}.progress{font-size:12px}
+.cover{padding-inline:22px}.home-actions{width:94%}
+}
+@media(max-height:700px){
+.cover{padding-top:clamp(120px,26vh,180px)}.gate{height:clamp(162px,40vh,256px)}
+.home-body h1{font-size:42px}.home-actions{margin-top:12px;gap:6px}
+.home-actions button{min-height:36px;font-size:14px}.save-note{margin-top:10px}
+}
+
+.books{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.books button{padding:4px;font-size:14px;letter-spacing:.06em}
+.card small{display:block;font:12px/1.4 system-ui;letter-spacing:0;color:#afbcb4}
+.card [data-tier="罕见"]{color:#86caed}
+.card [data-tier="稀有"]{color:#ffd17d}
+.card [data-tier="诅咒"]{color:#ed9bd0}
+.card .reduced{color:#82e5ba;border-color:#82e5ba}
+.menu-view details{padding:12px 0;border-top:1px solid var(--line)}
+.menu-view summary{cursor:pointer;color:#f4dba9}
+.menu-view details p{margin:.6em 0}
+.barter{display:grid;gap:4px}
+.barter>button:last-child{color:#ffa697}
+
+.role-page{max-width:940px;margin:auto}
+.role-top,.role-stats,.role-options{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.role-top{justify-content:space-between}
+.role-grid{display:grid;grid-template-columns:42% 1fr;gap:6%;align-items:center;margin:clamp(20px,6vh,68px) auto}
+.role-art{text-align:center;background:radial-gradient(ellipse,#233e36,transparent 70%);padding:38px 0}
+.role-art img{display:block;width:min(75%,262px);height:auto;margin:auto;border-radius:10px;box-shadow:0 0 0 1px #c6a971,0 0 0 6px #171b1a,0 0 0 7px #83673b,0 14px 32px #0009}
+.arcana{font:16px Georgia,SimSun,serif;letter-spacing:.12em;color:var(--gold);margin-bottom:14px}
+.role-art p{margin-top:26px;color:#dec99e;font:16px/1.6 SimSun,serif}
+.role-info h2{font-size:32px;letter-spacing:.15em;margin:0 0 18px}
+.role-options button{font-size:18px;padding:10px 24px}
+.role-options [aria-pressed=true]{background:#30291c;border-color:#d5af68;color:#ffdb95}
+.role-stats{margin:20px 0;border-block:1px solid var(--line);padding:12px 0;justify-content:space-between}
+.role-info h3{margin:15px 0 3px}
+.role-info small{margin-right:14px;vertical-align:middle}
+.role-info details{margin-top:18px;padding:12px 0;border-block:1px solid var(--line)}
+.role-info summary{cursor:pointer;color:#edd6a8}
+.role-info details p,.role-tip{margin:10px 0}
+.role-info button.primary{width:100%;margin-top:14px;padding:12px;font-size:17px;letter-spacing:.09em}
+@media(max-width:700px){
+.role-grid{display:block;position:relative;margin:26px 0 0}
+.role-art{position:absolute;right:6px;top:-8px;width:74px;padding:0}
+.role-art img{width:90%;border-radius:4px;box-shadow:0 0 0 1px #c6a971,0 6px 14px #0009}
+.role-art p{display:none}
+.role-info h2{font-size:24px;margin-bottom:10px}
+.role-options{padding-right:86px}
+.role-options button{font-size:16px;padding:7px 14px}
+.role-stats{font-size:14px}
+}

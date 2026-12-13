@@ -25,15 +25,18 @@ export async function rouletteBrowser({address,tickets,admin,feeder,watcher,hero
     await modal(page).getByRole('heading',{name:'当前赌桌'}).waitFor()
     return modal(page)
   }
-  async function crown(page) {
-    const banner=page.getByRole('dialog',{name:'五连胜出狱公告'})
-    await banner.waitFor({timeout:45000})
-    assert.match(await banner.innerText(),/abyss-fixture-1001/)
-    assert.ok(await banner.evaluate(el=>el.clientWidth>=innerWidth-2&&el.clientHeight>=innerHeight-2))
-    await button(banner,'收起公告').click()
-  }
   try {
     const host=await login(admin,'/chat/8'),guest=await login(feeder,'/chat/8',true),audience=await login(watcher,'/chat/8')
+    // 本地单机游戏只同步在玩状态，其他群友能看到进入和退出。
+    const players=audience.locator('.cm-game-board').first().locator('.cm-game-player')
+    const climbing=players.filter({hasText:'草饲高塔'})
+    await button(host,'草饲高塔').first().click()
+    const ascent=host.getByRole('dialog',{name:'草饲高塔'})
+    await ascent.locator('[data-act="roles"]').first().click()
+    await ascent.locator('[data-act="new"]:enabled').first().click()
+    await climbing.first().waitFor()
+    await ascent.locator('[data-act="close"]').first().click()
+    await climbing.first().waitFor({state:'detached'})
     const hostTable=await arena(host)
     await hostTable.getByRole('checkbox').check()
     await button(hostTable,'开桌等人应战').click()
@@ -63,7 +66,7 @@ export async function rouletteBrowser({address,tickets,admin,feeder,watcher,hero
     await guestTable.getByRole('heading',{name:'败者榜'}).waitFor()
     await guestTable.getByRole('cell',{name:'abyss-fixture-'+feeder+'（我）',exact:true}).first().waitFor()
 
-    // Watch the original group's five-win announcement while on unrelated legacy and React pages.
+    // 连胜播报只进原群游戏栏，不打断其他页面。
     await audience.goto(address+'/gallery',{waitUntil:'domcontentloaded'})
     await guest.goto(address+'/me/account',{waitUntil:'domcontentloaded'})
     const otherGroup=await login(outsider,'/me/account')
@@ -73,7 +76,8 @@ export async function rouletteBrowser({address,tickets,admin,feeder,watcher,hero
     return {
       depart:()=>button(championTable,'离开地狱').click(),
       async checkCrown() {
-        await Promise.all([crown(champion),crown(audience),crown(guest)])
+        await champion.locator('.cm-game-news [data-kind="roulette_leave_5"]').filter({hasText:'abyss-fixture-1001'}).first().waitFor()
+        for(const page of [champion,audience,guest])assert.equal(await page.locator('dialog.roulette-crown').count(),0)
         assert.equal(await otherGroup.locator('dialog.roulette-crown').count(),0)
         const [seen,excluded]=await Promise.all([guest,otherGroup].map(async page=>
           (await (await page.request.get(address+'/api/chat/roulette/crowns')).json()).items))
@@ -83,7 +87,7 @@ export async function rouletteBrowser({address,tickets,admin,feeder,watcher,hero
         await guest.waitForLoadState('networkidle')
         assert.equal(await guest.locator('dialog.roulette-crown').count(),0)
         assert.deepEqual(pageErrors,[])
-        console.log('Passed Chromium: desktop and mobile tables, spectator text, player emoji, ranks, five-win departure and fullscreen across gallery/account, acknowledgement and refresh.')
+        console.log('Passed Chromium: desktop and mobile tables, spectator text, player emoji, ranks, five-win departure in group game board without interrupting gallery/account.')
       },
       async exileMember(uid) {
         await button(champion,'群设置').first().click()

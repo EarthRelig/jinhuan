@@ -2,15 +2,15 @@ import {keepers,keeperOf,chapter,chapters} from './keepers.js'
 import {eventText,schools,relicTier} from './expansion.js'
 import {hexCount,fatigueDamage,fatigueStart,roles,roleOf,canRemove,actualCost,curseDamage,cards,activeKeeper,restore,practice,create,act,preview,roomName,card,relics,intent,playable,restGain,events,eventAllowed} from './game.js'
 
-export function openAscent(doc,uid) {
+export function openAscent(doc,uid,onPlaying) {
   const dialog=doc.createElement('dialog')
-  dialog.setAttribute('aria-label','登神长阶')
+  dialog.setAttribute('aria-label','草饲高塔')
   dialog.style.cssText='box-sizing:border-box;width:min(1120px,96%);height:min(870px,96dvh);max-width:100vw;max-height:100dvh;border:1px solid #6a5a40;padding:0;background:#101416;color:#efe6d4;border-radius:10px;box-shadow:0 0 0 100vmax #000b'
   const host=doc.createElement('div')
   dialog.append(host)
   doc.body.append(dialog)
-  dialog.addEventListener('close',()=>dialog.remove(),{once:true})
-  mount(host,uid,()=>dialog.close())
+  dialog.addEventListener('close',()=>{onPlaying?.(false);dialog.remove()},{once:true})
+  mount(host,uid,()=>dialog.close(),onPlaying)
   dialog.showModal()
 }
 const kinds={fight:'遭遇',elite:'精英',boss:'关主',shop:'商店',event:'奇遇',rest:'休息'}
@@ -57,7 +57,7 @@ function codex(s){
 }
 function route(s){
   const rooms=s.route[s.floor-1],k=keeperOf(rooms[0])
-  const label=s.floor===1?'入场券只有半张':s.floor===10?'赌城最后一桌':s.floor===31?'半张票的背面':k?(rooms[0].trial?'封印试炼':k.title):'长阶上的岔路'
+  const label=s.floor===1?'入场券只有半张':s.floor===10?'赌城最后一桌':s.floor===31?'半张票的背面':k?(rooms[0].trial?'封印试炼':k.title):'高塔里的岔路'
   const line=s.floor===1?'「另一半，赢了我就给你。」52D 把硬币推过桌沿。挑一个对手，往第十层走。':
     s.floor===10?'52D 把发卡摘下，压在半张入场券上。「你想押什么？」':
     s.floor===31?'「你还记得吗？我们赌的，从来就不是这张票。」':k?'「'+k.quote+'」':'生命、筹码、遗物和牌组会带到下一层。只能选一条路。'
@@ -140,7 +140,7 @@ function scene(s){
       }).join('')+'</div>'+button('leave','离开夜市 →')
     case 'won':case 'lost':{
       const win=s.phase==='won'
-      return title(win?'通关 · 第 '+s.floor+' 层':'止步于第 '+s.floor+' 层',win?(s.floor===31?'最后的庄家':'长阶之巅'):'桌上又空了一个位置',
+      return title(win?'通关 · 第 '+s.floor+' 层':'止步于第 '+s.floor+' 层',win?(s.floor===31?'最后的庄家':'高塔之巅'):'桌上又空了一个位置',
         win?(s.floor===31?'52D 把座位让给了你。「下次有人来，记得把票撕成两半。」':'你登上了王座。集齐第 13、23 层的封印，还可以挑战隐藏终章。'):'「知足是凡人的美德，胆怯是赌徒的禁忌。」')+
         '<p>击败 '+s.wins+' 位对手 · '+s.items.length+' 件遗物 · '+s.deck.length+' 张牌 · '+s.cash+' 枚筹码</p>'+button('roles','再赌一局',0,'primary')
     }
@@ -184,7 +184,7 @@ function chooseRole(r,active,home){
   const counts=new Map()
   for(const id of r.deck)counts.set(id,(counts.get(id)||0)+1)
   return `<main class="role-page">
-    <div class="role-top">${button('backView',home?'← 返回主菜单':'← 返回结算')}<small>登神长阶　/　职业选择</small></div>
+    <div class="role-top">${button('backView',home?'← 返回主菜单':'← 返回结算')}<small>草饲高塔　/　职业选择</small></div>
     <div class="role-grid">
       <section class="role-art"><img src="${new URL(r.art,import.meta.url).href}" alt="韦特塔罗 · ${r.tarot}" width="736" height="1280">
         <p>「${r.motto}」</p>
@@ -214,7 +214,7 @@ function homePage(s,started,saved,close){
     <div class="cover-top"><small>52D MEME　 /　文字版</small>${close?button('close','退出'):''}</div>
     ${coverArt()}
     <div class="home-body">
-      <h1>登神长阶</h1>
+      <h1>草饲高塔</h1>
       <p class="motto">知足是凡人的美德，胆怯是赌徒的禁忌。</p>
       <div class="home-actions">
         <p class="progress">${status}</p>
@@ -226,7 +226,7 @@ function homePage(s,started,saved,close){
     </div>
   </section>`
 }
-export function mount(host,uid,close) {
+export function mount(host,uid,close,onPlaying) {
   const root=host.attachShadow({mode:'open'})
   const doc=host.ownerDocument
   const css=doc.createElement('link')
@@ -251,6 +251,7 @@ export function mount(host,uid,close) {
     try{localStorage.setItem(key,JSON.stringify(s));saved=true}catch{saved=false}
   }
   function render(){
+    onPlaying?.((!home||!!s.practice)&&!['won','lost'].includes(s.phase))
     const deck=view==='deck',help=view==='help',role=roleOf(s)
     if(view==='roles'){
       panel.classList.remove('on-cover')
@@ -267,7 +268,7 @@ export function mount(host,uid,close) {
     const start=chapter(s.floor)*10
     const main=view==='codex'?codex(s):deck?title('本局牌组','全部 '+s.deck.length+' 张','按获得顺序排列，⁺ 表示已经强化。')+list(s.deck,(id,i)=>face(id,i)):
       help?rules:scene(s)
-    panel.innerHTML=`<header><div><small>52D MEME　 /　文字试玩版</small><h1>登神长阶 <em>${s.practice?'图鉴试战':chapters[chapter(s.floor)]}</em></h1></div>
+    panel.innerHTML=`<header><div><small>52D MEME　 /　文字试玩版</small><h1>草饲高塔 <em>${s.practice?'图鉴试战':chapters[chapter(s.floor)]}</em></h1></div>
       <nav>${button('deck','牌组 '+s.deck.length)}${button('help','规则')}${s.practice?button('return','结束试战'):button('codex','名录')+button('home','主菜单')}${close?button('close','退出'):''}</nav></header>
       <section class="status"><b>${role.name}</b><b class="red">生命 ${s.hp} / ${s.max}</b><b class="gold">筹码 ${s.cash}</b>${s.practice?'试战 · 不存档':'<b>封印 '+s.seals+'/2</b>'}<span class="${saved?'':'warning'}">${s.practice?'':saved?'已保存至本机':'无法保存，退出会丢失进度'}</span></section>
       ${s.practice?'':'<div class="track">'+s.route.slice(start,start+10).map((rooms,i)=>{

@@ -60,7 +60,7 @@ try {
     const send=db.prepare("INSERT INTO chat_messages(group_id,user_id,body,created_at,updated_at) VALUES(?,?,'backfill',?,?)")
     for(let i=0;i<126;i++) send.run(gid,member,now-(1+i%14)*86400,now)
   }
-  applyChatRealtimeTestMigrations(db,270)
+  applyChatRealtimeTestMigrations(db,271)
   assert.equal(db.prepare('SELECT messages FROM site_activity_chat_totals WHERE user_id=?').get(member).messages,252)
   assert.equal(db.prepare('SELECT count(*) n FROM site_activity_login_days WHERE user_id=?').get(member).n,15)
   qualify(below,251);qualify(other,252);qualify(exceptional,252)
@@ -253,6 +253,11 @@ try {
   const anonymous=(await post(anon+'/messages',member,200,{body:'anonymous target'})).body.message.id
   const masked=(await api(anon+'/messages/'+anonymous,other,200)).body.message.user
   assert.ok(masked.anon)
+  const playTab=randomUUID()
+  await post(anon+'/game-board',member,200,{tab:playTab,viewer:member,revision:1,playing:true})
+  const visible=(await api(anon+'/game-board',other,200)).body.playing
+  assert.deepEqual(visible,[{name:masked.name,game:'草饲高塔'}])
+  await post(anon+'/game-board',member,200,{tab:playTab,viewer:member,revision:2,playing:false})
   await post(anon+'/exile',owner,200,{message_id:anonymous})
   const anonNotice=db.prepare("SELECT id FROM chat_messages WHERE group_id=1 AND system_kind='chat_exile'").get().id
   const publicNotice=(await api(anon+'/messages/'+anonNotice,other,200)).body.message

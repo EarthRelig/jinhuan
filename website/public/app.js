@@ -80,6 +80,7 @@ import { stickerPreviews } from '/sticker-preview.js?v=472f7fbf'
 import { onRemoval, windowContent, wakeWindowContent, observeResourceDocument } from '/resource-memory.js?v=472f7fbf'
 import {focusChatBottom,focusChatMessage,focusChatRow,captureChatScroll} from '/chat-scroll-anchor.js?v=472f7fbf'
 import {refreshMessageReference} from '/message-reference.js?v=472f7fbf'
+import {ascentReporter,mountGameBoard} from '/chat-game-board.js'
 import {createChatReadQueue,createChatRealtime,createChatShadowSampler,isChatCursor} from '/chat-realtime.js?v=69059860'
 import {chatRpcRoute} from '/chat-rpc-routes.js?v=472f7fbf'
 import { socialCards } from '/social-preview.js?v=1ae4abea'
@@ -11507,6 +11508,7 @@ function chatPane(g, { onHead, targetDocument = document, topBarsToggle } = {}) 
     st.destroyed = true
     st.done = false
     stopRealtime()
+    stopGameBoard?.()
     closeChatPacket()
     messageVersions.clear()
     shadowSampler.clear()
@@ -11621,10 +11623,10 @@ function chatPane(g, { onHead, targetDocument = document, topBarsToggle } = {}) 
   // 电脑上还是原来那一行。同一组按钮随屏幕宽度搬家，红点、展开状态都跟着按钮走。
   const guessBar = h('div', { class: 'cm-guess-bar' })
   const rouletteOpen=S.me&&h('button',{type:'button',class:'cm-bag-open',title:'恶魔轮盘','aria-label':'恶魔轮盘',onclick:()=>openRoulette(g.id)},icon('dice','i tiny'),h('span',null,'恶魔轮盘'))
-  const ascentOpen=S.me&&h('button',{type:'button',class:'cm-bag-open',title:'登神长阶',onclick:async()=>{
+  const ascentOpen=S.me&&h('button',{type:'button',class:'cm-bag-open',title:'草饲高塔',onclick:async()=>{
     const {openAscent}=await import('/ascent/ui.js')
-    if(S.me&&ascentOpen.isConnected)openAscent(targetDocument,S.me.id)
-  }},h('b',{'aria-hidden':'true'},'♠'),h('span',null,'登神长阶'))
+    if(active()&&ascentOpen.isConnected)openAscent(targetDocument,userId,ascentReporter(api,g.id,userId,()=>S.me?.id===userId,targetDocument.defaultView))
+  }},h('b',{'aria-hidden':'true'},'♠'),h('span',null,'草饲高塔'))
   const toolItems = (g.abyss ? [rouletteOpen,ascentOpen] : [bagOpen, botOpen, S.me && rollcallsOpen, S.me && pollsOpen, rouletteOpen, ascentOpen]).filter(Boolean)
   const toolsBtn = h('button', { type: 'button', class: 'cm-tools-btn', title: '工具', 'aria-label': '工具', 'aria-expanded': 'false', onclick: () => setToolsOpen(!toolsOpen) },
     icon('apps', 'i tiny'), h('span', null, '工具'), icon('chevD', 'i tiny cm-tools-chev'))
@@ -11664,6 +11666,14 @@ function chatPane(g, { onHead, targetDocument = document, topBarsToggle } = {}) 
   }
   placeTools()
   toolsMq.addEventListener('change', placeTools)
+  const stopGameBoard=userId&&mountGameBoard({stage,h,api,gid:g.id,viewer:userId,active,doc:targetDocument,
+    openTable:(id,table)=>openRoulette(id,table,true),
+    // 播报不再触发群消息更新，个人翻盘期限变化时单独刷新提醒。
+    syncProbation:deadline=>{
+      const current=findGroup(g.id)
+      if(current&&(current.roulette_probation?.deadline??null)!==deadline)void loadGroups()
+    }
+  })
   const chatColumn = h('div', { class:'cm-chat-column' }, noticeEl, rafflePin, stage, compose)
   const el = h('div', { class: 'cm-pane', 'data-chat-own-right': chatOwnRight() }, guessBar, chatColumn)
   if (restoreDraft) targetDocument.defaultView.requestAnimationFrame(() => { if (active() && ta.isConnected) grow() })

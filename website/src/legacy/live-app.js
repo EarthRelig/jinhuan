@@ -91,6 +91,7 @@ import { cleanMiniUploads as cleanBottleMiniUploads } from '../services/bottle-m
 import { scrubMedia, MediaMetaError } from '../services/media-meta'
 import { autumnImageTagged, buildMemorial, isAutumnImageTag } from '../services/autumn'
 import { autumn } from '../routes/autumn'
+import { gameBoard } from '../routes/chat-game-board'
 import { chatPolls } from '../routes/chat-polls'
 import { chatExile } from '../routes/chat-exile'
 import { roulette, pendingRouletteCrowns } from '../routes/abyss-roulette'
@@ -14835,6 +14836,7 @@ app.post("/api/road/:id/comments", async (c) => {
 app.route("/", novels);
 app.route("/", autumn);
 app.route("/", chatPolls);
+app.route("/", gameBoard);
 app.route("/", chatExile);
 app.route("/", roulette);
 app.route("/", chatRollcalls);

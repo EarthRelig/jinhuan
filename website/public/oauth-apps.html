@@ -25,8 +25,9 @@
 
     <section id="apps">
       <h2>我的应用（开发者）</h2>
-      <p class="oauth-hint">登记后需要尽欢站长审核，通过后才能使用。回调地址必须完全一致；除本机调试（http://localhost）外只能用 https。</p>
-      <p id="newbie-note" class="oauth-hint" hidden>注册满 30 天后才能申请应用。</p>
+      <p id="review-note" class="oauth-hint">站内活跃等级达到 3 级或加入 8 群后，登记和修改应用可免审。其他申请由站长审核。</p>
+      <p class="oauth-hint">应用启用后，所有登录用户都能在群聊页面右侧看到应用广告，登录应用时仍会校验使用条件。前往「<a href="/chat?promo=oauth">配置宣传图</a>」可更换图片或下架展示。</p>
+      <p id="newbie-note" class="oauth-hint" hidden>你可以在注册满 30 天后提交申请，或获得免审资格后直接登记。</p>
       <div id="secret-box" class="oauth-secret" hidden></div>
       <ul class="oauth-list" id="app-list"></ul>
       <form class="oauth-form" id="app-form">
@@ -35,8 +36,9 @@
         <label for="f-name">应用名称</label><input id="f-name" name="name" maxlength="40" required>
         <label for="f-homepage">主页</label><input id="f-homepage" name="homepage" type="url" placeholder="https://example.com" required>
         <label for="f-icon">图标地址（可选）</label><input id="f-icon" name="icon_url" type="url" placeholder="https://example.com/icon.png">
-        <label for="f-desc">简介（可选，显示在授权页）</label><textarea id="f-desc" name="description" maxlength="200"></textarea>
+        <label for="f-desc">简介（可选，显示在授权页和群聊应用栏）</label><textarea id="f-desc" name="description" maxlength="200"></textarea>
         <label for="f-redirects">回调地址（每行一个，最多 5 个）</label><textarea id="f-redirects" name="redirect_uris" placeholder="https://example.com/auth/callback" required></textarea>
+        <p class="oauth-hint">回调地址必须与登记值完全一致。除本机调试（如 http://localhost）外，只能用 https。</p>
         <label for="f-type">应用类型</label>
         <select id="f-type" name="client_type">
           <option value="confidential">有服务端（confidential，使用 client_secret）</option>
@@ -58,9 +60,9 @@
           <label for="f-days">注册满多少天</label><input id="f-days" name="min_days" type="number" min="0" max="3650" step="1" value="0">
           <label for="f-trust">最低信任等级</label><input id="f-trust" name="min_trust" type="number" min="0" max="4" step="1" value="0">
           <label class="oauth-check oauth-inline"><input type="checkbox" name="block_silenced"><span class="oauth-check-name">禁言中的账号不能使用</span></label>
-          <p class="oauth-hint">新用户（注册不满 30 天）始终不能用尽欢账号登录其他应用。用户不满足条件时只会看到「这个应用只对指定群聊的成员开放」之类的说明，不会看到群名。</p>
+          <p class="oauth-hint">应用免审不会解除新用户的登录限制。用户不满足群聊条件时只会看到限制说明，不会看到群名。</p>
         </fieldset>
-        <p class="oauth-hint">修改回调地址、类型，或放宽使用条件后需要重新审核；只收紧不用。</p>
+        <p id="edit-note" class="oauth-hint" hidden>修改名称、主页、简介、回调地址、类型或放宽使用条件后需要重新审核。只收紧条件无需重审。</p>
         <div class="oauth-row"><button class="oauth-btn" type="submit" id="form-submit">提交审核</button><button class="oauth-btn oauth-secondary" type="button" id="form-cancel" hidden>取消修改</button></div>
         <p id="form-error" role="alert" class="oauth-hint"></p>
       </form>
@@ -74,6 +76,6 @@
     </section>
   </div>
 </main>
-<script src="/oauth-apps.js"></script>
+<script src="/oauth-apps.js?v=2"></script>
 </body>
 </html>

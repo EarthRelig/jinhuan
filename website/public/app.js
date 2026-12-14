@@ -4810,6 +4810,7 @@ async function renderMe() {
   const services=h('div',{class:'me-service-list'},
     entry('账号安全','登录方式、绑定账号与安全设置','lock',{href:'/me/account'}),
     entry('52B 集卡包','查看已获得的角色卡片与卡包进度','sparkle',{onclick:e=>owner52CardsDialog(e.currentTarget)}),
+    entry('友链与应用','管理群聊两侧的宣传图和链接','link',{href:'/chat?promo=friend'}),
     entry('生成邀请码','主站激活邀请码、邀请记录与奖励','users',{href:'/me/invites'}),
     S.me.autumn_access&&!document.documentElement.hasAttribute('data-newbie')&&entry('寄给我的想念',S.me.miss_gifts?`有 ${S.me.miss_gifts} 份新的礼物等你看`:'你不在的时候，朋友们送来的礼物','heart',{href:'/autumn/mine'}),
     !document.documentElement.hasAttribute('data-newbie')&&entry('好久不见','设置很久没来时，是否出现在「好久不见」','leaf',{onclick:async()=>{
@@ -13341,6 +13342,15 @@ async function renderChat(gid, {dmPath='', mountDm} = {}) {
   import('/device-push.js?v=472f7fbf').then(({devicePushNudge})=>pushNudge.replaceChildren(devicePushNudge({api,h,userId:S.me.id}))).catch(()=>{})
   side.append(h('div',{class:'chat-side-head'},h('strong',null,'消息'),h('span',{class:'grow'}),collapseButton),
     h('nav',{class:'chat-categories','aria-label':'消息分类'},category(false),category(true)),pushNudge,sideContents)
+  if (!dmPath && !document.documentElement.dataset.jhEmbed) {
+    let dispose, left = false
+    onPageLeave(() => { left = true; dispose?.() })
+    import('/community-promos.js').then(({mountPromos}) => {
+      if (!left && page.isConnected) dispose = mountPromos(page)
+    }).catch(() => {
+      if (!left && new URLSearchParams(location.search).has('promo')) toast('宣传面板加载失败，请刷新重试', 'err')
+    })
+  }
   const drawSide = () => {
     if(!dmPath)sideContents.replaceChildren(h('div', { class: 'chat-groups' }, CHAT.groups.map((g) => groupRow(g, g.id === gid, () => navigate('/chat/' + g.id))),
       (CHAT.gone || []).map((x) => groupRow(goneAsGroup(x), x.id === gid, () => navigate('/chat/' + x.id)))))

@@ -7,6 +7,7 @@ import { now } from '../lib/time'
 import { boundedJson, fail, sameOrigin } from '../lib/http'
 import { hmacHex, sha256, verifyHmac } from '../lib/crypto'
 import { isOwner, needUser } from '../services/auth'
+import { canAutoPublish } from '../services/promo-eligibility'
 import { getSetting, setSetting } from '../services/settings'
 import { TRUSTED_GROUP_IDS, isNewbie } from '../services/identity-mask'
 import { jwks, signer } from '../services/oauth-keys'
@@ -54,10 +55,11 @@ async function formBody(c: C): Promise<Record<string, string> | null> {
   return out
 }
 
-// 新用户（注册不满 30 天、不在受信群）只开放图廊、群聊、鱼鱼谷，也不能用尽欢账号登录其他应用 / 注册应用
+// 新用户不能授权第三方登录。登记应用的免审资格单独判断，不改变授权限制。
 async function newbie(c: C, u: User & { created_at?: number }) {
   if (!isNewbie(c.env, u)) return false
-  const trusted = await c.env.DB.prepare('SELECT 1 FROM chat_members WHERE user_id=? AND group_id IN (SELECT value FROM json_each(?)) LIMIT 1').bind(u.id, JSON.stringify([...TRUSTED_GROUP_IDS])).first()
+  const trusted = await c.env.DB.prepare(`SELECT 1 FROM chat_members m WHERE m.user_id=? AND m.group_id IN (SELECT value FROM json_each(?))
+    AND NOT EXISTS(SELECT 1 FROM chat_bans b WHERE b.group_id=m.group_id AND b.user_id=m.user_id) LIMIT 1`).bind(u.id, JSON.stringify([...TRUSTED_GROUP_IDS])).first()
   return !trusted
 }
 
@@ -373,8 +375,8 @@ async function rulesFrom(c: C, user: User, body: Record<string, unknown>, fallba
   return rules
 }
 oauth.get('/api/oauth/me', async (c) => {
-  const user = needUser(c)
-  return c.json({ owner: isOwner(c, user), newbie: await newbie(c, user), issuer: issuer(c), email_scope: (await getSetting(c.env.DB, 'oauth.email_scope', 'off')) === 'on', groups: (await myGroups(c, user.id)).results })
+  const user = needUser(c), owner = isOwner(c, user)
+  return c.json({ owner, auto_publish: owner || await canAutoPublish(c.env.DB, user.id), newbie: await newbie(c, user), issuer: issuer(c), email_scope: (await getSetting(c.env.DB, 'oauth.email_scope', 'off')) === 'on', groups: (await myGroups(c, user.id)).results })
 })
 oauth.get('/api/oauth/apps', async (c) => {
   const user = needUser(c)
@@ -383,22 +385,26 @@ oauth.get('/api/oauth/apps', async (c) => {
 })
 oauth.post('/api/oauth/apps', async (c) => {
   const user = await writer(c)
-  if (await newbie(c, user)) fail(403, '注册满 30 天后才能申请应用')
   if (!(await activeUser(c.env.DB, user.id))) fail(403, '账号已停用')
+  const autoPublish = isOwner(c, user) || await canAutoPublish(c.env.DB, user.id)
+  if (!autoPublish && await newbie(c, user)) fail(403, '注册满 30 天后可申请应用，站内活跃等级达到 3 级或加入 8 群可提前免审登记')
   const body = await boundedJson(c), input = clientInput(body)
   if (typeof input === 'string') fail(400, input)
   const rules = await rulesFrom(c, user, body)
   const count = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM oauth_clients WHERE owner_id=?').bind(user.id).first<{ n: number }>()
   if ((count?.n ?? 0) >= MAX_APPS_PER_USER) fail(409, `每人最多 ${MAX_APPS_PER_USER} 个应用`)
-  const created = await createClient(c.env.DB, user.id, input as Exclude<typeof input, string>, rules, now())
-  return c.json({ ...created, status: 'pending' })
+  return c.json(await createClient(c.env.DB, user.id, input as Exclude<typeof input, string>, rules, now(), autoPublish))
 })
 oauth.put('/api/oauth/apps/:id', async (c) => {
   const user = await writer(c), client = await ownApp(c, user)
   const body = await boundedJson(c), input = clientInput(body)
   if (typeof input === 'string') fail(400, input)
   const rules = await rulesFrom(c, user, body, client)
-  return c.json(await updateClient(c.env.DB, client, input as Exclude<typeof input, string>, rules, now(), rulesLooser(rulesOf(client), rules), isOwner(c, user)))
+  // 站长代改其他人的待审核应用时，仍须在审核列表明确点「通过」。
+  const autoPublish = isOwner(c, user) ? client.owner_id === user.id || client.status === 'active' : await canAutoPublish(c.env.DB, user.id)
+  const updated = await updateClient(c.env.DB, client, input as Exclude<typeof input, string>, rules, now(), rulesLooser(rulesOf(client), rules), autoPublish)
+  if (!updated) fail(409, '应用状态已变化，请刷新后重试')
+  return c.json(updated)
 })
 oauth.post('/api/oauth/apps/:id/secret', async (c) => {
   const user = await writer(c), client = await ownApp(c, user)

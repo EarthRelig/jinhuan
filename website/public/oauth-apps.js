@@ -102,7 +102,9 @@
   function resetForm() {
     const f = $('app-form')
     f.reset(); f.client_id.value = ''; renderGroupChoices([])
-    $('form-title').textContent = '登记新应用'; $('form-submit').textContent = '提交审核'; $('form-cancel').hidden = true; $('form-error').textContent = ''
+    f.hidden = me.newbie && !me.auto_publish
+    $('edit-note').hidden = true
+    $('form-title').textContent = '登记新应用'; $('form-submit').textContent = me.auto_publish ? '登记并启用' : '提交审核'; $('form-cancel').hidden = true; $('form-error').textContent = ''
   }
 
   document.addEventListener('click', async (ev) => {
@@ -126,6 +128,7 @@
         f.client_id.value = a.client_id; f.name.value = a.name; f.homepage.value = a.homepage; f.icon_url.value = a.icon_url || ''
         f.description.value = a.description || ''; f.redirect_uris.value = a.redirect_uris.join('\n'); f.client_type.value = a.client_type
         $('form-title').textContent = '修改「' + a.name + '」'; $('form-submit').textContent = '保存'; $('form-cancel').hidden = false
+        $('edit-note').hidden = me.auto_publish || a.status !== 'active'
         f.scrollIntoView({ behavior: 'smooth' })
       } else if (b.id === 'form-cancel') resetForm()
       else if (b.dataset.review) {
@@ -154,11 +157,11 @@
     try {
       if (id) {
         const r = await api('/api/oauth/apps/' + id, { method: 'PUT', body: JSON.stringify(body) })
-        if (r.client_secret) showSecret(id, r.client_secret, '已改为有服务端应用，生成了密钥')
-        else if (r.status === 'pending') showSecret(id, null, '已保存，回调地址或类型有变化，需要重新审核')
+        const note = { active: '修改已生效', pending: '已保存，等待站长审核', rejected: '已保存，应用仍未通过审核', disabled: '已保存，应用仍处于停用状态' }
+        showSecret(id, r.client_secret, note[r.status] || '已保存')
       } else {
         const r = await api('/api/oauth/apps', { method: 'POST', body: JSON.stringify(body) })
-        showSecret(r.client_id, r.client_secret, '已提交，等待站长审核')
+        showSecret(r.client_id, r.client_secret, r.status === 'active' ? '应用已启用' : '已提交，等待站长审核')
       }
       resetForm(); await loadApps(); if (me.owner) await loadAdmin()
     } catch (e) { $('form-error').textContent = e.message } finally { $('form-submit').disabled = false }
@@ -172,8 +175,9 @@
     }
     $('status').hidden = true; $('content').hidden = false
     for (const g of me.groups || []) groupNames[g.id] = g.name
-    renderGroupChoices([])
-    if (me.newbie) { $('newbie-note').hidden = false; $('app-form').hidden = true }
+    if (me.auto_publish) $('review-note').textContent = '你已获得免审资格，登记和修改应用可直接生效。已停用或未通过审核的应用须由站长重新启用。'
+    resetForm()
+    $('newbie-note').hidden = !$('app-form').hidden
     await Promise.all([loadGrants(), loadApps()])
     if (me.owner) { $('admin').hidden = false; $('email-scope').checked = me.email_scope; await loadAdmin() }
     if (location.hash) document.querySelector(location.hash)?.scrollIntoView()

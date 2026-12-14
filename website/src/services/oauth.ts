@@ -57,25 +57,32 @@ export const activeUser = (db: D1Database, uid: number) => db.prepare(`SELECT id
  WHERE id=? AND disabled=0 AND kind='user' AND NOT EXISTS(SELECT 1 FROM account_retirements r WHERE r.source_id=u.id)`).bind(uid).first<OAuthUser>()
 
 const newSecret = () => 'jhs_' + randHex(32)
-export async function createClient(db: D1Database, ownerId: number, input: ClientInput, rules: AccessRules, t: number) {
+export async function createClient(db: D1Database, ownerId: number, input: ClientInput, rules: AccessRules, t: number, autoPublish = false) {
   const client_id = 'jh_' + randHex(12)
   const secret = input.client_type === 'confidential' ? newSecret() : null
+  const status = autoPublish ? 'active' : 'pending'
   await db.prepare(`INSERT INTO oauth_clients(client_id,owner_id,name,icon_url,homepage,description,redirect_uris,client_type,secret_hash,status,created_at,updated_at,
    access_groups,access_admin,access_min_days,access_min_trust,access_block_silenced)
-   VALUES(?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,?,?,?)`).bind(client_id, ownerId, input.name, input.icon_url, input.homepage, input.description,
-    JSON.stringify(input.redirect_uris), input.client_type, secret ? await sha256(secret) : null, t, t, ...rulesBinds(rules)).run()
-  return { client_id, client_secret: secret }
+   VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(client_id, ownerId, input.name, input.icon_url, input.homepage, input.description,
+    JSON.stringify(input.redirect_uris), input.client_type, secret ? await sha256(secret) : null, status, t, t, ...rulesBinds(rules)).run()
+  return { client_id, client_secret: secret, status }
 }
-// 修改：回调地址、类型变了或使用条件放宽了要重新审核（已停用 / 已拒绝的保持原状态，由站长处理）。站长自己改不用重审
-export async function updateClient(db: D1Database, client: OAuthClient, input: ClientInput, rules: AccessRules, t: number, looser: boolean, byOwner = false) {
-  const sensitive = !byOwner && (JSON.stringify(input.redirect_uris) !== client.redirect_uris || input.client_type !== client.client_type || looser)
+// 免审只适用于待审核或已启用的应用。保存时再比对状态，避免覆盖并发的站长审核。
+export async function updateClient(db: D1Database, client: OAuthClient, input: ClientInput, rules: AccessRules, t: number, looser: boolean, autoPublish = false) {
+  const publicInfoChanged = input.name !== client.name || input.homepage !== client.homepage || input.description !== client.description
+  const sensitive = publicInfoChanged || JSON.stringify(input.redirect_uris) !== client.redirect_uris || input.client_type !== client.client_type || looser
   let secret: string | null = null, secretHash = client.secret_hash
   if (input.client_type === 'public') secretHash = null
   else if (!secretHash) { secret = newSecret(); secretHash = await sha256(secret) }
-  const status = sensitive && client.status === 'active' ? 'pending' : client.status
-  await db.prepare(`UPDATE oauth_clients SET name=?,icon_url=?,homepage=?,description=?,redirect_uris=?,client_type=?,secret_hash=?,status=?,updated_at=?,
-   access_groups=?,access_admin=?,access_min_days=?,access_min_trust=?,access_block_silenced=? WHERE client_id=?`)
-    .bind(input.name, input.icon_url, input.homepage, input.description, JSON.stringify(input.redirect_uris), input.client_type, secretHash, status, t, ...rulesBinds(rules), client.client_id).run()
+  let status = client.status
+  if (status === 'active' || status === 'pending') {
+    if (autoPublish) status = 'active'
+    else if (sensitive) status = 'pending'
+  }
+  const updated = await db.prepare(`UPDATE oauth_clients SET name=?,icon_url=?,homepage=?,description=?,redirect_uris=?,client_type=?,secret_hash=?,status=?,updated_at=?,
+   access_groups=?,access_admin=?,access_min_days=?,access_min_trust=?,access_block_silenced=? WHERE client_id=? AND status=?`)
+    .bind(input.name, input.icon_url, input.homepage, input.description, JSON.stringify(input.redirect_uris), input.client_type, secretHash, status, t, ...rulesBinds(rules), client.client_id, client.status).run()
+  if (!updated.meta.changes) return null
   return { client_secret: secret, status }
 }
 export const saveRules = (db: D1Database, clientId: string, rules: AccessRules, t: number) => db.prepare(

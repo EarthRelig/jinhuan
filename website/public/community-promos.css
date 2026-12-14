@@ -1,0 +1,26 @@
+.cp-rail {
+  position: fixed;
+  z-index: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  line-height: 0;
+}
+.cp-rail[hidden] { display: none; }
+.cp-rail .cp-card, .cp-rail .cp-invite {
+  display: block;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.cp-rail :is(a,button):focus-visible { outline: 3px solid var(--primary); outline-offset: -3px; }
+.cp-rail .cp-picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: auto 16/9;
+}

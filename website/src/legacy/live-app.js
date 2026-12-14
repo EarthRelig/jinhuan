@@ -121,6 +121,7 @@ import { cleanupAccounts } from '../services/account-cleanup'
 import { isRetiredAccountError } from '../services/account-ids'
 import { MERGE_RELATION_POLICY, assetsTables } from '../services/account-merge-eligibility'
 import { completeSignup } from '../services/accounts'
+import { communityPromos } from '../routes/community-promos'
 import { siteAccess, siteUnavailable } from '../services/site-access'
 import { postLoginNext } from '../shared/navigation'
 import { chatOneReason, reviewChatOneRequest, submitChatOneRequest } from '../services/chat-one-review'
@@ -10001,6 +10002,7 @@ app.route("/", oauth);
 app.get('/api/manor/farewell',async c=>{const u=needUser(c);c.header('cache-control','private, no-store');return c.json(await b10ManorFarewell.status(c.env.DB,u.id))});
 app.route("/",farewellRelease.mainActivation);
 app.use("*",farewellRelease.mainAccessGate);
+app.route("/api/community-promos", communityPromos);
 app.use('/api/chat/*', async (c,next)=>{
 	if (!c.get('user')) return next()
 	const room=await advanceAbyss(c.env.DB)

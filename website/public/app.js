@@ -9562,7 +9562,7 @@ function keepDraft(map, key, draft, release) {
   for (const [k, d] of map) { if (map.size <= 6) break; map.delete(k); release(d) }
 }
 // 一个群的消息区 + 输入框：站内群聊页、飞书伪装、LINUX DO 聊天抽屉共用，外观由各自的 CSS 决定
-function chatPane(g, { onHead, targetDocument = document, topBarsToggle } = {}) {
+function chatPane(g, { onHead, onDestroy, targetDocument = document, topBarsToggle } = {}) {
   const st = { first: 0, last: 0, more: true, busy: false, olderFailed: false, since: 0, items: [], unreadAt: null, stick: true, done: false,
     // 未读导航：total 最新楼层；readFloor / seenUpto 已看到的楼层和消息；markAfter 之后是「以下是新消息」；back 跳转来源；mentions 未看的 @我 / 回复我
     total: 0, readFloor: 0, seenUpto: 0, markAfter: null, markFloor: 0, markAt: 0, markReached: true, back: [], mentions: [], mentionsMore: false }
@@ -9582,11 +9582,14 @@ function chatPane(g, { onHead, targetDocument = document, topBarsToggle } = {}) 
     }).catch(error => { botLoading = null; throw error })
     return botLoading
   }
-  async function openBotSpace() {
+  async function openBotSpace({ ensureOpen = false } = {}) {
     activityPanel?.close();sideMode='bot';huancaiPanel?.close();gamePanel?.close()
     try {
       await loadBotSpace()
-      if (!st.destroyed&&sideMode==='bot') botPanel.open()
+      if (!active() || sideMode !== 'bot') return false
+      if (ensureOpen && (!st.done || g.abyss || !findGroup(g.id))) return false
+      if (!ensureOpen || !botPanel.opened) botPanel.open()
+      return botPanel.opened
     } catch (error) { if (!st.destroyed) toast(error.message, 'err') }
   }
   // 侧栏里的消息用群聊同一个渲染函数，操作落到侧栏自己（发言、回复、@ 都留在 BOT 空间）
@@ -11508,6 +11511,7 @@ function chatPane(g, { onHead, targetDocument = document, topBarsToggle } = {}) 
     savePosition()
     st.destroyed = true
     st.done = false
+    onDestroy?.()
     stopRealtime()
     stopGameBoard?.()
     closeChatPacket()
@@ -13342,16 +13346,28 @@ async function renderChat(gid, {dmPath='', mountDm} = {}) {
   import('/device-push.js?v=472f7fbf').then(({devicePushNudge})=>pushNudge.replaceChildren(devicePushNudge({api,h,userId:S.me.id}))).catch(()=>{})
   side.append(h('div',{class:'chat-side-head'},h('strong',null,'消息'),h('span',{class:'grow'}),collapseButton),
     h('nav',{class:'chat-categories','aria-label':'消息分类'},category(false),category(true)),pushNudge,sideContents)
+  const promoUser = S.me.id
+  let promos, promoPane
+  function syncPromoBot() {
+    if (!promos) return
+    const current = promoPane && findGroup(gid)
+    const ready = current && !current.abyss && !promoPane.group.abyss && promoPane.st.done &&
+      promoPane.el.isConnected && S.me?.id === promoUser
+    promos.setBotSpace?.(ready ? promoPane.openBotSpace : null)
+  }
   if (!dmPath && !document.documentElement.dataset.jhEmbed) {
-    let dispose, left = false
-    onPageLeave(() => { left = true; dispose?.() })
+    let left = false
+    onPageLeave(() => { left = true; promos?.(); promos = null })
     import('/community-promos.js').then(({mountPromos}) => {
-      if (!left && page.isConnected) dispose = mountPromos(page, S.me.id)
+      if (left || !page.isConnected || S.me?.id !== promoUser) return
+      promos = mountPromos(page, promoUser)
+      syncPromoBot()
     }).catch(() => {
       if (!left && new URLSearchParams(location.search).has('promo')) toast('宣传面板加载失败，请刷新重试', 'err')
     })
   }
   const drawSide = () => {
+    syncPromoBot()
     if(!dmPath)sideContents.replaceChildren(h('div', { class: 'chat-groups' }, CHAT.groups.map((g) => groupRow(g, g.id === gid, () => navigate('/chat/' + g.id))),
       (CHAT.gone || []).map((x) => groupRow(goneAsGroup(x), x.id === gid, () => navigate('/chat/' + x.id)))))
     syncChatBadges()
@@ -13380,9 +13396,17 @@ async function renderChat(gid, {dmPath='', mountDm} = {}) {
     body.replaceChildren(h('div', { class: 'chat-empty' }, icon('chat'), h('p', null, gid ? '这个群不存在，或者你不在群里' : '选一个群开始聊天')))
     return
   }
-  if (g.id !== gid) { history.replaceState({ inApp: true }, '', '/chat/' + g.id); S.bgKey = '/chat/' + g.id; gid = g.id; drawSide() }
+  if (g.id !== gid) {
+    const promo = new URLSearchParams(location.search).get('promo')
+    const suffix = ['friend', 'oauth', 'review'].includes(promo) ? '?promo=' + promo : ''
+    history.replaceState({ inApp: true }, '', '/chat/' + g.id + suffix)
+    S.bgKey = '/chat/' + g.id
+    gid = g.id
+    drawSide()
+  }
   document.body.classList.add('chat-open')
-  const pane = chatPane(g, { topBarsToggle: makeTopBarsToggle() })
+  const pane = chatPane(g, { topBarsToggle: makeTopBarsToggle(), onHead: syncPromoBot, onDestroy: syncPromoBot })
+  promoPane = pane
   onPageLeave(pane.destroy)
   body.replaceChildren(chatHead(g, { back: () => navigate('/chat?list=1'), pane }), pane.el)
   if(g.abyss){

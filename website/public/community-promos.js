@@ -70,6 +70,58 @@ function card(item) {
   return link
 }
 
+const introDays = new Map()
+const beijingDay = () => new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10)
+function botIntro(userId) {
+  const key = 'botSpaceIntroDay:' + userId
+  const seen = day => {
+    if (introDays.get(userId) === day) return true
+    try { return localStorage.getItem(key) === day } catch { return false }
+  }
+  if (seen(beijingDay())) return
+
+  const video = el('video', 'cp-bot-video')
+  Object.assign(video, { controls: true, playsInline: true, poster: '/community-promos/bot-space.webp', volume: .5, ariaLabel: 'BOT 空间片头' })
+  const skip = el('button', 'cp-bot-skip', '跳过片头')
+  skip.type = 'button'
+  const dialog = el('dialog', 'cp-bot-intro', video, skip)
+  dialog.ariaLabel = 'BOT 空间片头'
+  document.body.append(dialog)
+  const timeout = setTimeout(close, 8000)
+  function close() {
+    if (!dialog.isConnected) return
+    clearTimeout(timeout)
+    video.pause()
+    video.removeAttribute('src')
+    video.load()
+    if (dialog.open) dialog.close()
+    dialog.remove()
+    window.removeEventListener('pagehide', close)
+  }
+  // 只有浏览器真正开始播放才消耗当天的片头，暂停或缓冲后继续不重复计数。
+  video.addEventListener('playing', () => {
+    if (!dialog.open) return
+    clearTimeout(timeout)
+    const day = beijingDay()
+    if (seen(day)) return close()
+    try { localStorage.setItem(key, day) } catch { introDays.set(userId, day) }
+  }, { once: true })
+  video.onended = video.onerror = skip.onclick = dialog.onclose = close
+  window.addEventListener('pagehide', close)
+  try {
+    dialog.showModal()
+    skip.focus({ preventScroll: true })
+    video.src = '/community-promos/bot-space-intro.mp4'
+    video.play().catch(error => {
+      if (!dialog.open || error.name !== 'NotAllowedError') return close()
+      // Loading the group panel can outlast a transient user activation.
+      video.muted = true
+      video.play().catch(close)
+    })
+  } catch { close() }
+  return close
+}
+
 export function mountPromos(page, userId) {
   const workspace = page.closest('.chat-workspace')
   const left = el('aside', 'cp-rail')
@@ -80,6 +132,36 @@ export function mountPromos(page, userId) {
   manage.title = '新增、编辑或删除我的友链'
   manage.onclick = () => edit('friend')
   const dock = el('div', 'cp-dock', left, el('div', 'cp-tools', manage, toggle))
+  const bot = el('button', 'cp-bot-entry')
+  bot.type = 'button'
+  bot.title = bot.ariaLabel = '打开本群 BOT 空间'
+  bot.hidden = true
+  const appsDock = el('div', 'cp-dock cp-apps-dock', right, bot)
+  let openBot, stopIntro, opening = false
+  bot.onclick = async () => {
+    const open = openBot
+    if (opening || !open || bot.hidden || closed) return
+    opening = true
+    try {
+      const opened = await open({ ensureOpen: true })
+      if (opened && !closed && !collapsed && open === openBot) stopIntro = botIntro(userId)
+    } finally { opening = false }
+  }
+  function setBotSpace(open) {
+    openBot = open
+    // Opening the split view can consume both margins. Keep the playing intro
+    // alive across that layout change, but close it on navigation or logout.
+    if (!open || closed || collapsed) {
+      stopIntro?.()
+      stopIntro = null
+    }
+    const hide = !open || right.hidden || closed
+    if (hide === bot.hidden) return
+    bot.hidden = hide
+    if (hide) {
+      bot.replaceChildren()
+    } else bot.append(picture('/community-promos/bot-space.webp'))
+  }
   const key = 'chatPromosHidden:' + userId
   let collapsed = false
   try { collapsed = localStorage.getItem(key) === '1' } catch {}
@@ -97,12 +179,13 @@ export function mountPromos(page, userId) {
     } catch {}
     syncVisibility()
   }
-  dock.hidden = left.hidden = right.hidden = true
-  document.body.append(dock, right)
+  dock.hidden = left.hidden = appsDock.hidden = right.hidden = true
+  document.body.append(dock, appsDock)
   let editor, pending, wide, frame, closed = false
   function syncVisibility() {
     dock.hidden = !wide
-    manage.hidden = left.hidden = right.hidden = !wide || collapsed
+    manage.hidden = left.hidden = right.hidden = appsDock.hidden = !wide || collapsed
+    setBotSpace(openBot)
     toggle.title = toggle.ariaLabel = collapsed ? '显示两侧广告' : '收起两侧广告'
     toggle.setAttribute('aria-expanded', String(!collapsed))
     if (left.hidden) {
@@ -157,10 +240,10 @@ export function mountPromos(page, userId) {
     }
     if (wide) {
       const inset = Math.round((gap - width) / 2) + 'px'
-      for (const rail of [dock, right]) Object.assign(rail.style, {
+      for (const rail of [dock, appsDock]) Object.assign(rail.style, {
         width: width + 'px', top: top + 'px', maxHeight: height + 'px'
       })
-      dock.style.left = right.style.right = inset
+      dock.style.left = appsDock.style.right = inset
     }
   }
   const queue = () => { if (!frame) frame = requestAnimationFrame(layout) }
@@ -176,14 +259,17 @@ export function mountPromos(page, userId) {
     history.replaceState(history.state, '', url)
     edit(kind)
   }
-  return () => {
+  function destroy() {
     closed = true
+    setBotSpace(null)
     pending?.abort()
     if (editor?.open) editor.close()
     cancelAnimationFrame(frame)
     observer.disconnect()
     window.removeEventListener('resize', queue)
     window.removeEventListener('scroll', queue)
-    for (const node of [dock, right]) node.remove()
+    for (const node of [dock, appsDock]) node.remove()
   }
+  // 已经打开的旧版聊天页仍会直接调用返回的清理函数。
+  return Object.assign(destroy, { setBotSpace })
 }

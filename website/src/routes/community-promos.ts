@@ -194,7 +194,7 @@ communityPromos.post('/save',async c=>{
     WHERE id=? AND owner_id=? AND revision=? AND status<>'disabled'`)
     .bind(title,url,description,theme,status,revision,now(),id,user.id,old.revision):
     db.prepare(`INSERT INTO community_promos(id,owner_id,kind,title,url,description,theme,status,revision,updated_at)
-    SELECT ?1,?2,'friend',?3,?4,?5,?6,?7,?8,?9 WHERE (SELECT count(*) FROM community_promos WHERE kind='friend' AND owner_id=?2)<3`)
+    VALUES(?,?,'friend',?,?,?,?,?,?,?)`)
     .bind(id,user.id,title,url,description,theme,status,revision,now())
   const batch=[write]
   if(picture){
@@ -205,7 +205,7 @@ communityPromos.post('/save',async c=>{
     batch.push(db.prepare('DELETE FROM community_promo_images WHERE promo_id=?1 AND EXISTS(SELECT 1 FROM community_promos WHERE id=?1 AND revision=?2)').bind(id,revision))
   }
   const [saved]=await db.batch(batch)
-  if(!saved.meta.changes)return old?stale():fail(409,'每人最多添加 3 个友链')
+  if(!saved.meta.changes)return stale()
   return c.json({ok:true,status})
 })
 communityPromos.post('/control',async c=>{

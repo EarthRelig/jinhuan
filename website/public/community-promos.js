@@ -75,7 +75,11 @@ export function mountPromos(page, userId) {
   const left = el('aside', 'cp-rail')
   const right = el('aside', 'cp-rail')
   const toggle = el('button', 'cp-toggle', el('span', '', '收起两侧广告'))
-  const dock = el('div', 'cp-dock', left, toggle)
+  const manage = el('button', 'cp-manage', '管理友链')
+  manage.type = 'button'
+  manage.title = '新增、编辑或删除我的友链'
+  manage.onclick = () => edit('friend')
+  const dock = el('div', 'cp-dock', left, el('div', 'cp-tools', manage, toggle))
   const key = 'chatPromosHidden:' + userId
   let collapsed = false
   try { collapsed = localStorage.getItem(key) === '1' } catch {}
@@ -98,7 +102,7 @@ export function mountPromos(page, userId) {
   let editor, pending, wide, frame, closed = false
   function syncVisibility() {
     dock.hidden = !wide
-    left.hidden = right.hidden = !wide || collapsed
+    manage.hidden = left.hidden = right.hidden = !wide || collapsed
     toggle.title = toggle.ariaLabel = collapsed ? '显示两侧广告' : '收起两侧广告'
     toggle.setAttribute('aria-expanded', String(!collapsed))
     if (left.hidden) {

@@ -105,7 +105,7 @@ try{
     await save(publisher,{...friend,image:'data:'+type+';base64,'+corrupt.toString('base64')},400)
   }
 
-  // 先验证输入，失败的写入不能占用友链名额。
+  // 输入无效时不应产生友链记录。
   for(const url of ['http://books.example.com/','https://user:pass@books.example.com/','https://localhost/',
     'https://127.0.0.1/','https://192.168.1.5/','https://[::1]/']){
     await save(publisher,{...friend,url},400)
@@ -259,19 +259,26 @@ try{
   assert.equal(await item(viewer,updated),undefined)
   await mine(level3,'hidden','oauth')
 
-  // OAuth 不占友链配额，超限不能插入，删除后可以复用名额。
+  // 同一成员可发布超过三条友链，其他人不可代删。
   const another=n=>({...friend,title:'书店'+n,url:'https://shop'+n+'.example.com/'})
   const first=await mine(level3,'active')
-  await save(level3,another(2))
-  await save(level3,another(3))
-  await save(level3,another(4),[400,403,409,429])
+  const links=async()=> (await manage(level3)).mine.filter(r=>r.kind==='friend')
+  for(let n=2;n<=8;n++)await save(level3,another(n))
+  assert.equal((await links()).length,8)
+  const fourth=(await links()).find(r=>r.url===another(4).url)
+  assert.equal((await item(viewer,fourth)).title,another(4).title)
+  await control(viewer,fourth,'delete',forbidden)
+  await save(level3,{...another(4),...ref(fourth),title:'第四家书店'})
+  assert.equal((await item(viewer,fourth)).title,'第四家书店')
   await control(level3,first,'delete')
-  await save(level3,another(4))
-  assert.equal((await manage(level3)).mine.filter(r=>r.kind==='friend').length,3)
+  assert.equal(await item(viewer,first),undefined)
+  assert.equal((await links()).length,7)
+  await save(level3,another(9))
+  assert.equal((await links()).length,8)
   run('UPDATE users SET disabled=1 WHERE id=?',level3)
   await request('manage',level3,undefined,loginRequired)
   assert.ok(!(await feed(viewer)).items.some(r=>r.url===another(4).url))
-  console.log('Passed: community promo access, validation, moderation, revisions, clicks, eligibility, OAuth restrictions and friend quota.')
+  console.log('Passed: community promo access, validation, moderation, revisions, clicks, eligibility, OAuth restrictions and multi-link management.')
 }finally{
   await Promise.allSettled(pending)
   db.close()

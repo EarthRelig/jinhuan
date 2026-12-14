@@ -15,7 +15,17 @@
   min-height: 0;
   pointer-events: auto;
 }
-.cp-toggle {
+.cp-tools {
+  display: flex;
+  flex: none;
+  width: 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.cp-tools:has(.cp-toggle[aria-expanded=false]) { justify-content: flex-start; }
+.cp-tools .cp-manage[hidden] { display: none; }
+.cp-tools button {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -32,10 +42,16 @@
   font-size: 12px;
   white-space: nowrap;
   pointer-events: auto;
+  font-family: var(--font);
+  cursor: pointer;
+  opacity: .78;
+  box-sizing: border-box;
 }
-.cp-toggle:hover, .cp-toggle:focus-visible { background: var(--primary-soft); color: var(--primary); }
+.cp-tools .cp-manage { padding: 0 10px; color: var(--primary); }
+.cp-manage::before { content: ''; width: 10px; height: 10px; background: linear-gradient(currentColor 0 0) center/100% 2px no-repeat, linear-gradient(currentColor 0 0) center/2px 100% no-repeat; }
+.cp-tools button:is(:hover,:focus-visible) { background: var(--primary-soft); color: var(--primary); opacity: 1; }
 .cp-toggle::before { content: ''; width: 10px; height: 2px; background: currentColor; }
-.cp-toggle[aria-expanded=false] { align-self: flex-start; width: 32px; border-radius: 50%; }
+.cp-toggle[aria-expanded=false] { width: 32px; border-radius: 50%; }
 .cp-toggle[aria-expanded=false] span { display: none; }
 .cp-toggle[aria-expanded=false]::after { content: ''; position: absolute; width: 2px; height: 10px; background: currentColor; }
 .cp-rail {
@@ -70,8 +86,6 @@
   transition: opacity .35s;
 }
 .cp-rail :is(.cp-card,.cp-invite):is(:hover,:focus-visible) { opacity: .96; }
-.cp-toggle { font-family: var(--font); cursor: pointer; opacity: .78; box-sizing: border-box; }
-.cp-toggle:hover, .cp-toggle:focus-visible { opacity: 1; }
 .cp-rail .cp-accent {
   pointer-events: none;
   position: absolute;

@@ -266,9 +266,8 @@ export function openPromoEditor(kind, onChange) {
     area.append(intro)
     if (tab === 'friend') {
       const add = button('新增友链', () => edit(), 'btn-primary')
-      add.disabled = rows.length >= 3
-      intro.append(box('cpe-actions', el('span', null, rows.length + ' / 3'), add))
-      if (!rows.length) area.append(box('cpe-empty', '还没有友链。你可以在页面广告位分享最多 3 个网站。'))
+      intro.append(box('cpe-actions', el('span', null, '我的友链 · ' + rows.length + ' 条'), add))
+      if (!rows.length) area.append(box('cpe-empty', '还没有友链。点击「新增友链」分享你的网站。'))
     } else {
       intro.append(el('a', { href: '/oauth-apps', target: '_blank', rel: 'noopener', className: 'btn btn-ghost' }, '管理应用 ↗'))
       const active = data.apps.filter(app => app.status === 'active')

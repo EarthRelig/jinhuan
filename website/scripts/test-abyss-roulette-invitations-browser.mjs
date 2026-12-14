@@ -79,7 +79,7 @@ export async function rouletteInvitationsBrowser({db,address,tickets,alice,bob,m
   await resign(desktop);await closeTable(desktop);await closeTable(phone)
   // Finished match deep links open the table; AI revenge preserves the previous difficulty.
   const id=randomUUID().replaceAll('-',''),root='/api/chat/groups/8/roulette'
-  const create=await phone.request.post(address+root+'/tables',{headers:{origin:address},data:{id,mode:'pc',ai_level:'ferryman',accept_risk:true,accept_retry:true}})
+  const create=await phone.request.post(address+root+'/tables',{headers:{origin:address},data:{id,mode:'pc',ai_level:'keeper',accept_risk:true,accept_retry:true}})
   assert.equal(create.status(),200)
   let response=await phone.request.get(address+root+'/tables/'+id),match=await response.json()
   const lose=await phone.request.post(address+root+'/tables/'+id+'/move',{headers:{origin:address},data:{version:match.version,move:'resign'}})
@@ -90,7 +90,7 @@ export async function rouletteInvitationsBrowser({db,address,tickets,alice,bob,m
   await confirm.getByRole('checkbox').check();await button(confirm,'发起复仇').click()
   await button(table(phone),'认输').waitFor()
   const ai=db.prepare("SELECT board,revenge_count FROM abyss_roulette_matches WHERE host=? AND revenge_root=?").get(bob,id)
-  assert.equal(JSON.parse(ai.board).aiLevel,'ferryman');assert.equal(ai.revenge_count,1)
+  assert.equal(JSON.parse(ai.board).aiLevel,'keeper');assert.equal(ai.revenge_count,1)
   await resign(phone)
   assert.deepEqual(errors,[])
   console.log('Passed invitation Chromium: desktop avatar menu, real mobile long press, online popup outside chat, risk acknowledgement, accepted auto-entry and restored mini window, declined revenge, mini cancellation, expiry, deep links and same-level AI revenge.')

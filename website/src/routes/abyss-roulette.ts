@@ -5,6 +5,7 @@ import { isChatAdmin, isOwner, needUser } from '../services/auth'
 import { assertCurrentAccess, assertChatHistory, needMember, needHistoryReader } from '../services/chat-access'
 import { isAnonGroup, publicChatName, exileAuthorLabel } from '../services/anon-identity'
 import { activityMessageId } from '../services/chat-polls'
+import { tutorialSteps } from '../services/abyss-roulette-tutorial'
 import { AI_LEVELS, aiProfile, isAiLevel, boardView, finishComputerTurn, play, startTableBoard } from '../services/abyss-roulette-game'
 import type { AiLevel, Board, Move, Seat } from '../services/abyss-roulette-game'
 import { rouletteNicknames } from '../services/abyss-roulette-nicknames'
@@ -76,8 +77,12 @@ async function match(r:Room,id:string) {
   return m
 }
 
+const dealerName=(level:AiLevel)=>aiProfile(level).name+' 52D'
+
 function summary(m:Match,uid:number) {
-  return {id:m.id,group_id:m.group_id,mode:m.mode,status:m.status,names:[m.host_name,m.guest_name??m.invited_name],seat:seat(m,uid),
+  const opponent=m.mode==='pc' && m.board && !m.guest_name?.endsWith(' 52D')
+    ? dealerName(JSON.parse(m.board).aiLevel) : m.guest_name??m.invited_name
+  return {id:m.id,group_id:m.group_id,mode:m.mode,status:m.status,names:[m.host_name,opponent],seat:seat(m,uid),
     winner:m.winner,expires_at:m.expires_at,turn_deadline:m.turn_deadline,revenge_count:m.revenge_count??0,
     invitation:m.invited_user==null?null:{mine:m.invited_user===uid,state:m.invite_state,deadline:m.expires_at}}
 }
@@ -143,6 +148,11 @@ roulette.get(base,async c=>{
     results:recent.results.map(m=>summary(m,r.user.id))})
 })
 
+roulette.get(base+'/tutorial',async c=>{
+  await room(c)
+  return c.json({steps:tutorialSteps()})
+})
+
 // 按当前可见消息批量刷新昵称，不接收用户 ID，也不返回真实身份。
 roulette.get(base+'/nicknames',async c=>{
   const gid=activityMessageId(c.req.param('gid'))
@@ -192,33 +202,39 @@ roulette.post(base+'/tables',async c=>{
   const r=await room(c), b=await boundedJson(c,512), id=token(b.id)
   if (b.mode!=='pc' && b.mode!=='pvp') return fail(400,'请选择玩家或电脑')
   const level=b.ai_level??'keeper'
+  const pact=b.pact===true
+  if(b.pact!==undefined && (typeof b.pact!=='boolean' || (pact && (level!=='death'||b.mode!=='pc'))))
+    return fail(400,'地狱契约仅限困难人机对局')
   if(!isAiLevel(level)||(b.mode==='pvp'&&b.ai_level!==undefined)) return fail(400,'请选择有效的 AI 难度')
   const replay=await r.db.prepare(`SELECT board FROM abyss_roulette_matches WHERE id=? AND group_id=? AND host=? AND mode=? AND day=${daySQL}`)
     .bind(id,r.gid,r.user.id,b.mode).first()
   if(replay) {
+    if(b.mode==='pc' && !!JSON.parse(String(replay.board)).pact!==pact) return fail(409,'该赌桌契约模式不一致')
     if(b.mode==='pc'&&(JSON.parse(String(replay.board)).aiLevel??'keeper')!==level) return fail(409,'该赌桌已选定其他 AI 难度')
     return c.json({id})
   }
+  if(level==='easy') return fail(400,'教学关请从教学入口进入')
   if (!r.entry) return fail(403,'当前无法入桌')
   if (!r.hell && b.accept_risk!==true) return fail(400,'入桌前请确认败者的原群放逐惩罚')
   await requireRetryConsent(r,b.accept_retry,()=>r.db.prepare(`SELECT 1 FROM abyss_roulette_matches
     WHERE id=? AND group_id=? AND host=? AND mode=? AND day=${daySQL}`).bind(id,r.gid,r.user.id,b.mode).first())
-  const board=b.mode==='pc'?startTableBoard(level):null
+  const board=b.mode==='pc'?startTableBoard(level,pact):null
   if (board) finishComputerTurn(board)
   const origin=await duelOrigin(c,r,b.origin),name=await publicChatName(r.db,origin??r.gid,r.user)
   const insert=r.db.prepare(`INSERT OR IGNORE INTO abyss_roulette_matches
     (group_id,host,id,day,mode,status,host_name,host_origin,guest_name,board,expires_at,host_retry_ack)
     SELECT ?1,?2,?3,${daySQL},?4,'waiting',?5,?6,?7,?8,unixepoch()+600,?9
     WHERE (${openSQL}) AND ${eligibleSQL} AND NOT ${busySQL}`)
-    .bind(r.gid,r.user.id,id,b.mode,name,origin,board?aiProfile(level).name:null,board?JSON.stringify(board):null,b.accept_retry===true?1:0)
+    .bind(r.gid,r.user.id,id,b.mode,name,origin,board?dealerName(level):null,board?JSON.stringify(board):null,b.accept_retry===true?1:0)
   const [created]=await r.db.batch(board?[insert,r.db.prepare(`UPDATE abyss_roulette_matches SET status='playing'
     WHERE id=? AND group_id=? AND host=? AND mode='pc' AND status='waiting'`).bind(id,r.gid,r.user.id),
     r.db.prepare(`UPDATE abyss_roulette_matches SET status='finished',winner=json_extract(board,'$.winner'),finished_at=unixepoch()
       WHERE id=? AND host=? AND status='playing' AND json_extract(board,'$.winner') IS NOT NULL`).bind(id,r.user.id)]:[insert])
   if (!created.meta.changes) {
     const replay=await r.db.prepare(`SELECT 1 FROM abyss_roulette_matches WHERE id=? AND group_id=? AND host=? AND mode=? AND day=${daySQL}
-      AND (?='pvp' OR COALESCE(json_extract(board,'$.aiLevel'),'keeper')=?)`)
-      .bind(id,r.gid,r.user.id,b.mode,b.mode,level).first()
+      AND (?='pvp' OR COALESCE(json_extract(board,'$.aiLevel'),'keeper')=?)
+      AND (json_extract(board,'$.pact') IS NOT NULL)=?`)
+      .bind(id,r.gid,r.user.id,b.mode,b.mode,level,pact?1:0).first()
     if (!replay) return fail(409,'本群赌桌未开放，或你已有一场对局')
   }
   return c.json({id})
@@ -242,7 +258,11 @@ roulette.post(base+'/invitations',async c=>{
     if(previous.status!=='finished'||s===null||previous.winner===null||s===previous.winner) return fail(403,'只有本局败者可以发起复仇')
     target=previous.winner===0?previous.host:previous.guest
     label=(previous.winner===0?previous.host_name:previous.guest_name)??'地狱守门人'
-    if(previous.mode==='pc') level=JSON.parse(previous.board!).aiLevel??'keeper'
+    if(previous.mode==='pc') {
+      level=aiProfile(JSON.parse(previous.board!).aiLevel).id
+      if(level==='easy') return fail(400,'教学关不参与复仇，请回大厅选择正式难度')
+      label=dealerName(level)
+    }
   } else {
     const {g}=await needHistoryReader(c,r.gid),anonymous=isAnonGroup(r.gid)&&!seesAnonGroup(c.env,r.user)
     const author=await r.db.prepare(`SELECT x.id,x.user_id,x.created_at,u.name,u.username FROM chat_messages x
@@ -257,7 +277,7 @@ roulette.post(base+'/invitations',async c=>{
   if(target===r.user.id) return fail(400,'不能邀请自己')
   const pc=previous?.mode==='pc'
   const root=previous?(previous.revenge_root??previous.id):null
-  const board=pc?startTableBoard(level):null
+  const board=pc?startTableBoard(level,!!JSON.parse(previous!.board!).pact):null
   if(board) finishComputerTurn(board)
   const origin=await duelOrigin(c,r,b.origin),name=await publicChatName(r.db,origin??r.gid,r.user)
   const insert=r.db.prepare(`INSERT OR IGNORE INTO abyss_roulette_matches

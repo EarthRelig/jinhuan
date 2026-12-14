@@ -115,8 +115,43 @@ dialog.roulette-window:has([data-roulette-display=animated])::backdrop { backgro
 .roulette-stage-room { --projection-width:100%; --projection-height:100%; position:relative; isolation:isolate; aspect-ratio:2.36; min-height:19rem; overflow:hidden; background:#0d0b08 }
 .roulette-stage-backdrop { position:absolute; inset:0; z-index:-2; background:url('/roulette-art/table.webp') center / cover no-repeat }
 .roulette-opponent-dealer { position:absolute; z-index:-1; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none }
-.roulette-opponent-dealer[data-raised],.roulette-stage[data-shooter=far] .roulette-opponent-dealer:not([data-raised]) { display:none }
-.roulette-stage[data-shooter=far] .roulette-opponent-dealer[data-raised] { display:block }
+/* 庄家、背景与道具共享透视中心。 */
+.roulette-opponent-dealer { transition:filter .45s,translate .38s,scale .7s; transform-origin:50% 19% }
+.roulette-opponent-dealer[data-mood=think] { translate:0 1.6%; filter:brightness(.75) }
+.roulette-opponent-dealer[data-mood=mad] { filter:contrast(1.19) saturate(1.35) drop-shadow(0 0 6px #9f221640) }
+.roulette-opponent-dealer[data-mood=final] { translate:0 -1%; scale:1.06 }
+.roulette-stage[data-pressure] .roulette-opponent-dealer { scale:1.07 }
+.roulette-stage-backdrop { transition:filter .9s,scale 1.1s; transform-origin:50% 24% }
+.roulette-stage[data-pressure] .roulette-stage-backdrop { scale:1.025 }
+.roulette-stage[data-pact="2"] .roulette-stage-backdrop { filter:brightness(.82) saturate(.82) }
+.roulette-stage:is([data-pact="3"],[data-low-light]) .roulette-stage-backdrop { filter:brightness(.72) saturate(.76) }
+.roulette-stage[data-last-duel] .roulette-stage-backdrop { filter:brightness(.62) contrast(1.12) }
+.roulette-stage[data-last-duel] .roulette-stage-room::before,.roulette-stage[data-pact="3"] .roulette-stage-room::before {
+  content:''; position:absolute; inset:0; z-index:-1; pointer-events:none;
+  background:radial-gradient(ellipse 40% 78% at 50% 50%,#ffdf9814,transparent 55%,#020103cb 100%)
+}
+.roulette-whisper:not([hidden]) {
+  position:absolute; top:41%; left:50%; translate:-50% 0; z-index:5; pointer-events:none;
+  width:max-content; max-width:58%; padding:.32em 1.8em; color:#ffe9ca;
+  background:linear-gradient(90deg,transparent,#0e0705ef 13% 87%,transparent);
+  font:bold clamp(.82rem,1.55vw,1.15rem)/1.55 'Songti SC',SimSun,serif;
+  letter-spacing:.08em; text-align:center; text-shadow:0 2px 4px #000;
+  animation:roulette-voice .28s ease-out both
+}
+.roulette-stage[data-player-critical] .roulette-whisper { color:#ffb496; text-shadow:0 0 .7rem #b22212 }
+@keyframes roulette-voice { from { opacity:0; transform:translateY(.35rem) } }
+.roulette-pact:not([hidden]) { display:flex; align-items:center; gap:.65rem; margin-block:.6rem; padding:.7rem; border:1px solid #97553a; background:#a1492614; cursor:pointer }
+.roulette-pact input { accent-color:#a14527 }
+.roulette-pact .muted { display:block; margin:.25rem 0 0 }
+[data-roulette-display=text] .roulette-modes button:last-child { display:none }
+@media(max-width:560px) {
+  .roulette-whisper:not([hidden]) { top:40%; max-width:80%; font-size:.75rem }
+  .roulette-stage:not([data-pact="0"]) .roulette-stage-round { max-width:6.5rem; white-space:normal }
+}
+@media(prefers-reduced-motion:reduce) {
+  .roulette-stage .roulette-stage-backdrop,.roulette-stage .roulette-opponent-dealer { transition:none; scale:1; translate:none }
+  .roulette-whisper:not([hidden]) { animation:none }
+}
 .roulette-stage-room::after { position:absolute; inset:0; z-index:-1; content:""; pointer-events:none; background:linear-gradient(#0d0a07ba,transparent 17%,transparent 76%,#0c0a06a5); box-shadow:inset 0 0 26px #0706049a }
 .roulette-stage-header { position:absolute; inset:0 0 auto; z-index:3; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2.25fr) minmax(0,1fr); align-items:start; gap:.35rem; padding:clamp(.55rem,1.4vw,.94rem); text-align:center }
 .roulette-stage-round,.roulette-stage-clock { padding:.2rem .44rem; border:1px solid #524331; background:#16130ee0; color:#ead29e; font-size:.78rem; font-variant-numeric:tabular-nums; white-space:nowrap }
@@ -255,14 +290,14 @@ dialog.roulette-window:has([data-roulette-display=animated])::backdrop { backgro
 .roulette-gun-counter span { display:flex; align-items:center; gap:.13em }
 .roulette-gun-counter span::before { content:""; width:.25em; height:.62em; border-radius:.09em; background:currentColor }
 .roulette-stage-prop:not([data-pose=rest]) { display:none }
-.roulette-stage[data-facing=near][data-shooter=near] [data-pose=near],.roulette-stage[data-facing=near][data-shooter=far] [data-pose=dealer-near],.roulette-stage[data-facing=far] [data-pose=far] { display:block }
+.roulette-stage[data-facing=near][data-shooter=near] [data-pose=near],.roulette-stage[data-facing=near][data-shooter=far] [data-pose=dealer-near],.roulette-stage[data-facing=far][data-shooter=near] [data-pose=far],.roulette-stage[data-facing=far][data-shooter=far] [data-pose=dealer-self] { display:block }
 .roulette-stage:is([data-facing=near],[data-facing=far]) .roulette-stage-prop[data-pose=rest] { display:none }
 .roulette-stage[data-shooter=far][data-effect=aim] .roulette-stage-prop[data-pose=held] { display:block; animation:roulette-dealer-lift var(--roulette-aim-duration) ease-out both }
 .roulette-stage[data-facing=near] .roulette-stage-room { --flash-x:50%; --flash-y:50% }
 .roulette-stage[data-facing=far] .roulette-stage-room { --flash-x:calc(50% + .0554 * var(--projection-width)); --flash-y:calc(50% - .0747 * var(--projection-height)) }
 .roulette-stage[data-facing=near][data-shooter=far] .roulette-stage-room { --flash-x:calc(50% + .0658 * var(--projection-width)); --flash-y:calc(50% - .2126 * var(--projection-height)) }
 .roulette-shot-target { position:absolute; z-index:2; left:50%; bottom:5%; transform:translateX(-50%); padding:.15rem .42rem; border:1px solid #6f5942; background:#170f09e8; color:#f7dcb1; font-size:.72rem; white-space:nowrap }
-.roulette-stage[data-facing=far] .roulette-shot-target { bottom:auto; top:21% }
+.roulette-stage[data-facing=far] .roulette-shot-target { bottom:auto; top:33% }
 .roulette-stage:is([data-effect=live],[data-effect=blank])[data-facing=near] .roulette-shot-target { bottom:18% }
 .roulette-stage-tray {
   --shell-ink:#d93335; --result-ink:var(--bullet-live); --shell-end:#842222;
@@ -390,8 +425,8 @@ dialog.roulette-window:has([data-roulette-display=animated])::backdrop { backgro
 .roulette-stage[data-facing=far] .roulette-impact-label { top:32% }
 .roulette-stage[data-impact=hit] .roulette-impact-label { animation:roulette-impact-count .55s cubic-bezier(.14,.65,.27,1) both }
 .roulette-stage[data-impact=blocked] .roulette-impact-label { color:#d6e1b6; border-color:#687356; background:#21271bed; font-size:.82rem }
-.roulette-stage[data-effect=aim] .roulette-stage-prop:is([data-pose=far],[data-pose=near],[data-pose=dealer-near]) { animation:roulette-prop-aim var(--roulette-aim-duration) cubic-bezier(.2,.58,.26,1) both }
-.roulette-stage[data-effect=aim][data-shooter=far] .roulette-stage-prop:is([data-pose=far],[data-pose=dealer-near]) { animation-name:roulette-prop-aim-follow }
+.roulette-stage[data-effect=aim] .roulette-stage-prop:is([data-pose=far],[data-pose=near],[data-pose=dealer-self],[data-pose=dealer-near]) { animation:roulette-prop-aim var(--roulette-aim-duration) cubic-bezier(.2,.58,.26,1) both }
+.roulette-stage[data-effect=aim][data-shooter=far] .roulette-stage-prop:is([data-pose=dealer-self],[data-pose=dealer-near]) { animation-name:roulette-prop-aim-follow }
 .roulette-stage[data-effect=live] .roulette-stage-prop { animation:roulette-prop-recoil .56s ease-out both }
 .roulette-stage[data-effect=blank] .roulette-stage-prop { animation:roulette-prop-settle .46s ease-out both }
 .roulette-stage[data-effect=live] .roulette-stage-flare { background:radial-gradient(ellipse at var(--flash-x) var(--flash-y),#ffe9b5bd 1%,#fa723454 16%,transparent 48%); animation:roulette-scene-flare .29s ease-out both }
@@ -419,6 +454,11 @@ dialog.roulette-window:has([data-roulette-display=animated])::backdrop { backgro
 @keyframes roulette-rack-in { from { opacity:0; transform:translate(-50%,-78%) perspective(14rem) rotateX(24deg) scale(.75) } }
 @keyframes roulette-rack-out { 0%,68% { opacity:1 } to { opacity:0 } }
 @keyframes roulette-shell-load { 68% { opacity:1 } to { opacity:0; transform:translate(var(--shell-path)) rotate(-12deg) scale(.52) } }
+@media(min-width:561px) {
+  .roulette-stage-score { transform:translateX(-14vw) }
+}
+.roulette-kit:not([data-near]) { transition:opacity .18s ease }
+.roulette-stage[data-shooter=far][data-facing=far] .roulette-kit:not([data-near]) { opacity:.09 }
 @media(max-width:560px) {
   dialog.roulette-window:has([data-roulette-display=animated]) { width:calc(100vw - .75rem); max-height:96dvh }
   [data-roulette-display=animated] .roulette-toolbar { gap:.35rem }
@@ -430,14 +470,14 @@ dialog.roulette-window:has([data-roulette-display=animated])::backdrop { backgro
   .roulette-stage-room:has(.roulette-table-kits:not([hidden])) { min-height:20.5rem }
   .roulette-kit { left:auto; right:3%; top:20%; width:47%; }
   .roulette-kit[data-near] { left:4%; right:auto; top:auto; bottom:6%; width:53%; }
-  .roulette-kit-items { grid-template-columns:repeat(auto-fit,minmax(2.25rem,1fr)); }
+  .roulette-kit-items { grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr) }
   .roulette-kit-items > :is(button,span) { min-height:2rem; }
   .roulette-stage-score { font-size:.64rem; padding-inline:.2rem }
   .roulette-stage-round { font-size:.62rem; padding-inline:.28rem }
   .roulette-stage-turn { max-width:8rem; line-height:1.3 }
   .roulette-stage-invert { font-size:.64rem; padding-inline-start:.25rem }
   .roulette-stage-ammo { gap:.37rem }
-  .roulette-stage[data-facing=far] .roulette-shot-target { left:39% }
+  .roulette-stage[data-facing=far] .roulette-shot-target { left:50%; top:36% }
   .roulette-stage-effects[data-end=far] { --far-effect-scale:.72; left:74%; top:40%; max-width:46% }
   .roulette-stage-monitor { right:3%; bottom:5%; width:39%; transform:rotate(2deg) }
   .roulette-chamber { --chamber-gap:1px; left:39%; top:56%; width:38%; border-width:2px; padding:.13rem }
@@ -446,6 +486,7 @@ dialog.roulette-window:has([data-roulette-display=animated])::backdrop { backgro
   .roulette-reload-rack { left:33%; bottom:36%; min-width:0; gap:.23rem; padding:.24rem }
   .roulette-stage-log { top:5.2rem; bottom:49%; width:42% }
   .roulette-stage[data-effect=round] .roulette-stage-log { bottom:55% }
+  .roulette-stage-room:has(.roulette-whisper:not([hidden])) .roulette-stage-log { bottom:61% }
   .roulette-skip { position:absolute; grid-area:auto; top:.55rem; right:3.35rem; padding:.2rem .28rem; font-size:.65rem }
 }
 @media(prefers-reduced-motion:reduce) {
@@ -453,3 +494,61 @@ dialog.roulette-window:has([data-roulette-display=animated])::backdrop { backgro
   .roulette-stage[data-shooter=far][data-effect=aim] .roulette-stage-prop[data-pose=held] { display:none }
   .roulette-stage[data-impact=hit] .roulette-stage-impact { opacity:.72 }
 }
+
+/* 结算沿用原赌桌大小，窄窗按实际桌宽调整。 */
+.roulette-settlement[data-portrait] {
+  --edge:#daa96c; --wash:#77512d; --ink:#181219;
+  background:radial-gradient(ellipse at 28% 57%,var(--wash),transparent 50%),linear-gradient(106deg,#22171a 15%,var(--ink) 58%,#0a0809);
+  container-type:inline-size; padding:0; overflow:hidden; justify-items:end
+}
+.roulette-settlement[data-portrait][data-result=loss] { --edge:#f07c68; --wash:#84202a; --ink:#200d13 }
+.roulette-settlement[data-portrait]::before,.roulette-settlement[data-portrait]::after {
+  position:absolute; content:''; pointer-events:none; inset:0;
+  background:repeating-linear-gradient(117deg,transparent 0 43px,#f2d6a008 44px 45px);
+}
+.roulette-settlement[data-portrait]::after {
+  inset:10px; border:1px solid color-mix(in srgb,var(--edge) 44%,transparent);
+  box-shadow:0 0 0 5px #0a06075e,inset 0 0 25px #0804055e
+}
+.roulette-ending-face:not([hidden]) {
+  position:absolute; bottom:-4%; left:0; width:53%; height:106%; object-fit:contain; object-position:center bottom;
+  filter:drop-shadow(0 0 1px var(--edge)) drop-shadow(0 0 28px #08070bc9);
+  mask-image:linear-gradient(#000 79%,transparent 100%); transform-origin:50% 95%;
+  animation:roulette-portrait-in .82s cubic-bezier(.17,.7,.18,1) both
+}
+.roulette-settlement[data-result=loss] .roulette-ending-face { rotate:-5deg }
+.roulette-settlement[data-result=win] .roulette-ending-face { rotate:6deg; bottom:-7% }
+.roulette-settlement[data-portrait] .roulette-settlement-plate {
+  position:relative; width:49%; margin-right:2%; border:0; background:none; box-shadow:none;
+  gap:clamp(.26rem,1cqw,.65rem); padding:1rem; box-sizing:border-box
+}
+.roulette-last-word { margin:0 0 .45em; color:var(--edge); font:600 clamp(.85rem,1.75cqw,1.22rem)/1.55 'Songti SC',SimSun,serif }
+.roulette-settlement[data-portrait] .roulette-settlement-heading { font-size:clamp(1.7rem,6.5cqw,4.4rem); padding-left:.16em }
+.roulette-settlement[data-portrait] .roulette-settlement-score { color:var(--edge) }
+.roulette-settlement[data-portrait] .roulette-settlement-motto { color:#e2ceb2; text-wrap:balance }
+@keyframes roulette-portrait-in { from { translate:0 8%; opacity:0; scale:1.1 } }
+@container (max-width:600px) {
+  .roulette-ending-face:not([hidden]) { width:58%; left:-6%; object-position:center; height:auto; aspect-ratio:708/600; top:50%; margin-top:-24cqw; mask-image:linear-gradient(#000 76%,transparent 100%) }
+  .roulette-settlement[data-portrait] .roulette-settlement-plate { width:51%; padding:.5rem; gap:.3rem }
+  .roulette-settlement[data-portrait] .roulette-settlement-heading { font-size:6.9cqw; letter-spacing:.09em }
+  .roulette-settlement[data-portrait] .roulette-settlement-winner { font-size:.76rem }
+  .roulette-last-word { font-size:.78rem; margin:0; text-wrap:balance }
+  .roulette-settlement[data-portrait] .roulette-settlement-motto { font-size:.68rem; padding:.5em 0 0; margin:0 }
+}
+
+.roulette-stage-seat-effects [data-trait=insight] { border-color:#9382ab; color:#e1c8ff; background:#241c30 }
+.roulette-stage-seat-effects [data-trait=hunt] { border-color:#ed6751; color:#ffc8a0; background:#57120e; box-shadow:0 0 .55rem #e13e2659 }
+.roulette-settlement[data-portrait][data-perfect] {
+  --edge:#ffde91; --wash:#866128; --ink:#161321;
+  background:radial-gradient(ellipse at 25% 58%,#b28948 0%,#65432177 38%,transparent 65%),
+    linear-gradient(103deg,#332643,#191620 65%,#0b0810)
+}
+.roulette-settlement[data-perfect]::after { border:3px double #f2d497a8; box-shadow:inset 0 0 38px #e3a74425 }
+.roulette-settlement[data-perfect] .roulette-settlement-heading { color:#ffdf91; text-shadow:0 2px 0 #6f421a,0 0 25px #ffbe5077 }
+.roulette-settlement[data-perfect] .roulette-ending-face { rotate:-4deg; filter:drop-shadow(1px -2px 0 #edcb87) drop-shadow(0 2px 20px #ffda8752) }
+
+.roulette :is([data-tutorial],[data-ai-challenge])[hidden] { display:none }
+.roulette-lesson { border-inline-start:3px solid #bc904d; background:var(--surface-2); padding:.8rem 1rem }
+.roulette-lesson progress { display:block; width:100%; height:.32rem; accent-color:#bc904d }
+.roulette-lesson .roulette-action-icon { margin-inline-end:.4rem; vertical-align:middle }
+[data-roulette-page=tutorial] .roulette-kit[data-near] button:not(:disabled) { outline:2px solid #ffd17d; box-shadow:0 0 12px #efb35899 }

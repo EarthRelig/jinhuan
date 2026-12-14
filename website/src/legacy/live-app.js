@@ -10591,7 +10591,7 @@ async function decorate(c, rows, full = false) {
 	const IN = "meme_id IN (SELECT value FROM json_each(?))";
 	const q = (sql, ...args) => c.env.DB.prepare(sql).bind(...args).all().then((r) => r.results);
 	const none = Promise.resolve([]);
-	const [tags, reacts, replies, people, kinds, myReacts, myReplies, myLikes, myFavs, mySeen] = await Promise.all([
+	const [tags, reacts, replies, people, kinds, myReacts, myReplies, myLikes, myFavs, mySeen, myReads] = await Promise.all([
 		q(`SELECT meme_id, tag FROM meme_tags WHERE ${IN}`, ids),
 		q(`SELECT meme_id, emoji, COUNT(*) AS n FROM reactions WHERE ${IN} GROUP BY meme_id, emoji`, ids),
 		q(`SELECT meme_id, text, n FROM (
@@ -10611,7 +10611,8 @@ async function decorate(c, rows, full = false) {
 		u ? q(`SELECT meme_id, text FROM short_replies WHERE user_id = ? AND ${IN}`, u.id, ids) : none,
 		u ? q(`SELECT meme_id FROM likes WHERE user_id = ? AND ${IN}`, u.id, ids) : none,
 		u ? q(`SELECT meme_id, folder_id FROM favorites WHERE user_id = ? AND ${IN}`, u.id, ids) : none,
-		u ? q(`SELECT meme_id, seen_at FROM views WHERE user_id = ? AND ${IN}`, u.id, ids) : none
+		u ? q(`SELECT meme_id, seen_at FROM views WHERE user_id = ? AND ${IN}`, u.id, ids) : none,
+		u ? q(`SELECT meme_id FROM meme_feed_reads WHERE user_id = ? AND ${IN}`, u.id, ids) : none
 	]);
 	const group = (list) => {
 		const map = /* @__PURE__ */ new Map();
@@ -10630,6 +10631,7 @@ async function decorate(c, rows, full = false) {
 	const myReply = new Map(myReplies.map((r) => [r.meme_id, r.text]));
 	const liked = new Set(myLikes.map((r) => r.meme_id));
 	const seen = new Map(mySeen.map((r) => [r.meme_id, r.seen_at]));
+	const read = new Set(myReads.map((r) => r.meme_id));
 	return rows.map((m) => {
 		const mine = new Set((gMyReact.get(m.id) ?? []).map((r) => r.emoji));
 		const counts = new Map((gReact.get(m.id) ?? []).map((r) => [r.emoji, r.n]));
@@ -10662,6 +10664,8 @@ async function decorate(c, rows, full = false) {
 			liked: liked.has(m.id),
 			fav_folders: (gFav.get(m.id) ?? []).map((r) => r.folder_id),
 			seen_at: u ? seen.get(m.id) ?? null : null,
+			// 侧边栏「已阅」（和「看过」分开记）：图廊列表也带上，客户端在哪儿都能打钩
+			feed_read: u ? read.has(m.id) : false,
 			can_manage: canManage(u, m.author_id),
 			can_feature: canFeature(c, u)
 		};
@@ -10681,7 +10685,7 @@ var galleryFrom = (c) => c.get("user") ? MEME_FROM : `${galleryCoreFrom(c)} LEFT
 var memeId = (c) => intIn(c.req.param("id"), 0, Number.MAX_SAFE_INTEGER, 0);
 async function listFilter(c) {
 	const u = c.get("user");
-	const { q = "", tag = "", author = "", puzzle = "", series = "", unseen = "", text = "", featured = "" } = c.req.query();
+	const { q = "", tag = "", author = "", puzzle = "", series = "", unseen = "", unread = "", text = "", featured = "" } = c.req.query();
 	const where = ["m.hidden = 0", autumnVisibleSql(await seesAutumn(c))];
 	const args = [];
 	if (q.trim()) {
@@ -10711,12 +10715,18 @@ async function listFilter(c) {
 	const mode = nsfwMode(c);
 	if (NSFW_WHERE[mode]) where.push(NSFW_WHERE[mode]);
 	const localSeen = !u && c.req.method === "POST" ? cleanSeen((await jsonBody(c)).seen) : [];
-	const plain = !q.trim() && !tag && !author && !series && !puzzle && featured !== "1" && text !== "only" && text !== "0" && !localSeen.length;
+	const plain = !q.trim() && !tag && !author && !series && !puzzle && featured !== "1" && text !== "only" && text !== "0" && !localSeen.length && !(unread === "1" && u);
+	const anchor = intIn(c.req.query("before"), 1, Number.MAX_SAFE_INTEGER, 0) || now() + 1;
+	// unread=1：侧边栏的「未阅」（近 14 天、没阅过、没点不喜欢），可以和搜索、人、标签、日期一起用。
+	// 和 unseen 一样以 before 为准：翻页途中阅掉的不会让后面的页错位
+	if (unread === "1" && u) {
+		where.push("m.created_at > ?", "NOT EXISTS (SELECT 1 FROM meme_feed_reads r WHERE r.user_id = ? AND r.meme_id = m.id AND r.at < ?)", FEED_NOT_HIDDEN);
+		args.push(now() - FEED_DAYS * 86400, u.id, anchor, u.id);
+	}
 	const base = {
 		where: [...where],
 		args: [...args]
 	};
-	const anchor = intIn(c.req.query("before"), 1, Number.MAX_SAFE_INTEGER, 0) || now() + 1;
 	const seenSql = u ? "NOT EXISTS (SELECT 1 FROM views v WHERE v.user_id = ? AND v.meme_id = m.id)" : localSeen.length ? "m.id NOT IN (SELECT value FROM json_each(?))" : "1";
 	const seenArgs = u ? [u.id] : localSeen.length ? [JSON.stringify(localSeen)] : [];
 	if (unseen && u) {
@@ -11506,19 +11516,17 @@ app.get("/api/gallery-feed", async (c) => {
 	const db = c.env.DB;
 	const { results } = await db.prepare(`SELECT ${MEME_COLS} FROM ${MEME_FROM} WHERE ${where.join(" AND ")} ORDER BY ${order} LIMIT ? OFFSET ?`).bind(...args, limit + 1, offset).all();
 	const rows = results.slice(0, limit);
-	const [items, reads, counts, tags] = await Promise.all([
+	const [items, counts, tags] = await Promise.all([
 		decorate(c, rows),
-		rows.length ? db.prepare("SELECT meme_id FROM meme_feed_reads WHERE user_id = ? AND meme_id IN (SELECT value FROM json_each(?))").bind(u.id, JSON.stringify(rows.map((r) => r.id))).all() : { results: [] },
 		offset === 0 ? (view === "hidden" ? feedBase(c, u).then((b) => feedCounts(c, u, b)) : feedCounts(c, u, base)) : null,
 		// 近期热门标签（快速筛选用）：只在第一页给
 		offset === 0 ? db.prepare(`SELECT t.tag, COUNT(*) AS n FROM memes m JOIN meme_tags t ON t.meme_id = m.id
          WHERE ${base.where.join(" AND ")} AND m.created_at > ? GROUP BY t.tag ORDER BY n DESC LIMIT 16`).bind(...base.args, now() - FEED_DAYS * 86400).all() : { results: [] }
 	]);
-	const read = new Set(reads.results.map((r) => r.meme_id));
 	const hide = await feedHidesAuthor(c, u);
 	return c.json({
 		view,
-		items: items.map((m) => ({ ...(hide ? feedStripAuthor(m) : m), feed_read: read.has(m.id), ...(view === "hidden" ? { feed_hidden: true } : {}) })),
+		items: items.map((m) => ({ ...(hide ? feedStripAuthor(m) : m), ...(view === "hidden" ? { feed_hidden: true } : {}) })),
 		more: view === "random" ? false : results.length > limit,
 		offset,
 		counts,

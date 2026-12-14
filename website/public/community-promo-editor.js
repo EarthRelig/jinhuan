@@ -57,35 +57,132 @@ function picture(image, theme, poster) {
   return '/community-promos/' + (Object.hasOwn(themes, theme) ? theme : 'friend') + '.webp'
 }
 
-const allowedImages = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']
-async function compressImage(file) {
-  if (!allowedImages.includes(file.type)) throw new Error('请选择 JPG、PNG、WebP、GIF 或 AVIF 图片，不支持 SVG。')
-  // 用位图解码器读取首帧，始终重新编码，不直接提交原文件。
-  const bitmap = await createImageBitmap(file).catch(() => null)
-  if (!bitmap) throw new Error('图片无法读取，请换一张图片。')
+const allowedImages = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/heic', 'image/heif', 'image/bmp']
+const clamp = (n, max) => Math.min(Math.max(n, 0), max)
+async function decodeImage(file) {
+  if (!allowedImages.includes(file.type)) throw new Error('请选择 JPG、PNG、WebP、GIF 等常用图片。')
+  let bitmap
+  if (typeof createImageBitmap === 'function') bitmap = await createImageBitmap(file).catch(() => null)
+  if (!bitmap) {
+    const img = new Image()
+    img.src = URL.createObjectURL(file)
+    try { await img.decode(); bitmap = img }
+    catch { throw new Error('浏览器无法读取这张图片，请更换图片。') }
+    finally { URL.revokeObjectURL(img.src) }
+  }
+  try {
+    const scale = Math.min(1, 3600 / Math.max(bitmap.width, bitmap.height))
+    const source = el('canvas', { width: Math.max(1, Math.round(scale * bitmap.width)), height: Math.max(1, Math.round(scale * bitmap.height)) })
+    const ctx = source.getContext('2d')
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(bitmap, 0, 0, source.width, source.height)
+    return source
+  } finally { bitmap.close?.() }
+}
+
+async function encodeImage(source, rect, full) {
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d')
-  try {
-    let scale = Math.min(1, 1200 / bitmap.width, 1000 / bitmap.height)
-    for (const quality of [.9, .78, .62, .5, .45]) {
-      canvas.width = Math.max(1, Math.round(bitmap.width * scale))
-      canvas.height = Math.max(1, Math.round(bitmap.height * scale))
-      ctx.imageSmoothingQuality = 'high'
-      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-      const encoded = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', quality))
-      if (!encoded || encoded.type !== 'image/webp') throw new Error('当前浏览器无法生成 WebP 图片，请更换浏览器。')
-      if (encoded.size <= 500 * 1024) {
-        return new Promise((resolve, reject) => {
-          const reader = new FileReader()
-          reader.onload = () => resolve(reader.result)
-          reader.onerror = () => reject(new Error('图片读取失败'))
-          reader.readAsDataURL(encoded)
-        })
-      }
-      if (quality <= .78) scale *= .75
+  let scale = Math.min(1, 1200 / rect.w, 1000 / rect.h)
+  const blob = (type, quality) => new Promise(resolve => canvas.toBlob(resolve, type, quality))
+  let jpeg = false
+  for (const quality of [.91, .8, .68, .57, .46]) {
+    const units = Math.max(1, Math.floor(rect.w * scale / 16))
+    canvas.width = full ? Math.max(1, Math.round(rect.w * scale)) : units * 16
+    canvas.height = full ? Math.max(1, Math.round(rect.h * scale)) : units * 9
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(source, rect.x, rect.y, rect.w, rect.h, 0, 0, canvas.width, canvas.height)
+    let encoded = jpeg ? null : await blob('image/webp', quality)
+    if (encoded?.type !== 'image/webp') {
+      jpeg = true
+      ctx.globalCompositeOperation = 'destination-over'
+      ctx.fillStyle = '#fff'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      encoded = await blob('image/jpeg', quality)
     }
-    throw new Error('图片压缩后仍超过 500 KB，请换一张图片。')
-  } finally { bitmap.close() }
+    if (!encoded || !['image/webp', 'image/jpeg'].includes(encoded.type)) throw new Error('无法保存这张图片，请重新选择。')
+    if (encoded.size <= 500 * 1024) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(reader.result)
+        reader.onerror = () => reject(new Error('图片读取失败'))
+        reader.readAsDataURL(encoded)
+      })
+    }
+    if (quality <= .8) scale *= .74
+  }
+  throw new Error('图片过大，请再缩小裁剪范围。')
+}
+
+// Preview and export share the same crop in source pixels. Keep the source until submit.
+function cropTool(source) {
+  const canvas = el('canvas', { className: 'cpe-canvas', tabIndex: 0, ariaLabel: '拖动图片或按方向键调整裁剪位置' })
+  const ctx = canvas.getContext('2d')
+  const zoom = el('input', { type: 'range', min: 1, max: 4, step: .01, value: 1, ariaLabel: '裁剪缩放' })
+  const percent = el('span', null, '100%')
+  const reset = button('重置', () => { zoom.value = 1; cx = cy = .5; draw() })
+  const controls = box('cpe-zoom', zoom, percent, reset)
+  const fit = button('保留原图比例', () => mode(true))
+  const crop = button('裁剪 16∶9', () => mode(false))
+  const tip = box('cpe-tip', '拖动调整位置，用滑块放大。保存时自动裁剪。')
+  const choices = box('cpe-modes', crop, fit)
+  const root = box('cpe-crop', choices, canvas, controls, tip)
+  let cx = .5, cy = .5, full = false, drag
+  function bounds() {
+    const { width, height } = source
+    if (full) return { x: 0, y: 0, w: width, h: height }
+    const w = Math.min(width, height * 16 / 9) / Number(zoom.value)
+    const h = w * 9 / 16
+    const x = clamp(cx * width - w / 2, width - w)
+    const y = clamp(cy * height - h / 2, height - h)
+    return { x, y, w, h }
+  }
+  function draw() {
+    const { x, y, w, h } = bounds()
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    ctx.drawImage(source, x, y, w, h, 0, 0, canvas.width, canvas.height)
+    percent.textContent = Math.round(zoom.value * 100) + '%'
+  }
+  function mode(original) {
+    full = original
+    drag = null
+    fit.setAttribute('aria-pressed', String(full))
+    crop.setAttribute('aria-pressed', String(!full))
+    tip.hidden = controls.hidden = full
+    canvas.classList.toggle('cpe-full', full)
+    canvas.tabIndex = full ? -1 : 0
+    const scale = Math.min(1, 800 / Math.max(source.width, source.height))
+    canvas.width = full ? Math.max(1, Math.round(source.width * scale)) : 800
+    canvas.height = full ? Math.max(1, Math.round(source.height * scale)) : 450
+    draw()
+  }
+  function move(dx, dy) {
+    const { x, y, w, h } = bounds()
+    cx = (clamp(x - dx * w, source.width - w) + w / 2) / source.width
+    cy = (clamp(y - dy * h, source.height - h) + h / 2) / source.height
+    draw()
+  }
+  canvas.onpointerdown = e => {
+    if (full || !e.isPrimary || e.button !== 0) return
+    canvas.setPointerCapture(e.pointerId)
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY }
+  }
+  canvas.onpointermove = e => {
+    if (!drag || drag.id !== e.pointerId) return
+    const rect = canvas.getBoundingClientRect()
+    move((e.clientX - drag.x) / rect.width, (e.clientY - drag.y) / rect.height)
+    drag.x = e.clientX
+    drag.y = e.clientY
+  }
+  canvas.onlostpointercapture = canvas.onpointercancel = canvas.onpointerup = () => { drag = null }
+  canvas.onkeydown = e => {
+    if (full || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return
+    e.preventDefault()
+    move(e.key === 'ArrowLeft' ? -.04 : e.key === 'ArrowRight' ? .04 : 0, e.key === 'ArrowUp' ? -.04 : e.key === 'ArrowDown' ? .04 : 0)
+  }
+  zoom.oninput = draw
+  mode(false)
+  return { root, encode: () => encodeImage(source, bounds(), full) }
 }
 
 export function openPromoEditor(kind, onChange) {
@@ -269,33 +366,45 @@ export function openPromoEditor(kind, onChange) {
       ...Object.entries(themes).map(([key, label]) => option(key, label)))
     theme.value = row?.theme || (poster ? 'custom' : 'friend')
 
-    let image // undefined 保留原图，null 移除原图，字符串替换原图
+    let image, cropper
     const preview = el('img', { alt: '宣传图预览' })
+    const stage = box('cpe-stage', preview)
     const file = el('input', { type: 'file', hidden: true, accept: allowedImages.join(',') })
     const upload = button('上传图片', () => file.click())
-    const remove = button('移除上传图', () => { image = null; update() })
-    const update = () => {
-      const src = image === undefined ? row?.image : image
-      preview.src = picture(src, theme.value, poster)
-      theme.disabled = !!src
-      remove.hidden = !src
-      upload.textContent = src ? '替换图片' : '上传图片'
+    const recrop = button('重新裁剪', () => prepare(async () => {
+      const res = await fetch(row.image, { cache: 'no-store' })
+      if (!res.ok) throw new Error('原图读取失败，请重新上传。')
+      return res.blob()
+    }))
+    const remove = button('移除上传图', () => { image = null; cropper = null; update(); feedback() })
+    const template = field('默认插图', theme)
+    function update() {
+      const saved = image === undefined && row?.image
+      const picked = !!(saved || cropper)
+      if (!cropper) preview.src = picture(saved, theme.value, poster)
+      stage.replaceChildren(cropper?.root || preview)
+      template.hidden = theme.disabled = picked
+      recrop.hidden = !saved || !!cropper
+      remove.hidden = !picked
+      upload.textContent = picked ? '替换图片' : '上传图片'
     }
-    update()
-    theme.onchange = update
-    file.onchange = async () => {
-      const source = file.files[0]
-      if (!source) return
-      file.value = ''
+    async function prepare(read) {
       lock(true)
       feedback('正在处理图片…')
       try {
-        image = await compressImage(source)
+        cropper = cropTool(await decodeImage(await read()))
         update()
         feedback()
       } catch (error) {
         feedback(error.message, true)
       } finally { lock(false) }
+    }
+    update()
+    theme.onchange = update
+    file.onchange = () => {
+      const source = file.files[0]
+      file.value = ''
+      if (source) void prepare(() => source)
     }
 
     const save = el('button', { type: 'submit', className: 'btn btn-primary' }, data.auto ? '保存并发布' : '提交审核')
@@ -303,13 +412,13 @@ export function openPromoEditor(kind, onChange) {
       field(app ? '应用名称' : '友链名称', title), field(app ? '应用主页' : '网站地址（HTTPS）', url),
       app ? box('cpe-tip', '应用名称和主页与', el('a', { href: '/oauth-apps', target: '_blank', rel: 'noopener' }, '应用管理'), '同步。') : null,
       field('宣传简介（选填）', description))
-    const art = box('cpe-art', preview, file, box('cpe-actions', upload, remove),
-      field('默认插图', theme), box('cpe-tip', '建议使用 16∶9 横图，其他比例会保留完整画面。动图仅保留首帧。'))
+    const art = box('cpe-art', stage, file, box('cpe-actions', upload, recrop, remove),
+      template, box('cpe-tip', '直接选择图片即可，系统会自动转码和压缩。动图仅保留首帧。'))
     form.append(el('h3', null, heading))
     if (!data.auto && row?.status === 'active') form.append(box('cpe-note', '提交修改后，原内容会暂停展示，直至审核通过。'))
     form.append(box('cpe-columns', fields, art),
       box('cpe-foot', button('取消', list), save))
-    form.onsubmit = event => {
+    form.onsubmit = async event => {
       event.preventDefault()
       if (!title.value.trim()) { feedback('请填写名称。', true); title.focus(); return }
       if (!safeUrl(url.value.trim()) || url.value.trim().length > 300) {
@@ -317,7 +426,16 @@ export function openPromoEditor(kind, onChange) {
         url.focus()
         return
       }
-      write('save', {
+      if (busy) return
+      if (cropper) {
+        lock(true)
+        feedback('正在保存图片…')
+        try { image = await cropper.encode() }
+        catch (error) { feedback(error.message, true); return }
+        finally { lock(false) }
+        if (!dialog.open) return
+      }
+      await write('save', {
         id: row?.id, revision: row?.revision, kind: tab, appId: app?.id,
         title: title.value.trim(), url: url.value.trim(), description: description.value.trim(), theme: theme.value, image
       }, data.auto ? '已保存并发布' : '已提交审核')

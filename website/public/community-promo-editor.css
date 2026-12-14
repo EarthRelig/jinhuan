@@ -78,3 +78,23 @@ dialog.cpe::backdrop { background: rgba(10, 20, 16, .42); }
   .cpe-thumb { width: min(65%, 230px); }
   .cpe-expanded .cpe-thumb { width: 100%; }
 }
+
+.cpe-art [hidden] { display: none !important; }
+.cpe-crop { display: grid; gap: 10px; }
+.cpe-canvas {
+  width: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  outline-offset: 2px;
+}
+.cpe-canvas:active { cursor: grabbing; }
+.cpe-canvas.cpe-full { cursor: auto; touch-action: auto; max-height: 240px; object-fit: contain; }
+.cpe-modes { display: flex; background: var(--surface-2); border-radius: 12px; padding: 3px; }
+.cpe-modes .btn { flex: 1; font-size: 13px; min-height: 32px; padding: 5px; background: transparent; border: none; }
+.cpe-modes [aria-pressed=true] { background: var(--surface); box-shadow: var(--shadow); color: var(--primary); }
+.cpe-zoom { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.cpe-zoom input { flex: 1; min-width: 0; height: 28px; accent-color: var(--primary); cursor: pointer; }
+.cpe-zoom .btn { padding: 4px 8px; min-height: 28px; font-size: 12px; }

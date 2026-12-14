@@ -13346,7 +13346,7 @@ async function renderChat(gid, {dmPath='', mountDm} = {}) {
     let dispose, left = false
     onPageLeave(() => { left = true; dispose?.() })
     import('/community-promos.js').then(({mountPromos}) => {
-      if (!left && page.isConnected) dispose = mountPromos(page)
+      if (!left && page.isConnected) dispose = mountPromos(page, S.me.id)
     }).catch(() => {
       if (!left && new URLSearchParams(location.search).has('promo')) toast('宣传面板加载失败，请刷新重试', 'err')
     })

@@ -4,6 +4,7 @@ import { boundedJson, fail, sameOrigin } from '../lib/http'
 import { now } from '../lib/time'
 import { needUser, isOwner } from '../services/auth'
 import { canAutoPublish } from '../services/promo-eligibility'
+import { scrubMedia } from '../services/media-meta'
 
 const base='/api/community-promos'
 const missing=()=>fail(404,'未找到这项宣传')
@@ -61,19 +62,56 @@ const text=(value:unknown,limit:number,label:string)=>{
   return value.trim()
 }
 
-// Only accept a bounded, single-frame WebP. Validate frame dimensions as well
-// as the RIFF container and reject active formats, animations and trailing data.
-function webp(value:unknown){
-  const invalid=()=>fail(400,'请上传有效的静态 WebP 宣传图')
-  if(typeof value!=='string'||!value.startsWith('data:image/webp;base64,'))return invalid()
+const invalid=()=>fail(400,'宣传图无法读取，请重新选择图片')
+const dimensions=(w:number,h:number)=>w>0&&h>0&&w<=1200&&h<=1000
+
+// Some browsers cannot encode WebP via canvas. Accept their static JPEG output
+// after scrubbing metadata and checking the frame size and scan boundaries.
+function jpeg(bytes:Uint8Array){
+  let clean:Uint8Array
+  try{clean=scrubMedia(bytes,'image/jpeg')}catch{return invalid()}
+  const view=new DataView(clean.buffer,clean.byteOffset,clean.byteLength)
+  let pos=2,frame=false,scan=false
+  while(pos+1<clean.length){
+    if(clean[pos++]!==255)return invalid()
+    const tag=clean[pos++]
+    if(tag===217)return frame&&scan&&pos===clean.length?clean.slice().buffer:invalid()
+    if(pos+2>clean.length)return invalid()
+    const size=view.getUint16(pos)
+    if(size<2||pos+size>clean.length)return invalid()
+    if(tag===192||tag===194){
+      if(frame||size<11||!dimensions(view.getUint16(pos+5),view.getUint16(pos+3)))return invalid()
+      frame=true
+    }else if(tag===218){
+      if(!frame||size<8)return invalid()
+      scan=true
+      pos+=size
+      const start=pos
+      while(pos+1<clean.length){
+        if(clean[pos]!==255){pos++;continue}
+        const next=clean[pos+1]
+        if(next!==0&&(next<208||next>215))break
+        pos+=2
+      }
+      if(pos===start)return invalid()
+      continue
+    }else if(![196,219,221,224,225,226,238].includes(tag))return invalid()
+    pos+=size
+  }
+  return invalid()
+}
+
+function promoImage(value:unknown){
+  if(typeof value!=='string'||!/^data:image\/(webp|jpeg);base64,/.test(value))return invalid()
   let raw:string
   try{raw=atob(value.slice(23))}catch{return invalid()}
   if(raw.length>512000)fail(413,'宣传图不能超过 500 KB')
   const bytes=Uint8Array.from(raw,x=>x.charCodeAt(0))
+  if(value.startsWith('data:image/jpeg;'))return jpeg(bytes)
   const view=new DataView(bytes.buffer)
   const read=(i:number)=>view.getUint32(i,true)
   if(raw.length<26||raw.slice(0,4)!=='RIFF'||read(4)+8!==raw.length||raw.slice(8,12)!=='WEBP')return invalid()
-  let pos=12,frames=0
+  let pos=12,frames=0,profile=false,flags=0
   while(pos+8<=raw.length){
     const type=raw.slice(pos,pos+4),n=read(pos+4),p=pos+8
     if(!n||p+n>raw.length)return invalid()
@@ -84,11 +122,16 @@ function webp(value:unknown){
       const wh=read(p+1);w=(wh&16383)+1;h=((wh>>>14)&16383)+1;frames++
     }else if(type==='VP8X'&&n===10&&pos===12&&!(bytes[p]&2)){
       w=(read(p+4)&0xffffff)+1;h=(read(p+6)>>>8)+1
+      flags=bytes[p]
+    }else if(type==='ICCP'){
+      // Chrome canvas adds an ICC color profile even for opaque sRGB images.
+      if(pos!==30||!(flags&32)||profile||n<128||n>65536||view.getUint32(p)!==n||raw.slice(p+36,p+40)!=='acsp')return invalid()
+      profile=true
     }else if(type!=='ALPH')return invalid()
-    if(type!=='ALPH'&&(!w||!h||w>1200||h>1000))return invalid()
+    if(type!=='ALPH'&&type!=='ICCP'&&!dimensions(w,h))return invalid()
     pos=p+n+(n%2)
   }
-  if(pos!==raw.length||frames!==1)return invalid()
+  if(pos!==raw.length||frames!==1||profile!==!!(flags&32))return invalid()
   return bytes.buffer
 }
 export const communityPromos=new Hono<Ctx>()
@@ -123,7 +166,8 @@ communityPromos.get('/image/:id',async c=>{
   if(r.owner_id!==user.id&&!mod(c,user)&&!visible(r))return missing()
   const bytes=await c.env.DB.prepare('SELECT i.image FROM community_promo_images i JOIN community_promos p ON i.promo_id=p.id WHERE p.id=? AND p.revision=?')
     .bind(r.id,r.revision).first<ArrayBuffer>('image')??missing()
-  return c.body(new Uint8Array(bytes),200,{'content-type':'image/webp','cross-origin-resource-policy':'same-origin'})
+  const data=new Uint8Array(bytes)
+  return c.body(data,200,{'content-type':data[0]===255?'image/jpeg':'image/webp','cross-origin-resource-policy':'same-origin'})
 })
 communityPromos.post('/save',async c=>{
   const user=needUser(c),db=c.env.DB
@@ -143,7 +187,7 @@ communityPromos.post('/save',async c=>{
   const theme=b.theme??(friend?'friend':'cloud')
   if(typeof theme!=='string'||!(['friend','cloud','video','locker'].includes(theme)||(theme==='custom'&&old&&poster(old))))
     return fail(400,'请选择有效的宣传图模板')
-  const picture=b.image==null?null:webp(b.image)
+  const picture=b.image==null?null:promoImage(b.image)
   const id=old?.id??crypto.randomUUID().replaceAll('-',''),revision=crypto.randomUUID().replaceAll('-','')
   const status=await bypass(c,user)?'active':'pending'
   const write=old?db.prepare(`UPDATE community_promos SET title=?,url=?,description=?,theme=?,status=?,note='',revision=?,updated_at=?

@@ -62,7 +62,7 @@ export async function testRouletteProbation({db,fixture,qualify,api,post,address
   await get('/api/chat/groups/'+group+'/roulette',alice,403)
   const inbox=await get('/api/chat/groups',alice)
   assert.equal(inbox.groups.find(g=>g.id===8).roulette_probation.deadline,deadline)
-  assert.match(one("SELECT body FROM chat_messages WHERE system_ref=? AND system_kind='roulette_probation'",cause).body,/地狱守门人/)
+  assert.match(one("SELECT body FROM chat_game_notices WHERE system_ref=? AND system_kind='roulette_probation'",cause).body,/地狱守门人/)
 
   const firstId=nonce(),first=base+'/tables/'+firstId
   await Promise.all([0,1].map(()=>send(base+'/tables',alice,{id:firstId,mode:'pc',accept_risk:true})))
@@ -88,8 +88,8 @@ export async function testRouletteProbation({db,fixture,qualify,api,post,address
   assert.equal(pending(alice),undefined)
   assert.deepEqual([pending(bob).attempts,pending(bob).penalty_seconds],[0,600],'new loser starts their own base sentence')
   assert.equal(pending(bob).deadline,one('SELECT finished_at FROM abyss_roulette_matches WHERE id=?',saved.split('/').at(-1)).finished_at+180)
-  assert.match(one("SELECT body FROM chat_messages WHERE system_kind='roulette_probation_saved' AND system_ref=?",saved.split('/').at(-1)).body,/1041.*翻盘成功/)
-  assert.equal(one("SELECT count(*) AS n FROM chat_messages WHERE system_kind='roulette_exile_due' AND system_ref=?",cause).n,0)
+  assert.match(one("SELECT body FROM chat_game_notices WHERE system_kind='roulette_probation_saved' AND system_ref=?",saved.split('/').at(-1)).body,/1041.*翻盘成功/)
+  assert.equal(one("SELECT count(*) AS n FROM chat_game_notices WHERE system_kind='roulette_exile_due' AND system_ref=?",cause).n,0)
   const keeper=await beatKeeper(await open(8,bob,'pc'),bob)
   assert.equal((await get(keeper,bob)).winner,0)
   assert.equal(pending(bob),undefined,'beating the keeper cancels pending exile')
@@ -110,7 +110,7 @@ export async function testRouletteProbation({db,fixture,qualify,api,post,address
   await Promise.all([get('/api/chat/groups',alice),get('/api/chat/groups',alice)])
   assert.equal(pending(alice),undefined)
   assert.equal(one('SELECT until_at FROM chat_exile_mutes WHERE group_id=8 AND user_id=?',alice).until_at,due+600)
-  const announcement=one("SELECT count(*) AS n,min(body) AS body FROM chat_messages WHERE system_kind='roulette_exile_due' AND system_ref=?",expiredId)
+  const announcement=one("SELECT count(*) AS n,min(body) AS body FROM chat_game_notices WHERE system_kind='roulette_exile_due' AND system_ref=?",expiredId)
   assert.equal(announcement.n,1)
   assert.match(announcement.body,/1041.*地狱修罗.*10 分钟/)
   await send(root+'/messages',alice,{body:'期限已到，无法发言'},403)
@@ -133,7 +133,7 @@ export async function testRouletteProbation({db,fixture,qualify,api,post,address
   const versions=await Promise.all([get(timed,1051),get(timed,1052)])
   assert.ok(versions.every(v=>v.status==='finished'&&v.winner===0))
   assert.match(versions[0].board.log.at(-1).text,/出牌超时/)
-  assert.equal(one("SELECT count(*) AS n FROM chat_messages WHERE system_kind='roulette_result' AND system_ref=?",timedId).n,1)
+  assert.equal(one("SELECT count(*) AS n FROM chat_game_notices WHERE system_kind='roulette_result' AND system_ref=?",timedId).n,1)
   assert.equal(one('SELECT losses FROM abyss_roulette_scores WHERE group_id=8 AND user_id=1052').losses,1)
   assert.ok(pending(1052))
   const freed=await open(8,1051,'pvp');await send(freed+'/cancel',1051)
@@ -180,7 +180,7 @@ async function testProbationClock(db,uid) {
     await settleRouletteProbation(d1,uid)
     await settleRouletteProbation(d1,uid)
     assert.equal(q('SELECT until_at FROM chat_exile_mutes WHERE group_id=8 AND user_id=?',uid).until_at,deadline+600)
-    assert.equal(q("SELECT count(*) AS n FROM chat_messages WHERE system_kind='roulette_exile_due' AND system_ref=?",id).n,1)
+    assert.equal(q("SELECT count(*) AS n FROM chat_game_notices WHERE system_kind='roulette_exile_due' AND system_ref=?",id).n,1)
     clock+=1000
     const held=lose(),limit=pending().deadline
     clock=limit-1
@@ -191,7 +191,7 @@ async function testProbationClock(db,uid) {
     finish(challenge,0)
     await settleRouletteProbation(d1,uid)
     assert.equal(pending(),undefined)
-    assert.equal(q("SELECT count(*) AS n FROM chat_messages WHERE system_kind='roulette_exile_due' AND system_ref=?",held).n,0)
+    assert.equal(q("SELECT count(*) AS n FROM chat_game_notices WHERE system_kind='roulette_exile_due' AND system_ref=?",held).n,0)
     clock+=1000
     lose()
     clock=pending().deadline-1
@@ -229,7 +229,7 @@ async function testProbationClock(db,uid) {
     await settleRouletteProbation(d1,uid)
     assert.equal(q('SELECT winner FROM abyss_roulette_matches WHERE id=?',timeout).winner,1)
     assert.equal(pending().deadline,turnEnd+180)
-    assert.equal(q("SELECT count(*) AS n FROM chat_messages WHERE system_kind='roulette_result' AND system_ref=?",timeout).n,1)
+    assert.equal(q("SELECT count(*) AS n FROM chat_game_notices WHERE system_kind='roulette_result' AND system_ref=?",timeout).n,1)
     console.log('Passed turn clock: 59 seconds remains active; exactly 60 seconds forfeits once and starts the usual probation.')
     console.log('Passed probation clock: 179/180 seconds, SQL speaking guard, paused keeper challenge, cancellation, offline scheduler, cross-midnight and once-only original-group announcements.')
   } finally {

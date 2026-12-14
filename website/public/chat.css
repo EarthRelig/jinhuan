@@ -2672,3 +2672,44 @@ html[data-jh-embed="room"] body.chat-mode :is(
    聊天页脚本按可见区域把高度写在元素上（键盘弹起时也是），加了会把它压掉。 */
 html[data-jh-embed="room"] .chat-page { height: 100dvh; margin-top: 0 !important; border: 0; border-radius: 0; }
 html[data-jh-embed="room"] body.chat-mode #main { padding-top: 0; padding-bottom: 0; }
+
+/* 群游戏动态浮在消息区，名单与播报各自滚动。 */
+.cm-game-board {
+  position:absolute;top:6px;right:12px;z-index:3;width:min(164px,48%);
+  max-height:min(148px,45%);overflow:hidden;pointer-events:none;
+  color:var(--text-2);text-align:right;font:11px/1.6 var(--font);
+  text-shadow:0 0 3px var(--surface),0 0 3px var(--surface);
+}
+.cm-game-board button,.cm-game-board summary {
+  pointer-events:auto;cursor:pointer;background:none;border:0;color:inherit;
+  padding:0;font:inherit;text-shadow:inherit;text-align:inherit;
+}
+.cm-game-board .cm-game-toggle {color:var(--primary);font-weight:600;line-height:21px}
+.cm-game-body:not([hidden]) {display:flex;flex-direction:column;max-height:118px;gap:4px}
+.cm-game-players,.cm-game-news {min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;overscroll-behavior:contain}
+.cm-game-players:empty,.cm-game-news:empty {display:none}
+.cm-game-players.scrollable,.cm-game-news {pointer-events:auto}
+.cm-game-player {display:flex;justify-content:flex-end;gap:3px;line-height:19px;white-space:nowrap}
+.cm-game-player b {min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:500;color:var(--text)}
+.cm-game-player span,.cm-game-news button {color:var(--primary)}
+.cm-game-news {color:var(--text-2)}
+.cm-game-players:not(:empty)+.cm-game-news {max-height:42px;flex-shrink:0}
+.cm-game-body:has(details[open]) .cm-game-players {display:none}
+.cm-game-body:has(details[open]) .cm-game-news {max-height:inherit}
+.cm-game-news summary b {color:var(--primary);font-weight:500}
+.cm-game-news details:not([open]) .cm-game-full,.cm-game-news details[open] .cm-game-short {display:none}
+.cm-game-news details[open] summary {text-align:left}
+@media(min-width:761px){
+  .cm-stage:has(.cm-scroll :is(.cm-text,.cm-img,.cm-welcome):hover) .cm-game-board:not(:focus-within) {opacity:.32}
+}
+.cm-game-news summary {display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;line-height:19px}
+.cm-game-news summary::before {content:"◇ ";color:var(--primary)}
+.cm-game-news details[open] summary {white-space:normal;overflow-wrap:anywhere}
+.cm-game-news summary:hover,.cm-game-board button:hover {color:var(--primary);text-decoration:underline}
+@media(max-width:760px){
+  /* 窄屏在消息上方留一小行，避免盖住右侧自己的气泡。 */
+  .cm-game-board {position:relative;top:auto;right:auto;order:-1;flex:none;align-self:flex-end;margin:7px 12px 4px;max-height:min(135px,45%)}
+  .cm-game-board .cm-game-toggle {margin-right:80px;line-height:26px;white-space:nowrap}
+  .cm-game-body:not([hidden]) {margin-top:4px;max-height:100px}
+  .cm-stage:has(.cm-toolbox.open) .cm-game-board {visibility:hidden}
+}

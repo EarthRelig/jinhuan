@@ -44,13 +44,13 @@ export async function testRouletteInvitations({db,fixture,api,post,address,ticke
  await send(path+'/join',bob,{},400)
  assert.deepEqual(await race(path+'/join',bob,{accept_risk:true}),[200,200])
  assert.equal(row(path).invite_state,'accepted')
- assert.equal(one("SELECT count(*) n FROM chat_messages WHERE system_ref=? AND system_kind='roulette_join'",first.id).n,1)
+ assert.equal(one("SELECT count(*) n FROM chat_game_notices WHERE system_ref=? AND system_kind='roulette_join'",first.id).n,1)
  await loss(path)
  const deadline=one('SELECT deadline FROM abyss_roulette_probation WHERE user_id=?',alice).deadline
  await invite({rematch_id:first.id,accept_retry:false}).then(async revenge=>{
   const r=row(revenge)
   assert.equal(r.revenge_root,first.id);assert.equal(r.revenge_count,1)
-  const body=one("SELECT body FROM chat_messages WHERE system_ref=? AND system_kind='roulette_open'",r.id).body
+  const body=one("SELECT body FROM chat_game_notices WHERE system_ref=? AND system_kind='roulette_open'",r.id).body
   assert.match(body,/1081.*向.*1082.*第 1 次复仇/)
   await send(base+'/invitations',alice,{id:r.id,rematch_id:first.id,accept_risk:true})
   await send(base+'/invitations',alice,{id:r.id,message_id:otherMid,accept_risk:true},409)
@@ -63,7 +63,7 @@ export async function testRouletteInvitations({db,fixture,api,post,address,ticke
  assert.equal(row(second).revenge_count,2)
  await send(second+'/join',bob,{accept_risk:true})
  assert.equal(one('SELECT deadline FROM abyss_roulette_probation WHERE user_id=?',alice).deadline,deadline)
- assert.equal(one("SELECT count(*) n FROM chat_messages WHERE system_ref=? AND system_kind='roulette_join'",row(second).id).n,0)
+ assert.equal(one("SELECT count(*) n FROM chat_game_notices WHERE system_ref=? AND system_kind='roulette_join'",row(second).id).n,0)
  await loss(second)
  await invite({rematch_id:row(second).id,accept_retry:false},400)
  const third=await invite({rematch_id:row(second).id})
@@ -106,8 +106,8 @@ export async function testRouletteInvitations({db,fixture,api,post,address,ticke
  assert.equal(pcBoard.aiLevel,'death')
  assert.ok(pcBoard.series.maxHp>=3&&pcBoard.series.maxHp<=5)
  assert.deepEqual(pcBoard.series.initialShield,[0,0])
- assert.match(one("SELECT body FROM chat_messages WHERE system_ref=? AND system_kind='roulette_open'",pcRow.id).body,/1081.*向.*困难 52D.*第 1 次复仇/)
- assert.equal(one("SELECT count(*) n FROM chat_messages WHERE system_ref=? AND system_kind='roulette_join'",pcRow.id).n,0)
+ assert.match(one("SELECT body FROM chat_game_notices WHERE system_ref=? AND system_kind='roulette_open'",pcRow.id).body,/1081.*向.*困难 52D.*第 1 次复仇/)
+ assert.equal(one("SELECT count(*) n FROM chat_game_notices WHERE system_ref=? AND system_kind='roulette_join'",pcRow.id).n,0)
  if(pcRow.status==='playing') await loss(pcRevenge)
  clear()
  // Anonymous avatars resolve through visible message snapshots, never a client-supplied real ID.

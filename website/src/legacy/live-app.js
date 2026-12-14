@@ -12629,11 +12629,17 @@ app.get("/api/chat/groups", async (c) => {
 		}))
 	});
 });
-async function addMembers(c, gid, names) {
+async function addMembers(c, gid, names, source="invite") {
 	if (gid===1) fail(403,'1 群需要成员本人填写理由并申请，由管理员审核')
 	if (gid===c.get('abyssRoom')?.group_id) fail(403,'地狱修罗需要成员本人申请')
 	const list = JSON.stringify([...new Set(names.map((s) => String(s).trim().replace(/^@/, "")).filter(Boolean))].slice(0, 200));
-	const [found, , , ins] = await c.env.DB.batch([
+	const [,found, , , ins] = await c.env.DB.batch([
+    c.env.DB.prepare(`INSERT OR IGNORE INTO autumn_admissions(group_id,member,actor,source,at)
+      SELECT ?1,u.id,?2,CASE WHEN u.id=?2 THEN 'self' ELSE ?3 END,unixepoch()
+      FROM users u WHERE u.kind='user' AND u.username COLLATE NOCASE IN (SELECT value FROM json_each(?4))
+      AND EXISTS(SELECT 1 FROM chat_groups WHERE id=?1 AND name=?5)
+      AND NOT EXISTS(SELECT 1 FROM chat_members WHERE group_id=?1 AND user_id=u.id)`)
+      .bind(gid,needUser(c).id,source,list,AUTUMN_REVIEW_ROOM),
 		c.env.DB.prepare("SELECT username FROM users WHERE kind='user' AND username COLLATE NOCASE IN (SELECT value FROM json_each(?))").bind(list),
 		c.env.DB.prepare(`DELETE FROM chat_bans WHERE group_id = ? AND user_id IN
       (SELECT id FROM users WHERE kind='user' AND username COLLATE NOCASE IN (SELECT value FROM json_each(?)))`).bind(gid, list),
@@ -12649,6 +12655,9 @@ async function addMembers(c, gid, names) {
 		missing: JSON.parse(list).filter((n) => !have.has(n.toLowerCase()))
 	};
 }
+const autumnFields=`,(SELECT a.source FROM autumn_admissions a WHERE a.group_id=?1 AND a.member=u.id) AS admission,
+ (SELECT v.username FROM autumn_admissions a JOIN users v ON v.id=a.actor WHERE a.group_id=?1 AND a.member=u.id) AS admitted_by,
+ (SELECT v.username FROM users v WHERE v.id=u.invited_by) AS registered_by`
 const managesAutumnMembers=(c,u)=>isOwner(c,u)||u.is_admin===1||u.role==='admin';
 async function needMembershipAdmin(c,gid) {
 	const u=needUser(c);
@@ -12776,9 +12785,10 @@ app.get("/api/chat/groups/:id/members", async (c) => {
 		return c.json({ members: [...bots.results, ...(anonGroup ? await tagMembers(c, g.id, members.results, true) : members.results.map(({ id, ...m }) => m))] });
 	}
 	const manage = c.req.query("view") === "manage";
-	if (manage) needAdmin(c);
+	const autumnManage=manage&&g.name===AUTUMN_REVIEW_ROOM&&managesAutumnMembers(c,viewer)
+  if (manage&&!autumnManage) needAdmin(c);
 	const pageSize = 50, page = intIn(c.req.query("page"), 0, 1e6, 0), q = (c.req.query("q") ?? "").trim().slice(0, 50);
-	const fields = "u.id, u.username, u.name, u.avatar, u.trust_level, u.is_admin, u.role, u.fancy, u.deco, u.bio, u.last_seen, cm.joined_at"+
+	const fields = "u.id, u.username, u.name, u.avatar, u.trust_level, u.is_admin, u.role, u.fancy, u.deco, u.bio, u.last_seen, cm.joined_at"+(autumnManage?autumnFields:"")+
 		(g.is_abyss?",(SELECT visits FROM abyss_chat_visits v WHERE v.user_id=u.id AND v.last_day=(unixepoch()+28800)/86400) AS abyss_visits,(SELECT identity_slot FROM abyss_chat_visits v WHERE v.user_id=u.id AND v.last_day=(unixepoch()+28800)/86400) AS abyss_identity_slot":"");
 	const roster = "FROM chat_members cm JOIN users u ON u.id = cm.user_id WHERE cm.group_id = ?1 AND u.kind='user'";
 	const order = manage && c.req.query("sort") === "inactive" ? "last_spoke_at ASC" : "(u.last_seen > ?2) DESC";
@@ -12812,11 +12822,36 @@ app.post("/api/chat/groups/:id/members", async (c) => {
 	if (!Array.isArray(names) || !names.length) fail(400, "选几个人吧");
 	return c.json(await addMembers(c, gid, names.map(String)));
 });
+async function autumnAction(c,gid,uid,action) {
+  const actor=needUser(c)
+  if(!managesAutumnMembers(c,actor)) fail(403,'需要站点管理员权限')
+  if(!uid||uid===actor.id||isOwner(c,{id:uid})) fail(403,'不能处理该成员')
+  const result=await c.env.DB.prepare(`INSERT INTO autumn_moderation(group_id,member,actor,action,at)
+    SELECT ?1,u.id,?3,?4,unixepoch() FROM users u
+    JOIN chat_groups g ON g.id=?1 AND g.name=?5
+    AND (SELECT count(*) FROM chat_groups WHERE name=?5)=1
+    LEFT JOIN chat_members m ON m.group_id=g.id AND m.user_id=u.id
+    LEFT JOIN chat_bans b ON b.group_id=g.id AND b.user_id=u.id
+    WHERE u.id=?2 AND u.kind='user' AND u.disabled=0 AND u.is_admin=0 AND COALESCE(u.role,'')<>'admin'
+    AND ((?4='kick' AND m.user_id IS NOT NULL AND b.user_id IS NULL)
+      OR (?4 IN ('mute','disable') AND m.user_id IS NULL AND b.kind='kick'
+        AND NOT EXISTS(SELECT 1 FROM chat_kick_notes n WHERE n.group_id=g.id AND n.user_id=u.id AND n.at>=b.created_at)))`)
+    .bind(gid,uid,actor.id,action,AUTUMN_REVIEW_ROOM).run()
+  if(!result.meta.changes) fail(409,'成员状态已变化或不可处理，请刷新名单')
+  return c.json({ok:true})
+}
+app.post('/api/chat/groups/:id/removed/:uid',async c=>{
+  const {action}=await boundedJson(c,256)
+  if(action!=='mute'&&action!=='disable') fail(400,'请选择处罚方式')
+  return autumnAction(c,groupId(c),intIn(c.req.param('uid'),-Number.MAX_SAFE_INTEGER,Number.MAX_SAFE_INTEGER,0),action)
+})
 app.delete("/api/chat/groups/:id/members/:uid", async (c) => {
 	const u = needUser(c);
 	const gid = groupId(c);
 	const uid = intIn(c.req.param("uid"), -Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER, 0);
-	if (uid !== u.id && !isChatAdmin(u)) fail(403, "只有管理员能移出别人");
+	if(uid!==u.id && (await c.env.DB.prepare("SELECT name FROM chat_groups WHERE id=?").bind(gid).first())?.name===AUTUMN_REVIEW_ROOM)
+    return autumnAction(c,gid,uid,'kick')
+  if (uid !== u.id && !isChatAdmin(u)) fail(403, "只有管理员能移出别人");
 	if (uid !== u.id && await b33Internal(c.env.DB, gid) && !isOwner(c, u)) fail(403, "只有站长能管理这个群");
 	if (uid !== u.id && isAnonGroup(gid) && !isOwner(c, u)) fail(403, "匿名群只有站长能移出成员");
 	if (!await c.env.DB.prepare("SELECT is_default FROM chat_groups WHERE id = ?").bind(gid).first()) fail(404, "群不存在");
@@ -12876,13 +12911,13 @@ app.get("/api/chat/groups/:id/outside", async (c) => {
 	const gid = groupId(c);
 	await needMembershipAdmin(c,gid);
 	if (c.req.query("view") === "membership") {
-		const group = await c.env.DB.prepare("SELECT is_default FROM chat_groups WHERE id=?").bind(gid).first();
+		const group = await c.env.DB.prepare("SELECT is_default,name FROM chat_groups WHERE id=?").bind(gid).first();
 		if (!group) fail(404, "群不存在");
 		const before = intIn(c.req.query("before"), -Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER);
 		const kind = c.req.query("kind") || "";
 		if (["req", "new", "left", "kick"].includes(kind)) {
 			const live = "u.kind='user' AND u.disabled=0 AND NOT EXISTS(SELECT 1 FROM chat_members m WHERE m.group_id=?1 AND m.user_id=u.id) AND NOT EXISTS(SELECT 1 FROM account_retirements a WHERE a.source_id=u.id)";
-			const cols = "u.id,u.username,u.name,u.avatar,u.created_at,COALESCE(b.kind,'new') AS kind,b.created_at AS gone_at,r.status AS req,r.created_at AS req_at,r.reason,r.review_key";
+			const cols = "u.id,u.username,u.name,u.avatar,u.created_at,COALESCE(b.kind,'new') AS kind,b.created_at AS gone_at,r.status AS req,r.created_at AS req_at,r.reason,r.review_key"+(group.name===AUTUMN_REVIEW_ROOM&&managesAutumnMembers(c,needUser(c))&&kind==='kick'?autumnFields+",EXISTS(SELECT 1 FROM chat_kick_notes n WHERE n.group_id=?1 AND n.user_id=u.id AND n.at>=b.created_at) AS idle_removed":"");
 			let rows, next = null;
 			if (kind === "req") rows = (await c.env.DB.prepare(`SELECT ${cols} FROM chat_join_reqs r JOIN users u ON u.id=r.user_id LEFT JOIN chat_bans b ON b.user_id=u.id AND b.group_id=?1
         WHERE r.group_id=?1 AND r.status=0 AND (r.group_id<>1 OR r.review_key IS NOT NULL)
@@ -12943,7 +12978,7 @@ app.post("/api/chat/groups/:id/join-req/:uid", async (c) => {
 	if ((t.trust_level ?? 0) >= 4 && !isOwner(c,manager) && !(autumn&&managesAutumnMembers(c,manager))) fail(403, "没有权限处理这条申请");
 	if (ok) return c.json({
 		ok: true,
-		...await addMembers(c, gid, [t.username])
+		...await addMembers(c, gid, [t.username],"review")
 	});
 	await c.env.DB.prepare("UPDATE chat_join_reqs SET status = 2, created_at = ? WHERE group_id = ? AND user_id = ?").bind(now(), gid, uid).run();
 	return c.json({ ok: true });

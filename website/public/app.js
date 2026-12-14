@@ -13738,7 +13738,34 @@ async function groupPanel(g, { outside, section, memberSort = 'online' } = {}) {
   const current = () => S.modal?.groupView === viewToken && S.modal?.kind === 'group'
   const close = () => closeModal(false)
   panel.replaceChildren(h('div', { class: 'modal-loading' }, h('div', { class: 'spinner' })))
-  const admin = (g.id===1&&S.me?.owner)||(S.me?.chat_admin ?? CHAT.canManage)
+  const autumnAdmin=!!(g.autumn_invite||findGroup(g.id)?.autumn_invite)
+  const admin = autumnAdmin||(g.id===1&&S.me?.owner)||(S.me?.chat_admin ?? CHAT.canManage)
+  const admission=u=> 'admission' in u && h('span',{class:'muted sm',style:'display:block;white-space:normal;overflow-wrap:anywhere'},
+    u.admission==='self'?'首次自行加入':u.admitted_by?(u.admission==='review'?'首次审批人 @':'首次拉入人 @')+u.admitted_by:'首次入群来源未记录',
+    u.registered_by?' · 注册邀请人 @'+u.registered_by:'')
+  function sanctions(u) {
+    const dialog=h('dialog',{class:'site-ask','aria-label':'移出后处理'})
+    const close=()=>{dialog.close();dialog.remove()}
+    const action=(label,value,detail)=>h('button',{type:'button',class:'btn btn-ghost danger',onclick:async()=>{
+      close()
+      if(!await window.siteConfirm('确定对 @'+u.username+' 执行'+label+'？\n'+detail)) return
+      try {
+        await api('/chat/groups/'+g.id+'/removed/'+u.id,{method:'POST',body:{action:value}})
+        toast('@'+u.username+' 已'+label,'ok')
+        outs={}
+        if(current()&&outOpen) await loadOut()
+      }catch(e){toast(e.message,'err')}
+    }},label)
+    dialog.append(h('h3',null,'@'+u.username+' 已被移出天上人间'),
+      h('p',null,'可追加一项全站处罚，关闭则保持现状。'),
+      h('div',{style:'display:grid;gap:10px'},
+      h('button',{type:'button',class:'btn btn-ghost',onclick:close},'不追加处罚'),
+      action('全站禁言','mute','永久禁止发帖、评论及所有群聊发言，可在用户管理解除。'),
+      action('封禁 52dmeme 账号','disable','停用账号并撤销登录会话与 API 令牌。仅站长可恢复账号。')))
+    dialog.addEventListener('cancel',close)
+    document.body.append(dialog)
+    dialog.showModal()
+  }
   let d, mq = '', memberPage = 0, memberRequest = 0, memberSearchTimer
   let membersLoading = false, membersError = ''
   const load = (page) => {
@@ -13836,6 +13863,8 @@ async function groupPanel(g, { outside, section, memberSort = 'online' } = {}) {
         h('span', { class: 'gp-who' }, h('strong', null, u.name || u.username),
           h('span', { class: 'muted' }, '@' + u.username, u.kind === 'new' ? ` · ${fmtTime(u.created_at)}注册` : u.gone_at ? ` · ${fmtTime(u.gone_at)}` : ''),
           u.req === 0 && h('span', { class: 'gp-req' }, `${u.kind === 'new' ? '首次申请' : '申请重新加入'} · ${fmtTime(u.req_at)}`),
+          admission(u),
+          u.kind==='kick'&&autumnAdmin&&!u.idle_removed&&h('button',{type:'button',class:'btn-text danger sm',onclick:()=>sanctions(u)},'追加处罚'),
           u.reason&&h('span',{class:'gp-join-reason'},u.reason)),
         u.req === 0 && (g.id!==1||u.review_key) ? [act(u, true, '同意'), act(u, false, '拒绝', 'danger')] : u.kind === 'new'||g.id===1 ? h('span', { class: 'muted sm' }, u.req === 2 ? '申请已拒绝' : '尚未申请') : act(u, true, '拉回'))
     const tabs = h('div', { class: 'gp-out-tabs', role: 'tablist', 'aria-label': '群外人员分组' }, OUT_KINDS.map(([k, label]) => {
@@ -13870,7 +13899,7 @@ async function groupPanel(g, { outside, section, memberSort = 'online' } = {}) {
       } }, '保存公告')))
   }
   const roleTag = (u) => u.is_admin ? h('span', { class: 'role-tag admin' }, '管理员') : u.role === 'gadmin' ? h('span', { class: 'role-tag gadmin' }, '群管') : null
-  const canKick = (u) => admin && !d.anon_roster && u.id !== S.me.id && !u.is_admin && (u.role !== 'gadmin' || S.me.is_admin)
+  const canKick = (u) => admin && (d.group.name!=='天上人间'||autumnAdmin) && !u.owner && !d.anon_roster && u.id !== S.me.id && !u.is_admin && (u.role !== 'gadmin' || S.me.is_admin)
   const canLimit = (u) => S.me?.is_admin && !d.anon_roster && u.id !== S.me.id && !u.is_admin
   const canMarkBot = (u) => admin && !d.anon_roster && u.id !== S.me.id && !u.is_admin
   const markBot = async (u) => {
@@ -13885,6 +13914,7 @@ async function groupPanel(g, { outside, section, memberSort = 'online' } = {}) {
     try {
       await api(`/chat/groups/${g.id}/members/${u.id}`, { method: 'DELETE' })
       toast(`已移出 ${u.username}`)
+      if(autumnAdmin) {outs={};sanctions(u)}
       changed()
     } catch (e) { toast(e.message, 'err') }
   }
@@ -13935,6 +13965,7 @@ async function groupPanel(g, { outside, section, memberSort = 'online' } = {}) {
         h('span', { class: 'gp-name' }, uName('strong', u, {}, who, 'chat'),g.abyss&&abyssBadge(h,u.abyss_visits,u.abyss_identity)),
         d.anon_roster ? h('span', { class: 'muted gp-sub' }, isAnonPerson(u) ? (u.anon.self ? '我 · ' : '') + u.anon.series_name : u.id < -1e12 ? '群友' : '@' + u.username)
           : h('span', { class: 'muted gp-sub' }, '@' + u.username, u.anon ? ` · 本周是「${u.anon.name}」` : '', ' · TL', u.trust_level, u.joined_at ? ` · ${fmtDay(u.joined_at)}进群` : ''),
+        admission(u),
         admin && !d.anon_roster && h('span', { class: 'muted gp-speech' }, '最后发言：', u.last_spoke_at == null ? '无发言记录'
           : h('time', { datetime: new Date(u.last_spoke_at * 1000).toISOString() }, fmtAt(u.last_spoke_at)))),
       h('span', { class: 'gp-tags' }, tier(u) === 0 && h('span', { class: 'role-tag admin' }, '群主'), roleTag(u)),

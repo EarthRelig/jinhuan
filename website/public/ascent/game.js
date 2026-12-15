@@ -210,12 +210,29 @@ function ascend(s){
   }
   next(s)
 }
-export function create(seed,role='gambler'){
+export const paths=[
+  {name:'原初',tip:'使用职业初始牌组'},
+  {name:'铁棘',cards:[20,8],tip:'完全挡下进攻时反伤 3 点'},
+  {name:'毒爆',cards:[30,56],tip:'每回合首次主动施毒多 1 层'},
+  {name:'追击',cards:[6,37],tip:'每回合第三次攻击首段 +4'},
+  {name:'冰封',cards:[9,27],tip:'眩晕时额外施加 1 回合虚弱'},
+  {name:'召唤',cards:[13,8],tip:'纸鸦每回合末啄击 2 点，最多 5 次'},
+  {name:'弃牌',cards:[26,32],tip:'每回合首次主动弃牌获得 3 甲'},
+  {name:'血祭',cards:[25,16],tip:'每回合首次主动失血获得 2 甲'},
+  {name:'咒契',cards:[96,89],tip:'带着诅咒开战时获得 2 点力量'}
+]
+export function create(seed,role='gambler',path=0){
   const r=roleOf({role})
-  const s={version:1,trophies:[],seals:0,seed,role:r.id,hp:r.hp,max:r.hp,cash:r.cash,floor:1,deck:[...r.deck],items:[...r.items],log:[],wins:0,phase:'route'}
+  const s={version:1,initialSeed:seed,trophies:[],seals:0,seed,role:r.id,hp:r.hp,max:r.hp,cash:r.cash,floor:1,deck:[...r.deck],items:[...r.items],log:[],wins:0,phase:'route'}
+  if(paths[path]?.cards){
+    s.path=path
+    s.deck.splice(s.deck.indexOf(0),1,paths[path].cards[0])
+    s.deck.splice(s.deck.indexOf(1),1,paths[path].cards[1])
+  }
   s.route=Array.from({length:10},(_,i)=>{
     const fight={kind:'fight',id:roll(s,8)},event={kind:'event',id:roll(s,events.length)}
     if(i===4||i===9)return [{kind:'boss',id:i===4?11:12}]
+    if(i===6&&seed%3===0)return [fight,event,{kind:'elite',id:mirror}]
     if(i===3||i===8)return [{kind:'rest'},{kind:'shop'}]
     if(i===0)return sample(s,[0,1,2,3],2).map(id=>({kind:'fight',id}))
     if(i===2||i===7)return [{kind:'elite',id:8+roll(s,3)},event,{kind:'shop'}]
@@ -239,6 +256,9 @@ foes.push(
   ['月面商人',53,[-14,17,14]],['辉光使者',49,[10,14,17]],['织梦蛛',55,[13,0,13]],
   ['时砂傀儡',57,[7,11,15,19]],['失冠者',54,[16,8,-8,20]],
 )
+// 旧档中的敌人编号固定，新遭遇追加在名录末尾。
+const mirror=foes.length
+foes.push(['镜中人 · 逆影',62,[9,-10,15,13]])
 function enemyPower(s,id){
   if(id>=62)return Math.floor(s.floor/4)
   if(id>=14)return (chapter(s.floor)-1)*3+(s.floor%10===0?4:0)
@@ -352,6 +372,7 @@ function fire(s,when){
 export const hexCount=s=>s.deck.filter(id=>rarity(id)==='诅咒').length+(s.fight?.extraHex??0)
 function charge(s,n){
   const f=s.fight
+  if(s.path===2&&!f.triggered.debt)f.poison++
   f.poison+=n+(has(s,15)?2:0)+(has(s,22)?Math.floor(n/2):0)
   f.charged=true
   fire(s,'debt')
@@ -419,6 +440,7 @@ function bleed(s,n){
   if(!s.hp)return
   f.bled+=before-s.hp
   gainFury(s,before-s.hp+(!f.triggered.loss&&f.frenzy||0))
+  if(s.path===7&&!f.triggered.loss)f.block+=2
   f.block+=f.painPower
   if(has(s,23))draw(s,Math.floor(f.bled/3)-Math.floor(prior/3))
   fire(s,'loss')
@@ -427,6 +449,7 @@ function discard(s,n){
   const f=s.fight
   const removed=f.hand.splice(0,n)
   if(!removed.length)return
+  if(s.path===6&&!f.dropped)f.block+=3
   const prior=f.dropped
   f.dropped+=removed.length
   f.poison+=f.scrap*Math.min(removed.length,Math.max(0,3-prior))
@@ -490,6 +513,7 @@ function turn(s){
   f.lastCheck=''
   f.dropped=f.discount=f.attacks=f.free=f.used=0
   f.charged=f.wounded=false
+  if(f.id===mirror)f.armor+=Math.min(10,f.block)
   f.armor+=guard(f,activeKeeper(s))
   const keep=Math.max(Math.min(limits.retain,Math.floor(f.block*(f.bastion||0)/100)),has(s,24)?Math.min(15,Math.floor(f.block/2)):0,Math.min(f.retain,f.block||0))
   f.block=(keep||0)+(has(s,16)?3:0)+(f.turn===1&&has(s,10)?10:0)+f.pact*Math.min(3,hexCount(s))
@@ -559,14 +583,14 @@ export function intent(s){
   if(f.stun)return {text:'跳过行动'}
   if(base===0)return {text:'蓄力 · 本场攻击 +3',boost:true}
   if(base<0)return {text:'防守 · 护甲 +'+(-base),armor:-base}
-  const extra=bonus(f,activeKeeper(s),s.hp/s.max)+(f.id===13?Math.max(0,f.used-3)*4:0)
+  const extra=(f.id===mirror?Math.min(12,f.attacks*3):0)+bonus(f,activeKeeper(s),s.hp/s.max)+(f.id===13?Math.max(0,f.used-3)*4:0)
   const attack=Math.max(0,Math.floor((base+f.power+extra+(f.overbet||0)+(f.rage?4:0))*(f.weak ? .5 : 1))-(f.protected?6:0))
   // 每第三次实际进攻有一部分穿甲，虚弱先减伤，跳过行动不推进计数。
   const pierce=s.room.kind==='boss'&&((f.swings||0)+1)%3===0?Math.ceil(attack/4):0
   return {attack,pierce,text:'进攻 · '+attack+' 点伤害'+(pierce?'（含 '+pierce+' 点穿甲）':'')}
 }
 export function incoming(s,action=intent(s)){
-  if(s.fight.poison>=s.fight.hp)return 0
+  if(s.fight.poison+(s.path===5&&s.fight.turn<=5?2:0)>=s.fight.hp)return 0
   return fatigueDamage(s)+curseDamage(s)+Math.max(action.pierce||0,(action.attack||0)-s.fight.block)
 }
 export const naturalOdds=s=>has(s,5)?70:50
@@ -588,12 +612,13 @@ export function jackpotOdds(s){
   const raised=s.fight.raising
   return Math.round(1000*(raised?raiseOdds(s)/100:1)*all(checks.jackpot-Number(!!raised),s.fight.fix,has(s,26)&&!s.fight.flipped))/10
 }
-function check(s){
+function check(s,outcomes){
   const f=s.fight
   const raised=f.raising
   f.raising=false
   const fixed=!raised&&f.fix>0
-  let ok=fixed||roll(s,100)<(raised?raiseOdds(s):naturalOdds(s))
+  const chance=raised?raiseOdds(s):naturalOdds(s)
+  let ok=fixed||(outcomes?(chance>=100||outcomes.shift()):roll(s,100)<chance)
   if(fixed)f.fix--
   const rescued=!raised&&!ok&&has(s,26)&&!f.flipped
   if(rescued){f.flipped=true;f.fix++;ok=true;log(s,'seven 掀开骰盅，替你改判了这一次。')}
@@ -660,6 +685,10 @@ function victory(s){
 }
 function end(s){
   const f=s.fight
+  if(s.path===5&&f.turn<=5){
+    f.hp=Math.max(0,f.hp-2)
+    log(s,'纸鸦啄击 · 敌方失去 2 点生命。')
+  }
   f.hp=Math.max(0,f.hp-f.poison)
   if(f.poison){log(s,'中毒发作 · 敌人失去 '+f.poison+' 点生命。');f.poison--}
   if(victory(s))return
@@ -693,6 +722,11 @@ function end(s){
     f.block=Math.max(0,f.block-(action.attack-action.pierce))
     log(s,'敌人进攻 '+action.attack+'，你损失 '+f.last+' 点生命。')
     hurt(s,f.last)
+    if(s.path===1&&f.blocked){
+      f.hp=Math.max(0,f.hp-3)
+      log(s,'铁棘反伤 · 敌方失去 3 点生命。')
+      if(victory(s))return
+    }
   }else if(action.armor){f.armor+=action.armor;log(s,'敌方获得 '+f.armor+' 点护甲。')}
   else {f.power+=3;log(s,'敌方蓄力，攻击 +3。')}
   if(s.phase==='lost')return
@@ -719,7 +753,7 @@ export function playable(s,id) {
   const cost=actualCost(s,id)
   return s.fight.used<24&&s.fight.energy>=(cost==='X'?1:cost)
 }
-function play(s,i) {
+function play(s,i,outcomes) {
   const f=s.fight,id=f.hand[i]
   if(id===undefined||!playable(s,id))return
   f.hand.splice(i,1)
@@ -735,7 +769,7 @@ function play(s,i) {
   switch(type) {
     case 'allIn':{
       const stake=f.raising?16:0
-      damage=check(s)?v+stake:2
+      damage=check(s,outcomes)?v+stake:2
       break
     }
     case 'secondChance':f.block+=v;if(f.failures)draw(s,2);break
@@ -752,19 +786,19 @@ function play(s,i) {
     case 'pitchHit':damage=v;if(f.dropped){damage+=7;draw(s,1)}break
     case 'chipAll':{
       const stake=f.chips
-      if(pay(s,stake))damage=Math.min(48,stake*v*(check(s)?2:1))
+      if(pay(s,stake))damage=Math.min(48,stake*v*(check(s,outcomes)?2:1))
       break
     }
-    case 'doubleBet':if(pay(s,5)&&check(s))winChips(s,v);break
+    case 'doubleBet':if(pay(s,5)&&check(s,outcomes))winChips(s,v);break
     case 'broke':damage=f.chips?6:v;break
     case 'change':f.block+=v;winChips(s,6);break
     case 'bigSpend':damage=v;if(pay(s,8))hits=2;break
     case 'illOmen':charge(s,v);if(hexCount(s))f.block+=6;break
     case 'ward':f.block+=v+Math.min(12,3*hexCount(s));break
-    case 'redBlack':if(check(s))damage=v;else f.block+=v;break
+    case 'redBlack':if(check(s,outcomes))damage=v;else f.block+=v;break
     case 'stash':f.fix+=v;if(f.failures)draw(s,1);break
     case 'grandPrize':{
-      const wins=Number(check(s))+Number(check(s))
+      const wins=Number(check(s,outcomes))+Number(check(s,outcomes))
       damage=v*wins
       if(wins===2)winChips(s,10)
       break
@@ -776,7 +810,7 @@ function play(s,i) {
     case 'execute':damage=v;if(f.spent||s.hp*2<=s.max)hits=2;break
     case 'hit':damage=v;break
     case 'guard':f.block+=v;break
-    case 'coin':damage=check(s)?v:2;break
+    case 'coin':damage=check(s,outcomes)?v:2;break
     case 'fix':f.fix+=v;break
     case 'draw':bleed(s,1);if(s.hp)draw(s,v);break
     case 'weak':f.weak+=v;break
@@ -785,7 +819,7 @@ function play(s,i) {
     case 'rush':draw(s,1);damage=v+(f.shuffles?4:0);break
     case 'cover':f.block+=v;draw(s,1);break
     case 'hurt':damage=f.hurt?v*2:v;break
-    case 'bet':if(check(s))f.energy+=v;else bleed(s,4);break
+    case 'bet':if(check(s,outcomes))f.energy+=v;else bleed(s,4);break
     case 'return':damage=v+Math.min(24,2*f.last);break
     case 'all':damage=v*paid;break
     case 'armor':damage=v+f.block;break
@@ -795,7 +829,7 @@ function play(s,i) {
     case 'debt':bleed(s,3);if(s.hp)f.energy+=v;break
     case 'blood':bleed(s,2);damage=v;break
     case 'cycle':f.block+=Math.min(5,f.hand.length);discard(s,f.hand.length);draw(s,v);break
-    case 'stun':damage=v;f.stun=true;break
+    case 'stun':damage=v;f.stun=true;if(s.path===4)f.weak+=2;break
     case 'finish':damage=f.hp<=f.max*.3?2*v:v;break
     case 'lucky':f.lucky+=v;break
     case 'poison':charge(s,v);break
@@ -806,18 +840,18 @@ function play(s,i) {
     case 'reserve':f.reserve+=v;f.carry++;break
     case 'rain':damage=v+(f.used>=2?2:0);hits=3;break
     case 'chain':damage=v+Math.min(24,4*f.used);break
-    case 'safe':if(check(s))f.block+=v;else draw(s,2);break
-    case 'hedge':if(check(s))f.block+=v;else damage=v;break
+    case 'safe':if(check(s,outcomes))f.block+=v;else draw(s,2);break
+    case 'hedge':if(check(s,outcomes))f.block+=v;else damage=v;break
     case 'streak':damage=v+Math.min(12,2*f.successes);break
     case 'retry':draw(s,v);f.fix++;break
     case 'jackpot':{
       let wins=0
-      for(let j=0;j<checks.jackpot;j++)if(check(s))wins++
+      for(let j=0;j<checks.jackpot;j++)if(check(s,outcomes))wins++
       damage=v*Math.max(1,wins)+(wins===3?15:0)
       if(wins===3)log(s,'满堂彩！三枚全中，额外伤害 +15。')
       break
     }
-    case 'luckDraw':if(check(s)){draw(s,v);f.energy+=paid}else draw(s,1);break
+    case 'luckDraw':if(check(s,outcomes)){draw(s,v);f.energy+=paid}else draw(s,1);break
     case 'badLuck':f.block+=v;if(f.failures)f.fix++;break
     case 'fortune':case 'scrap':case 'profit':f[type]=Math.max(f[type],v);break
     case 'painPower':case 'installment':case 'whirl':case 'forge':f[type]+=v;break
@@ -906,9 +940,10 @@ function play(s,i) {
   if(s.phase==='lost')return
   if(damage){
     const base=damage+f.str+furyPower(s)+(s.hp*2<=s.max&&has(s,17)?3:0)
-    const total=Math.floor((base+(f.burst||0)+(has(s,8)&&!f.attacks?4:0))*(f.double?2:1)*(f.mark?1.5:1))
+    const total=Math.floor((base+(s.path===3&&f.attacks===2?4:0)+(f.burst||0)+(has(s,8)&&!f.attacks?4:0))*(f.double?2:1)*(f.mark?1.5:1))
       +(hits-1)*Math.floor(base*(f.double?2:1)*(f.mark?1.5:1))
     const adjusted=adjustDamage(f,activeKeeper(s),total)
+    if(outcomes)outcomes.math={damage,hits,base,total,adjusted,armor:f.armor}
     if(f.burst)f.burstUsed=true
     f.burst=0
     f.attacks++
@@ -976,6 +1011,8 @@ function enter(s,r) {
     s.fight=initFight({chips:s.role==='gambler'?limits.startChips:0,id,hp,max:hp,turn:0,hand:[],pile:sample(s,s.deck,s.deck.length),discard:[],
       power:enemyPower(s,id),str:has(s,18)?2:0,protected:has(s,2),
       block:0,reserve:0,armor:0,weak:0,mark:0,poison:0,lucky:0,last:0,double:0,fix:Number(has(s,0))+Number(has(s,14))})
+    if(s.path===8&&hexCount(s))s.fight.str+=2
+    equipSets(s)
     turn(s)
   }
 }
@@ -1074,6 +1111,10 @@ export function act(s,action,i=0) {
       else if(action==='leave'&&!eventAllowed(s,0)&&!eventAllowed(s,1))next(s)
       break
     case 'rest':
+      if(action==='fuse'){
+        const deck=fusion(s,i)
+        if(deck){s.deck=deck;log(s,'融合获得「'+card(deck.at(-1)).name+'」。');next(s)}
+      }
       if(action==='rest'){heal(s,restGain(s));next(s)}
       if(action==='upgrade'&&s.deck.some(id=>!upgraded(id)))s.phase='upgrade'
       break
@@ -1116,4 +1157,52 @@ export function act(s,action,i=0) {
       }else next(s)
       break
   }
+}
+
+// 预演走同一套出牌规则，枚举可发生的判定分支，禁止读取下一次掷骰结果。
+export function forecast(s,index){
+  const id=s.fight.hand[index]
+  if(id===undefined||!playable(s,id))return []
+  const results=[]
+  for(let mask=0;mask<2**card(id).checks;mask++){
+    const copy=structuredClone(s)
+    copy.practice=true
+    const f=copy.fight
+    const outcomes=Array.from({length:card(id).checks},(_,i)=>Boolean(mask&(1<<i)))
+    play(copy,index,outcomes)
+    results.push({math:outcomes.math,hit:s.fight.hp-f.hp,guard:f.block-s.fight.block,life:copy.hp-s.hp,
+      poison:f.poison-s.fight.poison,armor:s.fight.armor-f.armor,kill:f.hp===0,
+      danger:copy.hp===0,loss:incoming(copy),energy:f.energy-s.fight.energy})
+  }
+  return results
+}
+
+export const recipes=[[0,1,33],[0,30,54],[5,9,34],[1,4,13],[0,27,127],[30,10,59]]
+export function fusion(s,i){
+  const recipe=recipes[i]
+  if(!recipe||s.phase!=='rest'||s.deck.length<=4)return
+  const [a,b,out]=recipe,deck=[...s.deck]
+  for(const material of [a,b]){
+    const at=deck.indexOf(material)
+    if(at<0)return
+    deck.splice(at,1)
+  }
+  deck.push(out)
+  if(deck.some(id=>repeatDamage.has(card(id).type)))return deck
+}
+export const sets=[
+  {name:'千术',ids:[0,5,14,26],effect:'开战必胜 +1，集齐三件再抽 1 张'},
+  {name:'铁壁',ids:[2,10,16,24],effect:'开战护甲 +5，集齐三件再获 1 力量'},
+  {name:'血誓',ids:[1,7,17,23],effect:'开战力量 +1，集齐三件再获 1 能量'}
+]
+export function setCount(s,set){return set.ids.filter(id=>s.items.includes(id)).length}
+function equipSets(s){
+  const f=s.fight
+  const [luck,wall,blood]=sets.map(set=>setCount(s,set))
+  if(luck>=2)f.fix++
+  if(luck>=3)f.carry++
+  if(wall>=2)f.retain=f.block=5
+  if(wall>=3)f.str++
+  if(blood>=2)f.str++
+  if(blood>=3)f.reserve++
 }

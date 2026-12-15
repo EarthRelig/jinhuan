@@ -4,10 +4,10 @@ const changed='chat-game-board-change'
 // 每个游戏窗口独立续期，避免一个标签页退出时清掉另一个。
 export function gameReporter(api,gid,viewer,current,win,game='ascent'){
   const tab=crypto.randomUUID()
-  let playing=false,revision=0,timer
+  let playing=false,revision=0,timer,summary,last=0
   function report(on){
     if(!current())return
-    api(endpoint(gid),{method:'POST',keepalive:!on,body:{viewer,tab,game,playing:on,revision:++revision}})
+    api(endpoint(gid),{method:'POST',keepalive:!on,body:{viewer,tab,game,summary,playing:on,revision:++revision}})
       .then(()=>window.dispatchEvent(new CustomEvent(changed,{detail:gid}))).catch(()=>{})
   }
   function hide(){clearInterval(timer);report(false)}
@@ -16,7 +16,9 @@ export function gameReporter(api,gid,viewer,current,win,game='ascent'){
     report(true)
     timer=setInterval(()=>{if(current())report(true);else update(false)},15000)
   }
-  function update(on){
+  function update(on,next){
+    summary=next
+    if(on&&playing&&Date.now()-last>2000){last=Date.now();report(true)}
     if(playing===on)return
     playing=on
     if(on){
@@ -64,14 +66,44 @@ export function mountGameBoard({stage,h,api,gid,viewer,active,openTable,doc,sync
     try{localStorage.setItem(key,folded?'1':'0')}catch{}
     layout()
   }
+  let playingSnapshot=[]
   function draw({playing,notices}){
+    playingSnapshot=playing
     const signature=JSON.stringify([playing,notices])
     if(stamp===signature)return
     stamp=signature
     panel.hidden=!playing.length&&!notices.length
     const offset=players.scrollTop
-    players.replaceChildren(...playing.map(({name,game})=>
-      h('div',{class:'cm-game-player',title:name+' 正在游玩'+game},h('b',{dir:'auto'},name),' 正在游玩',h('span',null,game))))
+    players.replaceChildren(...playing.map(({name,game,summary})=>{
+      const label=h('div',{class:'cm-game-player',title:name+' 正在游玩'+game},h('b',{dir:'auto'},name),' 正在游玩',h('span',null,game))
+      if(summary){
+        const [floor,,,,,,seed,role]=summary
+        const watch=h('button',{type:'button',onclick:async()=>{
+          const {card,cardIds}=await import('/ascent/game.js')
+          const {openAscent}=await import('/ascent/ui.js')
+          if(disposed||!active())return
+          const modal=doc.createElement('dialog')
+          modal.className='cm-tower-watch'
+          const details=h('p'),deck=h('p')
+          const refresh=()=>{
+            const row=playingSnapshot.find(x=>x.name===name&&x.summary?.[6]===seed)
+            if(!row){details.textContent='已离开本局';return}
+            const [level,life,cap,foe,shield,round,,job,toxin,mana]=row.summary
+            deck.textContent=row.summary.slice(11).filter(id=>cardIds.includes(id)||cardIds.includes(id-100)).map(id=>card(id).name).join(' / ')
+            details.textContent='第 '+level+' 层 · '+(job?'狂战士':'赌徒')+' · 生命 '+life+'/'+cap+(round?' · 护甲 '+shield+' · 能量 '+mana+'\n第 '+round+' 回合 · 敌方生命 '+foe+' · 中毒 '+toxin:' · 探索中')
+          }
+          modal.append(h('b',null,name+' · 高塔观战'),details,h('details',null,h('summary',null,'查看牌组'),deck),h('button',{type:'button',onclick:()=>{
+            modal.close()
+            openAscent(doc,viewer,gameReporter(api,gid,viewer,active,win),{seed,role,path:summary[10]??0})
+          }},'挑战种子 '+seed),h('button',{type:'button',onclick:()=>modal.close()},'关闭'))
+          doc.body.append(modal);modal.showModal();refresh()
+          const timer=win.setInterval(refresh,1500)
+          modal.onclose=()=>{win.clearInterval(timer);modal.remove()}
+        }},'第 '+floor+' 层 · 观战')
+        label.append(watch)
+      }
+      return label
+    }))
     players.scrollTop=offset
     // 复用已有播报行，更新名单时不打断阅读或键盘焦点。
     const previous=new Map([...news.children].map(row=>[row.dataset.id,row]))
@@ -118,14 +150,14 @@ export function mountGameBoard({stage,h,api,gid,viewer,active,openTable,doc,sync
   }
 }
 
-export function openDodge52(doc,report){
+export function openDodge52(doc,gid,report){
   const win=doc.defaultView
   const dialog=doc.createElement('dialog')
   dialog.className='dodge52-window'
   dialog.setAttribute('aria-label','躲避52D')
   const frame=doc.createElement('iframe')
   frame.title='躲避52D'
-  frame.src='/dodge52/index.html'
+  frame.src='/dodge52/index.html?gid='+gid
   dialog.append(frame)
   function receive(e){
     if(e.source!==frame.contentWindow||e.origin!==win.location.origin||e.data?.type!=='dodge52')return

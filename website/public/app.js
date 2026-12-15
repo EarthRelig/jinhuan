@@ -11633,7 +11633,7 @@ function chatPane(g, { onHead, onDestroy, targetDocument = document, topBarsTogg
     if(active()&&ascentOpen.isConnected)openAscent(targetDocument,userId,gameReporter(api,g.id,userId,()=>S.me?.id===userId,targetDocument.defaultView))
   }},h('b',{'aria-hidden':'true'},'♠'),h('span',null,'草饲高塔'))
   const dodgeOpen=S.me&&h('button',{type:'button',class:'cm-bag-open',title:'躲避52D',onclick:()=>{
-    if(active())openDodge52(targetDocument,gameReporter(api,g.id,userId,()=>S.me?.id===userId,targetDocument.defaultView,'dodge52'))
+    if(active())openDodge52(targetDocument,g.id,gameReporter(api,g.id,userId,()=>S.me?.id===userId,targetDocument.defaultView,'dodge52'))
   }},h('b',{'aria-hidden':'true'},'⚑'),h('span',null,'躲避52D'))
   const toolItems = (g.abyss ? [rouletteOpen,ascentOpen,dodgeOpen] : [bagOpen, botOpen, S.me && rollcallsOpen, S.me && pollsOpen, rouletteOpen, ascentOpen,dodgeOpen]).filter(Boolean)
   const toolsBtn = h('button', { type: 'button', class: 'cm-tools-btn', title: '工具', 'aria-label': '工具', 'aria-expanded': 'false', onclick: () => setToolsOpen(!toolsOpen) },

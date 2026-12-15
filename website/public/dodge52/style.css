@@ -14,3 +14,10 @@ body.text{background:#fff;color:#20262c;font:13px/1.4 monospace;min-height:0}
 .text #grid .hit{text-decoration:underline}
 .text p,.text center,.text details,.text #report{margin:4px auto;font:12px/1.5 monospace;text-align:center}
 .text #report{border-top:1px dashed #aaa;padding:4px 0}
+.viewport{overflow:auto;max-height:58dvh;overscroll-behavior:contain}
+#grid{min-width:calc(var(--cols)*28px);margin:auto}
+.text #grid{min-width:calc(var(--cols)*20px)}
+.choices{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px;margin-bottom:5px}
+#network{font-size:12px;overflow-wrap:anywhere;max-height:5em;overflow:auto}
+.text #level{max-width:52%}
+#room{font:inherit;max-width:10em;padding:5px;border:1px solid #b4c1d7;border-radius:5px;text-transform:uppercase}

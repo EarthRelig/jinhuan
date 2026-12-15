@@ -2743,3 +2743,6 @@ html[data-jh-embed="room"] body.chat-mode #main { padding-top: 0; padding-bottom
 .dodge52-window::backdrop {background:#10182b80}
 .dodge52-window iframe {display:block;border:0;width:min(360px,95vw);height:min(550px,92dvh)}
 .dodge52-window.animated iframe {width:min(620px,95vw);height:min(920px,92dvh)}
+.cm-game-player:has(button){flex-wrap:wrap;white-space:normal;line-height:1.4}
+.cm-game-player button{display:block;margin-left:auto;text-decoration:underline}
+.cm-tower-watch{white-space:pre-line;width:min(320px,92vw);border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text);line-height:1.8}

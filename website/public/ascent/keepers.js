@@ -86,9 +86,9 @@ export const keepers=cast.map(([name,title,skill,quote,item,kind],id)=>{
 export const chapters=['地狱赌城','回声长街','群星王座','无名终局']
 export const keeperOf=r=>r?.keeper==null?null:keepers[r.keeper]
 export const chapter=floor=>Math.floor((floor-1)/10)
-export function bonus(f,k,life=1){
+export function bonus(f,k,life=1,enemyHp=f.hp){
   if(!k)return 0
-  const i=k.variant,a=f.attacks,n=f.used,z=f.free||0,t=f.turn,h=f.hp/f.max,b=f.block
+  const i=k.variant,a=f.attacks,n=f.used,z=f.free||0,t=f.turn,h=enemyHp/f.max,b=f.block
   switch(k.kind){
     case 1:return [Math.min(4,a),a>=2?6:0,a===1?5:0,a>=3?9:0][i]
     case 2:return [t%2?4:0,t%2?0:4,t%2?0:4,t%3?0:8][i]

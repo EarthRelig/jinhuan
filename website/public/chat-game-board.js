@@ -2,12 +2,12 @@ const endpoint=gid=>'/chat/groups/'+gid+'/game-board'
 const changed='chat-game-board-change'
 
 // 每个游戏窗口独立续期，避免一个标签页退出时清掉另一个。
-export function ascentReporter(api,gid,viewer,current,win){
+export function gameReporter(api,gid,viewer,current,win,game='ascent'){
   const tab=crypto.randomUUID()
   let playing=false,revision=0,timer
   function report(on){
     if(!current())return
-    api(endpoint(gid),{method:'POST',keepalive:!on,body:{viewer,tab,playing:on,revision:++revision}})
+    api(endpoint(gid),{method:'POST',keepalive:!on,body:{viewer,tab,game,playing:on,revision:++revision}})
       .then(()=>window.dispatchEvent(new CustomEvent(changed,{detail:gid}))).catch(()=>{})
   }
   function hide(){clearInterval(timer);report(false)}
@@ -116,4 +116,30 @@ export function mountGameBoard({stage,h,api,gid,viewer,active,openTable,doc,sync
     doc.removeEventListener('visibilitychange',refresh)
     panel.remove()
   }
+}
+
+export function openDodge52(doc,report){
+  const win=doc.defaultView
+  const dialog=doc.createElement('dialog')
+  dialog.className='dodge52-window'
+  dialog.setAttribute('aria-label','躲避52D')
+  const frame=doc.createElement('iframe')
+  frame.title='躲避52D'
+  frame.src='/dodge52/index.html'
+  dialog.append(frame)
+  function receive(e){
+    if(e.source!==frame.contentWindow||e.origin!==win.location.origin||e.data?.type!=='dodge52')return
+    if(typeof e.data.animated==='boolean')dialog.classList.toggle('animated',e.data.animated)
+    if(e.data.close)dialog.close()
+    else if(typeof e.data.playing==='boolean')report(e.data.playing)
+  }
+  win.addEventListener('message',receive)
+  dialog.onclose=()=>{
+    win.removeEventListener('message',receive)
+    report(false)
+    dialog.remove()
+  }
+  dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
+  doc.body.append(dialog)
+  dialog.showModal()
 }

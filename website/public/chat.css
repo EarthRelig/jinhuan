@@ -2738,3 +2738,8 @@ html[data-jh-embed="room"] body.chat-mode #main { padding-top: 0; padding-bottom
   .cm-game-body:not([hidden]) {margin-top:4px;max-height:100px}
   .cm-stage:has(.cm-toolbox.open) .cm-game-board {visibility:hidden}
 }
+.cm-notice-wrap:has(.cm-notice-mini) ~ .cm-stage:has(.cm-game-board:not([hidden])) {margin-top:34px}
+.dodge52-window {border:0;padding:0;border-radius:12px;max-width:96vw;max-height:94dvh}
+.dodge52-window::backdrop {background:#10182b80}
+.dodge52-window iframe {display:block;border:0;width:min(360px,95vw);height:min(550px,92dvh)}
+.dodge52-window.animated iframe {width:min(620px,95vw);height:min(920px,92dvh)}

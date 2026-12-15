@@ -12,7 +12,10 @@ const path='/api/chat/groups/:gid/game-board'
 gameBoard.post(path,async c=>{
   sameOrigin(c)
   const gid=activityMessageId(c.req.param('gid')),user=needUser(c),db=c.env.DB
-  const b=await boundedJson(c,384),tab=activityRequestId(b.tab)
+  const b=await boundedJson(c,384)
+  if(b.game!==undefined&&b.game!=='ascent'&&b.game!=='dodge52')return fail(400,'未知游戏')
+  // 老客户端的高塔标签为裸 UUID，新游戏按名称隔离心跳和退出序号。
+  const tab=(b.game==='dodge52'?'dodge52:':'')+activityRequestId(b.tab)
   const rev=b.revision
   if(typeof rev!=='number'||!Number.isSafeInteger(rev)||rev<1||typeof b.playing!=='boolean'||b.viewer!==user.id)
     return fail(400,'游戏状态无效')
@@ -40,7 +43,7 @@ gameBoard.get(path,async c=>{
     db.prepare(`SELECT host_name,guest_name,guest FROM abyss_roulette_live
       WHERE group_id=? AND status='playing' AND turn_deadline>unixepoch()
       ORDER BY created_at,id`).bind(gid),
-    db.prepare(`SELECT DISTINCT u.id,u.username,coalesce(nullif(u.nick,''),u.name) AS name
+    db.prepare(`SELECT DISTINCT p.tab LIKE 'dodge52:%' AS dodge,u.id,u.username,coalesce(nullif(u.nick,''),u.name) AS name
       FROM chat_ascent_presence p JOIN users u ON u.id=p.user_id
       JOIN chat_members cm ON cm.group_id=p.group_id AND cm.user_id=p.user_id
       WHERE p.group_id=? AND p.playing=1 AND p.expires_at>unixepoch() AND u.disabled=0 AND u.kind='user'
@@ -54,9 +57,12 @@ gameBoard.get(path,async c=>{
       ORDER BY id DESC LIMIT 16`).bind(gid,g.joined_at),
     db.prepare('SELECT deadline FROM abyss_roulette_probation WHERE group_id=? AND user_id=?').bind(gid,u.id)
   ])
-  const playing=await Promise.all(players.results.map(async row=>({
-    name:await publicChatName(db,gid,row as {id:number;username:string;name:string|null}),game:'草饲高塔'
-  })))
+  const playing=await Promise.all(players.results.map(async value=>{
+    const row=value as {id:number;username:string;name:string|null;dodge:number}
+    return {
+      name:await publicChatName(db,gid,row),game:row.dodge?'躲避52D':'草饲高塔'
+    }
+  }))
   for(const row of tables.results as {host_name:string;guest:number|null;guest_name:string|null}[]){
     playing.push({name:String(row.host_name),game:'恶魔轮盘'})
     if(row.guest!=null)playing.push({name:String(row.guest_name),game:'恶魔轮盘'})

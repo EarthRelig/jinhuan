@@ -1,0 +1,9 @@
+<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>躲避52D · 尽欢</title>
+<link rel=stylesheet href="style.css?v=3"><main>
+<header><button id="exit">关闭游戏</button><button id=mode></button></header>
+<header><div><h1>躲避<span>52D</span></h1><select id=level aria-label=难度><option>初级 · 9×9</option><option>中级 · 12×12</option><option>高级 · 16×16</option></select></div><div id=mascot></div></header>
+<nav><b id=count></b><button id=reset>重新开始</button><b id=time></b></nav>
+<p id=msg role=status></p><div id=grid></div><p>单击标记或取消 · 双击开格 · 双击数字或旗子连开</p><div id=report role=status hidden></div><center id=best></center>
+<details><summary>连开规则</summary>文字版中 · 为待查，F 为标记，D 为 52D，× 为误标。首格及其周围安全。数字表示相邻八格里有几个 52D。双击数字时，旗数等于数字才翻开其余邻格。双击旗子会对周围符合条件的数字执行相同操作，旗子本身保留。标错也可能被抓！打开所有安全格即获胜。</details></main>
+<dialog><div id=portrait></div><h2></h2><p id=copy></p><button id=review>看棋盘</button> <button id=again>再来一局</button></dialog>
+<script src="game.js?v=3"></script></html>

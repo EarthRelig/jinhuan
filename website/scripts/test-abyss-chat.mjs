@@ -257,6 +257,12 @@ try {
   await post(anon+'/game-board',member,200,{tab:playTab,viewer:member,revision:1,playing:true})
   const visible=(await api(anon+'/game-board',other,200)).body.playing
   assert.deepEqual(visible,[{name:masked.name,game:'草饲高塔'}])
+  const dodge={tab:randomUUID(),viewer:member,game:'dodge52',revision:1,playing:true}
+  await post(anon+'/game-board',member,200,dodge)
+  assert.deepEqual((await api(anon+'/game-board',other,200)).body.playing.map(p=>p.game).sort(),['草饲高塔','躲避52D'].sort())
+  await post(anon+'/game-board',member,200,{...dodge,revision:2,playing:false})
+  await post(anon+'/game-board',member,200,dodge)
+  assert.deepEqual((await api(anon+'/game-board',other,200)).body.playing,visible)
   await post(anon+'/game-board',member,200,{tab:playTab,viewer:member,revision:2,playing:false})
   await post(anon+'/exile',owner,200,{message_id:anonymous})
   const anonNotice=db.prepare("SELECT id FROM chat_messages WHERE group_id=1 AND system_kind='chat_exile'").get().id

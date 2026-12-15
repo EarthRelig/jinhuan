@@ -60,7 +60,7 @@ try {
     const send=db.prepare("INSERT INTO chat_messages(group_id,user_id,body,created_at,updated_at) VALUES(?,?,'backfill',?,?)")
     for(let i=0;i<126;i++) send.run(gid,member,now-(1+i%14)*86400,now)
   }
-  applyChatRealtimeTestMigrations(db,273)
+  applyChatRealtimeTestMigrations(db,274)
   assert.equal(db.prepare('SELECT messages FROM site_activity_chat_totals WHERE user_id=?').get(member).messages,252)
   assert.equal(db.prepare('SELECT count(*) n FROM site_activity_login_days WHERE user_id=?').get(member).n,15)
   qualify(below,251);qualify(other,252);qualify(exceptional,252)
@@ -253,10 +253,47 @@ try {
   const anonymous=(await post(anon+'/messages',member,200,{body:'anonymous target'})).body.message.id
   const masked=(await api(anon+'/messages/'+anonymous,other,200)).body.message.user
   assert.ok(masked.anon)
+  {
+    const {layout}=await import('../public/dodge52/board.js')
+    const game=async(uid,id,action='start',opened=[],mode='race')=>(await post(anon+'/dodge52',uid,200,{id,mode,action,opened})).body
+    const a=randomUUID(),b=randomUUID()
+    assert.equal((await game(member,a)).state,'waiting')
+    assert.equal((await game(other,b)).state,'playing')
+    db.prepare('UPDATE dodge52_runs SET start=?').run(Date.now()-5000)
+    const paired=await game(member,a,'poll')
+    assert.equal(paired.seed,(await game(other,b,'poll')).seed)
+    const solution=seed=>layout(12,12,24,65,seed).flatMap((c,i)=>c.mine?[]:[i])
+    const safe=solution(paired.seed)
+    await game(member,a,'move',safe.slice(0,10))
+    assert.equal((await game(other,b,'poll')).rival.progress,10)
+    const results=await Promise.all([game(member,a,'move',safe),game(other,b,'move',safe)])
+    assert.deepEqual(results.map(x=>x.state).sort(),['lost','won'])
+    const daily=await game(member,randomUUID(),'start',[],'daily')
+    assert.equal((await game(other,randomUUID(),'start',[],'daily')).seed,daily.seed)
+    assert.equal((await game(member,daily.id,'move',solution(daily.seed),'daily')).ranks.length,1)
+    assert.equal((await game(member,randomUUID(),'start',[],'daily')).state,'won')
+    const queue=(uid,id,room)=>post(anon+'/dodge52',uid,200,{id,room,action:'start',mode:'race',opened:[]})
+    const firstKey=randomUUID(),otherKey=randomUUID()
+    await queue(member,firstKey,'TEST')
+    assert.equal((await queue(other,otherKey,'OTHER')).body.state,'waiting')
+    await game(other,otherKey,'leave')
+    const pairKey=randomUUID()
+    assert.equal((await queue(other,pairKey,'TEST')).body.state,'playing')
+    db.prepare('UPDATE dodge52_runs SET seen=? WHERE id=?').run(Date.now()-31000,pairKey)
+    assert.equal((await game(member,firstKey,'poll')).state,'won')
+    assert.equal((await game(other,pairKey,'poll')).state,'lost')
+    console.log('Daily and race passed')
+  }
   const playTab=randomUUID()
   await post(anon+'/game-board',member,200,{tab:playTab,viewer:member,revision:1,playing:true})
   const visible=(await api(anon+'/game-board',other,200)).body.playing
   assert.deepEqual(visible,[{name:masked.name,game:'草饲高塔'}])
+  const dodge={tab:randomUUID(),viewer:member,game:'dodge52',revision:1,playing:true}
+  await post(anon+'/game-board',member,200,dodge)
+  assert.deepEqual((await api(anon+'/game-board',other,200)).body.playing.map(p=>p.game).sort(),['草饲高塔','躲避52D'].sort())
+  await post(anon+'/game-board',member,200,{...dodge,revision:2,playing:false})
+  await post(anon+'/game-board',member,200,dodge)
+  assert.deepEqual((await api(anon+'/game-board',other,200)).body.playing,visible)
   await post(anon+'/game-board',member,200,{tab:playTab,viewer:member,revision:2,playing:false})
   await post(anon+'/exile',owner,200,{message_id:anonymous})
   const anonNotice=db.prepare("SELECT id FROM chat_messages WHERE group_id=1 AND system_kind='chat_exile'").get().id

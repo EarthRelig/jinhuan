@@ -1,6 +1,6 @@
 import {schools,upgraded} from '../public/ascent/expansion.js'
 import assert from 'node:assert/strict'
-import {drainGain,raiseOdds,cardIds,hexCount,roles,roleOf,relics,preview,activeKeeper,restore,practice,act,create,playable,card,cards,events,eventAllowed,intent} from '../public/ascent/game.js'
+import {paths,drainGain,raiseOdds,cardIds,hexCount,roles,roleOf,relics,preview,activeKeeper,restore,practice,act,create,playable,card,cards,events,eventAllowed,intent} from '../public/ascent/game.js'
 
 const start=(seed,role)=>{
   const s=create(seed,role)
@@ -371,10 +371,10 @@ for(const k of keepers)probe(k.item,k.effect,null,k.id)
   assert.deepEqual([f.poison,f.hp],[0,72])
 }
 // 同一批种子与选牌顺序。只读当前手牌和公开状态，不试算下一次随机结果。
-function simulate(role,mode,runs,offset=0,preference=null){
+function simulate(role,mode,runs,offset=0,preference=null,path=0){
   let raises=0,opportunities=0,wins=0,first=0,second=0,hidden=0,trueWins=0
   for(let seed=offset+1;seed<=offset+runs;seed++){
-    const s=create(seed,role)
+    const s=create(seed,role,path)
     for(let step=0;step<1800&&!['lost','won'].includes(s.phase);step++){
       if(s.phase==='battle'){
         const f=s.fight
@@ -447,9 +447,14 @@ function simulate(role,mode,runs,offset=0,preference=null){
     assert.ok(['lost','won'].includes(s.phase))
     if(s.phase==='won'){wins++;if(s.floor===31)trueWins++}
   }
+  if(process.env.ASCENT_PATH_RUNS)return console.log(role,paths[path].name,runs,first,second,wins,trueWins)
   if(preference)console.log(role,preference,runs,first,second,wins,trueWins)
   else console.log({role,mode,runs,offset,opportunities,raises,first,second,hidden,wins,trueWins})
   assert.ok(wins>0&&wins<runs)
+}
+if(process.env.ASCENT_PATH_RUNS){
+  for(const role of roles)for(const i of paths.keys())simulate(role.id,'selective',Number(process.env.ASCENT_PATH_RUNS),Number(process.env.ASCENT_OFFSET||0),'职业',i)
+  process.exit(0)
 }
 simulate('gambler','off',200)
 if(process.env.ASCENT_RAISE_RUNS){

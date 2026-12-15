@@ -1,0 +1,23 @@
+*{box-sizing:border-box}body{margin:0;color:#213563;background:linear-gradient(150deg,#d5f5ff,#f7faff 45%,#e8deff);min-height:100vh;font:15px system-ui}main{width:min(95%,620px);margin:auto;padding:16px 0}header,nav{display:flex;align-items:center;justify-content:space-between;padding:6px 12px}a{color:inherit;text-decoration:none}button,select{touch-action:manipulation;border:none;background:white;border-radius:12px;padding:9px 14px;font:inherit;color:inherit;cursor:pointer}h1{margin:0 0 8px;font-size:32px}span{color:#466be0}nav{background:#213563;color:white;border-radius:16px;margin-top:8px}b{font:bold 18px monospace}#reset,#again{background:#ffcc62;color:#192d56;font-weight:bold}p,center,details{text-align:center;font-size:13px;line-height:1.7;margin:10px auto}#msg{font-weight:bold}#grid{display:grid;gap:2px;background:#b9cbeb;padding:5px;border-radius:14px;margin:auto;box-shadow:0 9px 24px #526fa329;user-select:none;touch-action:manipulation}#grid button{aspect-ratio:1;min-width:0;padding:0;border-radius:16%;background:linear-gradient(#759eff,#5079df);box-shadow:inset 0 -3px #3f63ba,inset 0 2px #ffffff55;font:bold min(4vw,20px) monospace;position:relative}#grid .open{background:#f2f7ff;box-shadow:none}#grid .flag{background:#ffe296;color:#9a3e24}#grid .hit{background:#ff7584}#grid .enemy{font-size:min(1.8vw,12px);color:white}#grid button:hover{filter:brightness(1.08)}dialog{text-align:center;border:none;border-radius:24px;width:min(90%,360px);color:inherit;padding:24px;background:#f4f8ff}dialog::backdrop{background:#152b5e88}#mascot,#portrait{width:100px;margin:0 8px}#portrait{margin:auto;width:140px}.face{display:block;position:relative;aspect-ratio:1;background:linear-gradient(120deg,#75e8ff,#3779ed 62%,#274bbc);border-radius:50% 50% 26% 26%;box-shadow:inset 0 -1px 0 #163780;container-type:inline-size}.face:before{content:'';position:absolute;inset:33% 12% 5%;background:#ffe4d6;border-radius:45% 45% 55% 55%}.face:after{content:'52D';position:absolute;right:1%;top:16%;font:bold 17cqw system-ui;color:#233d79;background:#ffda61;padding:0 5%;border-radius:20%;transform:rotate(13deg)}.face i{position:absolute;inset:7% 25% 45% 9%;background:#53aeff;clip-path:polygon(35% 0,100% 10%,74% 100%,69% 58%,31% 95%,34% 72%,0 100%)}.face strong{position:absolute;top:48%;left:0;width:100%;text-align:center;font:bold 23cqw system-ui;color:#253964}.enemy .face{position:absolute;inset:2%}.sad strong{color:#3865bc}.sad{transform:rotate(-9deg)}.animated #mascot{animation:bob 2.6s ease-in-out infinite}.animated .open,.animated dialog,.animated .enemy{animation:pop .28s ease-out}.animated .sad{animation:sigh 1.3s infinite alternate}@keyframes bob{50%{transform:translateY(-5px) rotate(5deg)}}@keyframes pop{from{opacity:.3;transform:scale(.7)}}@keyframes sigh{to{transform:translateY(6px) rotate(7deg)}}
+body.text{background:#fff;color:#20262c;font:13px/1.4 monospace;min-height:0}
+.text main{width:min(96%,330px);padding:8px 0;margin:0 auto}
+.text header,.text nav{background:none;color:inherit;padding:2px 0;margin:0}
+.text header div:first-child{display:flex;align-items:center;justify-content:space-between;width:100%}
+.text h1,.text b{font:inherit;font-weight:bold;margin:0}
+.text span{color:inherit}
+.text #mascot{display:none}
+.text button,.text select,.text #reset,.text a{background:none;border:0;border-radius:0;padding:2px;color:#15569b;text-decoration:underline;font:inherit}
+.text #grid{width:min(100%,var(--size))!important;gap:0;box-shadow:none;background:none;padding:0;border-radius:0;margin:5px auto}
+.text #grid button{background:none;box-shadow:none;border-radius:0;padding:0;text-decoration:none;color:#55616e;font:14px/1 monospace;filter:none}
+.text #grid button:hover{color:#135fbe;text-decoration:underline}
+.text #grid .flag,.text #grid .enemy{color:#ad2b17;font-weight:bold}
+.text #grid .hit{text-decoration:underline}
+.text p,.text center,.text details,.text #report{margin:4px auto;font:12px/1.5 monospace;text-align:center}
+.text #report{border-top:1px dashed #aaa;padding:4px 0}
+.viewport{overflow:auto;max-height:58dvh;overscroll-behavior:contain}
+#grid{min-width:calc(var(--cols)*28px);margin:auto}
+.text #grid{min-width:calc(var(--cols)*20px)}
+.choices{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px;margin-bottom:5px}
+#network{font-size:12px;overflow-wrap:anywhere;max-height:5em;overflow:auto}
+.text #level{max-width:52%}
+#room{font:inherit;max-width:10em;padding:5px;border:1px solid #b4c1d7;border-radius:5px;text-transform:uppercase}

@@ -241,3 +241,17 @@ article.on-cover{padding:0;max-width:none}
 .card.cursed{border-color:#a97ac7;background:linear-gradient(135deg,#3b2345,#211c2a)}
 .card.cursed small{color:#e1bafa}
 details+h3{margin-top:20px}
+.sigil{display:block;font:bold 12px/1.6 system-ui;letter-spacing:.08em}
+.attack{color:#ff9287}.guard{color:#88caff}.toxin{color:#9ee487}.luck{color:#ffcd70}.skill{color:#c9aaff}.blood,.curse{color:#ff95c7}
+.card:has(.sigil){border-top:3px solid var(--accent,#ffcd70)}
+.card:has(.attack){--accent:#ff9287}.card:has(.guard){--accent:#88caff}.card:has(.toxin){--accent:#9ee487}.card:has(.skill){--accent:#c9aaff}.card:has(.blood,.curse){--accent:#ff95c7}
+.card .prediction{display:block;font:bold 15px/1.45 system-ui;color:#fff4ce}.card:has(.combo){box-shadow:inset 0 0 0 1px #f8b04b}
+.effects{grid-column:1/-1;display:flex;align-items:center;gap:5px;flex-wrap:wrap;font:12px/1.5 system-ui;margin:5px 0;color:#ddd}
+.effects span{padding:3px 7px;border-radius:5px}.effects .positive{background:#163f38;color:#a6f4d6}.effects .negative{background:#522c38;color:#ffbdc8}
+#seed{max-width:10em;background:#131818;color:#fff;border:1px solid #957b50;padding:6px}
+#path{max-width:100%;padding:6px;color:#ffe9b1;background:#192121;border:1px solid #957b50;border-radius:5px}
+.math-note{font:12px/1.5 system-ui;color:#fff0ce}
+.prediction .printed{color:#b9bec7;font-weight:500}
+.prediction .gain{color:#91efb8}
+.prediction .loss{color:#ff9d9d}
+.prediction .mixed{color:#f9d274}

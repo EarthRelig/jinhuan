@@ -98,12 +98,12 @@ for(const role of roles)for(let seed=1;seed<=250;seed++){
   act(s,'burst');act(s,'drain')
   play(s,0)
   assert.equal(f.hp,100-8-6-7)
-  assert.equal(s.hp,78)
-  s.hp=20
+  assert.equal(s.hp,s.max-2)
+  s.hp=Math.floor(s.max/4)
   assert.equal(furyPower(s),2)
-  s.hp=21
+  s.hp++
   assert.equal(furyPower(s),1)
-  s.hp=41
+  s.hp=Math.floor(s.max/2)+1
   assert.equal(furyPower(s),0)
   act(s,'end')
   assert.equal(f.fury,0)
@@ -150,7 +150,9 @@ for(const role of roles)for(let seed=1;seed<=250;seed++){
   assert.ok(losses.reduce((a,b)=>a+b)>limits.heal)
 }
 // 中毒和疲劳先于敌人意图；反噬则在确定意图后、敌人行动前结算。
-for(const {k:kind,variant,enemyHp,poison,turn,hp,haunts,revive,damage,lost,revived,attack} of [
+for(const {k:kind,variant,path=0,enemyHp,poison,turn,hp,haunts,revive,damage,lost,revived,attack} of [
+  {k:11,variant:0,path:5,enemyHp:53,poison:1,damage:14,attack:14},
+  {k:11,variant:0,path:5,enemyHp:3,poison:1,turn:2,damage:0},
   {k:11,variant:0,enemyHp:51,poison:1,damage:14,attack:14},
   {k:11,variant:3,hp:37,turn:26,damage:13,attack:12},
   {k:11,variant:3,hp:37,haunts:[96],damage:20,attack:15},
@@ -161,6 +163,7 @@ for(const {k:kind,variant,enemyHp,poison,turn,hp,haunts,revive,damage,lost,reviv
 ]){
   const k=keepers.find(k=>k.kind===kind&&k.variant===variant)
   const s=practice(create(38),k.id),f=s.fight
+  s.path=path
   s.items=revive?[1]:[];s.max=72;s.hp=hp??72
   f.max=100;f.hp=enemyHp??100;f.poison=poison??0;f.turn=turn??1
   f.haunts=haunts??[];f.block=0

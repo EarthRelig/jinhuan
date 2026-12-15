@@ -1,6 +1,6 @@
 import { openPromoEditor } from '/community-promo-editor.js'
 
-for (const href of ['/community-promos.css', '/community-promo-editor.css']) {
+for (const href of ['/community-promos.css?v=52d-20261215', '/community-promo-editor.css']) {
   document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href }))
 }
 const el = (tag, className, ...children) => {
@@ -70,10 +70,13 @@ function card(item) {
   return link
 }
 
+// 成片交付后，填入新短片的版本化路径。空值时直接进入面板，不消耗当天首播。
+const introSrc = null
 const introDays = new Map()
 const beijingDay = () => new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10)
 function botIntro(userId) {
-  const key = 'botSpaceIntroDay:' + userId
+  if (!introSrc) return
+  const key = 'jinhuan52IntroDay:' + userId
   const seen = day => {
     if (introDays.get(userId) === day) return true
     try { return localStorage.getItem(key) === day } catch { return false }
@@ -81,11 +84,11 @@ function botIntro(userId) {
   if (seen(beijingDay())) return
 
   const video = el('video', 'cp-bot-video')
-  Object.assign(video, { controls: true, playsInline: true, poster: '/community-promos/bot-space.webp', volume: .5, ariaLabel: 'BOT 空间片头' })
+  Object.assign(video, { controls: true, playsInline: true, poster: '/community-promos/jinhuan-52d.webp', volume: .5, ariaLabel: '人生得意需尽欢片头' })
   const skip = el('button', 'cp-bot-skip', '跳过片头')
   skip.type = 'button'
   const dialog = el('dialog', 'cp-bot-intro', video, skip)
-  dialog.ariaLabel = 'BOT 空间片头'
+  dialog.ariaLabel = '人生得意需尽欢片头'
   document.body.append(dialog)
   const timeout = setTimeout(close, 8000)
   function close() {
@@ -111,7 +114,7 @@ function botIntro(userId) {
   try {
     dialog.showModal()
     skip.focus({ preventScroll: true })
-    video.src = '/community-promos/bot-space-intro.mp4'
+    video.src = introSrc
     video.play().catch(error => {
       if (!dialog.open || error.name !== 'NotAllowedError') return close()
       // Loading the group panel can outlast a transient user activation.
@@ -134,7 +137,7 @@ export function mountPromos(page, userId) {
   const dock = el('div', 'cp-dock', left, el('div', 'cp-tools', manage, toggle))
   const bot = el('button', 'cp-bot-entry')
   bot.type = 'button'
-  bot.title = bot.ariaLabel = '打开本群 BOT 空间'
+  bot.title = bot.ariaLabel = '打开「人生得意需尽欢」群机器人面板'
   bot.hidden = true
   const appsDock = el('div', 'cp-dock cp-apps-dock', right, bot)
   let openBot, stopIntro, opening = false
@@ -160,7 +163,10 @@ export function mountPromos(page, userId) {
     bot.hidden = hide
     if (hide) {
       bot.replaceChildren()
-    } else bot.append(picture('/community-promos/bot-space.webp'))
+    } else {
+      bot.append(picture('/community-promos/jinhuan-52d.webp'),
+        el('span', 'cp-bot-title', picture('/logo.svg'), '人生得意', el('br', ''), '需尽欢'))
+    }
   }
   const key = 'chatPromosHidden:' + userId
   let collapsed = false

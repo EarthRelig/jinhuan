@@ -2519,6 +2519,31 @@ html[data-page-hidden="true"] :is(.gf-rail.gf-new,.gf-handle.gf-new) { animation
 @media(max-width:760px){.cm-guess-bar>.cm-activity-open{flex:0 0 auto;gap:4px;padding-inline:6px!important}.cm-guess-bar>.cm-activity-open>span:not(.i){display:inline!important}}
 
 /* BOT 空间侧栏（public/chat-bot-space.js），沿用投票 / 接龙的分屏位置 */
+.bs-panel .gr-head {
+  position: relative;
+  isolation: isolate;
+  min-height: 74px;
+  padding: 8px 12px;
+  color: #fff0cf;
+  background: #153835;
+  overflow: hidden;
+}
+.bs-panel:not([hidden]) .gr-head::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, #102a2b 0%, #102a2bec 37%, #102a2b02 64%, transparent 77%, #102a2b 88%),
+    url('/community-promos/jinhuan-52d.webp') right 55px top 28% / auto 170% no-repeat;
+}
+.bs-panel .bs-heading { display:flex; align-items:center; gap:6px; white-space:nowrap; }
+.bs-panel .bs-heading img { display:block; filter:brightness(0) invert(1); }
+.bs-panel .bs-heading strong { color:inherit; font:700 clamp(15px, 4vw, 18px)/1.3 "Songti SC",SimSun,serif; letter-spacing:.04em; text-shadow:0 1px 4px #142126; }
+.bs-panel .gr-head .gr-tool { color:white; background:#0d222969; border-radius:50%; }
+.bs-panel .gr-head .gr-tool:hover { background:#0d2229c4; }
+.bs-panel .bs-help { font:600 12px/1.4 ui-monospace,monospace; border:1px solid var(--line); color:var(--primary); background:var(--surface-2); border-radius:15px; cursor:pointer; padding:4px 10px; }
+.bs-panel .bs-help[hidden] { display:none; }
+@media(max-height:540px){.bs-panel .gr-head{min-height:46px}}
 .cm-bot-open{position:relative}.cm-bot-open>.i{width:20px;height:20px}
 .cm-bot-open.has-bot-news::after{content:'';position:absolute;right:3px;top:3px;width:7px;height:7px;border-radius:50%;background:#d95642}
 .bs-body{display:flex;flex-direction:column;gap:8px;padding:10px 10px 8px;min-height:0;flex:1;overflow:hidden}

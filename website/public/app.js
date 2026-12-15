@@ -231,7 +231,7 @@ async function api(path, opts = {}) {
   const route = canUseSocket ? chatRoute : null
   let body = opts.body, command
   if (route?.replay === 'send') {
-    // BOT 空间旧客户端未附发送编号。在首次派发前补齐，HTTP 补拉沿用同一编号。
+    // 人生得意需尽欢旧客户端未附发送编号。在首次派发前补齐，HTTP 补拉沿用同一编号。
     command = body?.command_id ?? chatCommandId()
     body = { ...body, command_id: command }
   } else if (route?.replay === 'command') command = chatCommandId()
@@ -9573,9 +9573,9 @@ function chatPane(g, { onHead, onDestroy, targetDocument = document, topBarsTogg
   const restoreDraft = Boolean(textDraft)
   let positionTimer = 0, lastPosition = null, readingRecovery = null
   let botPanel, botLoading, aiPanel, aiLoading, guessPanel, guessLoading, activityPanel, activityLoading, huancaiPanel, huancaiLoading, gamePanel, gameLoading, vipPanel, vipLoading, sideMode='', bagTimer=0, bagLast=0, bagBusy=false, bagQueued=false
-  // BOT 空间（取代原来的猜词分屏）：群机器人相关消息在侧栏单独显示，见 /chat-bot-space.js
+  // 人生得意需尽欢（取代原来的猜词分屏）：群机器人相关消息在侧栏单独显示，见 /chat-bot-space.js
   function loadBotSpace() {
-    botLoading ||= import('/chat-bot-space.js?v=0bd953b2').then(({ createBotSpace }) => {
+    botLoading ||= import('/chat-bot-space.js?v=52d-20261215').then(({ createBotSpace }) => {
       if (!st.destroyed) botPanel = createBotSpace({ pane: el, chat: chatColumn, scroller, opener: botOpen, group: g, me: S.me, h, icon, api, toast, confirm: window.siteConfirm,
         render: (m, space) => chatMsg(m, { pane: botSpacePane(space) }), onJump: id => api_.jumpTo(id), live: () => !!st.realtimeLive })
       if (botPanel) botPanel.onRouting = () => { if (active()) reloadReading() } // 标记 / 移回后历史归属变了，主消息流重新读一遍
@@ -9592,9 +9592,9 @@ function chatPane(g, { onHead, onDestroy, targetDocument = document, topBarsTogg
       return botPanel.opened
     } catch (error) { if (!st.destroyed) toast(error.message, 'err') }
   }
-  // 侧栏里的消息用群聊同一个渲染函数，操作落到侧栏自己（发言、回复、@ 都留在 BOT 空间）
+  // 侧栏里的消息用群聊同一个渲染函数，操作落到侧栏自己（发言、回复、@ 都留在 人生得意需尽欢）
   const botSpacePane = (space) => ({ group: g, send: t => space.send(t), atUser: n => space.atUser(n), setReply: m => space.setReply(m), quoteMsg: m => space.setReply(m),
-    setEdit: () => toast('BOT 空间里的消息暂不支持编辑，可以撤回后重发'), recalled: () => space.refresh(), poll: () => space.refresh(), update: () => space.refresh(),
+    setEdit: () => toast('「人生得意需尽欢」里的消息暂不支持编辑，可以撤回后重发'), recalled: () => space.refresh(), poll: () => space.refresh(), update: () => space.refresh(),
     updateFields: () => space.refresh(), actionTicket: () => null, jumpTo: id => space.jumpTo(id), gallery: (m, i) => galleryOf(space.items(), m, i), openActivity })
   async function openActivity(kind,mid=0) {
     if(!S.me)return
@@ -10530,7 +10530,7 @@ function chatPane(g, { onHead, onDestroy, targetDocument = document, topBarsTogg
           if (isChatCursor(frame.now)) st.since = Math.max(st.since, frame.now)
         }
         applyDelivery(frame, stateCursor, true)
-        if (frame.bot_space > 0) botPanel?.signal() // BOT 空间只推数量，侧栏自己读内容
+        if (frame.bot_space > 0) botPanel?.signal() // 人生得意需尽欢只推数量，侧栏自己读内容
       },
       ready(now) {
         if (!active() || !st.done || st.realtimeMode === 'shadow') return
@@ -10545,7 +10545,7 @@ function chatPane(g, { onHead, onDestroy, targetDocument = document, topBarsTogg
           st.realtimeRetryAt = Date.now() + 10000
         } else setRealtimeLive(false)
         if (!doc.hidden) void poll()
-        botPanel?.signal() // 断线：BOT 空间恢复定时兜底
+        botPanel?.signal() // 断线：人生得意需尽欢恢复定时兜底
       },
       disabled() {
         stopRealtime()
@@ -11330,10 +11330,10 @@ function chatPane(g, { onHead, onDestroy, targetDocument = document, topBarsTogg
     // 按发送顺序排队提交；单条最多等 15 秒，避免一条卡住拖住后面所有消息
     sendChain = sendChain.then(() => Promise.race([go(), new Promise((r) => setTimeout(r, 15000))])).catch(() => {})
   }
-  // 指令、@机器人 这类消息归 BOT 空间：不进主消息流，回复也在侧栏
+  // 指令、@机器人 这类消息归 人生得意需尽欢：不进主消息流，回复也在侧栏
   function botSpaceSent() {
     if (botPanel?.opened) { botPanel.signal(); return }
-    toast('这条消息和机器人的回复在「BOT 空间」里', 'ok')
+    toast('这条消息和机器人的回复在「人生得意需尽欢」里', 'ok')
     botOpen.classList.add('has-bot-news')
   }
   let sendChain = Promise.resolve()
@@ -11593,7 +11593,7 @@ function chatPane(g, { onHead, onDestroy, targetDocument = document, topBarsTogg
   }
 
   pendingSlot()
-  const botOpen = h('button', { type:'button', class:'cm-guess-open cm-bot-open', title:'BOT 空间 / 分屏', 'aria-label':'BOT 空间 / 分屏', 'aria-expanded':'false', onclick:()=>openBotSpace() }, icon('bot','i tiny'), h('span',{class:'cm-guess-label'},'BOT 空间'), h('span',{'aria-hidden':'true'},'↗'))
+  const botOpen = h('button', { type:'button', class:'cm-guess-open cm-bot-open', title:'人生得意需尽欢 / 分屏', 'aria-label':'人生得意需尽欢 / 分屏', 'aria-expanded':'false', onclick:()=>openBotSpace() }, icon('bot','i tiny'), h('span',{class:'cm-guess-label'},'人生得意需尽欢'), h('span',{'aria-hidden':'true'},'↗'))
   const activityButton=(kind,label,ic)=>h('button',{type:'button',class:'cm-bag-open cm-activity-open',title:label,'aria-label':label,'aria-expanded':'false',onclick:()=>openActivity(kind)},icon(ic,'i tiny'),h('span',null,label))
   const rollcallsOpen=activityButton('rollcalls','接龙','list'),pollsOpen=activityButton('polls','投票','vote')
   const bagOpen = h('button', {type:'button',class:'cm-bag-open',title:'群红包袋','aria-label':'群红包袋',onclick:e=>redpackDialog(e.currentTarget,{archiveGroup:g,onUpdate:update,actionTicket,onClose:()=>refreshBagBadge(true)})},
@@ -11655,11 +11655,11 @@ function chatPane(g, { onHead, onDestroy, targetDocument = document, topBarsTogg
     targetDocument[v ? 'addEventListener' : 'removeEventListener']('keydown', toolsKey, true)
   }
   toolsMenu.addEventListener('click', (e) => { if (e.target.closest('button')) setToolsOpen(false) })
-  // 收起时把原有的红点（红包袋还有红包、BOT 空间有新动态）挂到「工具」按钮上
+  // 收起时把原有的红点（红包袋还有红包、人生得意需尽欢有新动态）挂到「工具」按钮上
   const syncToolsDot = () => {
     const packet = bagOpen.classList.contains('has-packet'), bot = botOpen.classList.contains('has-bot-news')
     toolsBtn.classList.toggle('has-dot', packet || bot)
-    toolsBtn.setAttribute('aria-label', packet ? '工具，群红包袋里还有红包' : bot ? '工具，BOT 空间有新动态' : '工具')
+    toolsBtn.setAttribute('aria-label', packet ? '工具，群红包袋里还有红包' : bot ? '工具，人生得意需尽欢有新动态' : '工具')
   }
   const toolsWatch = new MutationObserver(syncToolsDot)
   for (const b of [bagOpen, botOpen]) toolsWatch.observe(b, { attributes: true, attributeFilter: ['class'] })
@@ -13358,7 +13358,7 @@ async function renderChat(gid, {dmPath='', mountDm} = {}) {
   if (!dmPath && !document.documentElement.dataset.jhEmbed) {
     let left = false
     onPageLeave(() => { left = true; promos?.(); promos = null })
-    import('/community-promos.js').then(({mountPromos}) => {
+    import('/community-promos.js?v=52d-20261215').then(({mountPromos}) => {
       if (left || !page.isConnected || S.me?.id !== promoUser) return
       promos = mountPromos(page, promoUser)
       syncPromoBot()
@@ -13903,7 +13903,7 @@ async function groupPanel(g, { outside, section, memberSort = 'online' } = {}) {
   const canLimit = (u) => S.me?.is_admin && !d.anon_roster && u.id !== S.me.id && !u.is_admin
   const canMarkBot = (u) => admin && !d.anon_roster && u.id !== S.me.id && !u.is_admin
   const markBot = async (u) => {
-    if (!await window.siteConfirm(`把 ${u.name || u.username} 标记为 BOT？TA 在「${d.group.name}」的消息（包括以前的）以后只在侧栏「BOT 空间」显示，可以在 BOT 空间里移回群聊。`)) return
+    if (!await window.siteConfirm(`把 ${u.name || u.username} 标记为 BOT？TA 在「${d.group.name}」的消息（包括以前的）以后只在侧栏「人生得意需尽欢」显示，可以在该面板移回群聊。`)) return
     try {
       const r = await api(`/chat/groups/${g.id}/bot-space/members/${u.id}`, { method: 'PUT' })
       toast(r.changed ? `已把 ${u.username} 标记为 BOT` : `${u.username} 已经是 BOT`, 'ok')

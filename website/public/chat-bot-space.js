@@ -1,4 +1,4 @@
-// BOT 空间：群里机器人相关的消息（群机器人、被标记为 BOT 的成员、指令和回复）单独放在侧栏，
+// 人生得意需尽欢：群里机器人相关的消息（群机器人、被标记为 BOT 的成员、指令和回复）单独放在侧栏，
 // 和投票 / 接龙用同一个分屏位置。消息用群聊同一个渲染函数画，发言带 bot_space 标记，留在侧栏。
 const BOT_USER = /^bot_[a-f0-9]{12}$/
 const POLL_MS = 4000, PEEK_MS = 60000
@@ -14,26 +14,35 @@ export function createBotSpace({ pane, chat, scroller, opener, group, me, h, ico
   let first = 0, last = 0, more = false, canManage = false, reply = null, marked = new Set(), latest = 0
   const items = new Map(), rows = new Map()
 
-  const head = h('strong', null, 'BOT 空间')
+  const head = h('div', { class: 'bs-heading' },
+    h('img', { src: '/logo.svg', alt: '', width: 25, height: 25 }),
+    h('strong', null, '人生得意需尽欢'))
   const tool = (ic, label, fn) => h('button', { class: 'gr-tool', type: 'button', title: label, 'aria-label': label, onclick: fn }, icon(ic))
   const manageButton = h('button', { class: 'btn btn-ghost sm', type: 'button', hidden: true, 'aria-expanded': 'false', onclick: () => toggleManage() }, '管理 BOT 成员')
   const collapse = tool('close', '收起侧栏', () => close(true))
   const older = h('button', { type: 'button', class: 'btn btn-ghost sm bs-older', hidden: true, onclick: () => loadOlder() }, '更早的消息')
-  const list = h('div', { class: 'bs-list', role: 'log', 'aria-label': 'BOT 空间消息' })
-  const empty = h('p', { class: 'muted bs-empty', hidden: true }, '这里还没有机器人消息。群机器人的发言、指令和回复，以及被标记为 BOT 的成员发言会出现在这里，不会打扰群聊。')
+  const list = h('div', { class: 'bs-list', role: 'log', 'aria-label': '人生得意需尽欢消息' })
+  const empty = h('p', { class: 'muted bs-empty', hidden: true }, '发送 /help，查看本群机器人指令。')
   const feed = h('div', { class: 'bs-feed', tabindex: 0 }, older, empty, list)
   const manage = h('div', { class: 'bs-manage', hidden: true })
   const status = h('p', { class: 'muted bs-status', role: 'status' })
   const replyChip = h('div', { class: 'bs-reply', hidden: true })
-  const input = h('textarea', { class: 'input bs-input', rows: 2, maxlength: 2000, 'aria-label': '在 BOT 空间发言',
-    placeholder: '在这里和机器人说话：/help 查看指令，发言只出现在 BOT 空间',
+  const input = h('textarea', { class: 'input bs-input', rows: 2, maxlength: 2000, 'aria-label': '在「人生得意需尽欢」发言',
+    placeholder: '和机器人说点什么，或输入 /help 查看指令',
     onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send() } } })
   const sendButton = h('button', { class: 'btn btn-primary sm', type: 'submit' }, '发送')
-  const compose = me ? h('form', { class: 'bs-compose', onsubmit: (e) => { e.preventDefault(); send() } }, replyChip, input, h('div', { class: 'bs-send-row' }, status, sendButton)) : status
+  const help = h('button', { type: 'button', class: 'bs-help', title: '填入 /help，发送后查看本群指令',
+    onclick: () => {
+      if (!input.value.trim()) input.value = '/help'
+      help.hidden = true
+      input.focus({ preventScroll: true })
+    } }, '/help')
+  input.addEventListener('input', () => { help.hidden = !!input.value.trim() })
+  const compose = me ? h('form', { class: 'bs-compose', onsubmit: (e) => { e.preventDefault(); send() } }, replyChip, input, h('div', { class: 'bs-send-row' }, help, status, sendButton)) : status
   const body = h('div', { class: 'gr-current bs-body' }, h('div', { class: 'bs-actions' }, h('span', { class: 'muted bs-hint' }, '机器人消息不计入群聊未读'), h('span', { class: 'grow' }), manageButton), manage, feed, compose)
-  const panel = h('section', { class: 'gr-panel bs-panel', hidden: true, 'aria-label': 'BOT 空间',
+  const panel = h('section', { class: 'gr-panel bs-panel', hidden: true, 'aria-label': '人生得意需尽欢',
     onkeydown: (e) => { if (e.key === 'Escape') { e.preventDefault(); close(true) } } },
-    h('header', { class: 'gr-head' }, head, h('span', { class: 'grow' }), tool('refresh', '刷新 BOT 空间', () => reload()), collapse), body)
+    h('header', { class: 'gr-head' }, head, h('span', { class: 'grow' }), tool('refresh', '刷新「人生得意需尽欢」', () => reload()), collapse), body)
   const gutter = h('div', { class: 'gr-divider ca-gap', 'aria-hidden': 'true', hidden: true })
   pane.append(gutter, panel)
 
@@ -158,7 +167,7 @@ export function createBotSpace({ pane, chat, scroller, opener, group, me, h, ico
     try {
       const d = await api(`/chat/groups/${group.id}/messages`, { method: 'POST', body: { body: value, bot_space: true, ...(reply && text === undefined ? { reply_to: reply.id } : {}) } })
       if (dead) return
-      if (text === undefined) { input.value = ''; setReply(null) }
+      if (text === undefined) { input.value = ''; help.hidden = false; setReply(null) }
       status.textContent = ''
       if (d.message) { take({ items: [d.message], can_manage: canManage }); toBottom() }
       poll()
@@ -168,6 +177,7 @@ export function createBotSpace({ pane, chat, scroller, opener, group, me, h, ico
     const before = input.value.slice(0, input.selectionStart ?? input.value.length)
     const insert = (/\S$/.test(before) ? ' ' : '') + '@' + name + ' '
     input.setRangeText(insert, input.selectionStart ?? input.value.length, input.selectionEnd ?? input.value.length, 'end')
+    help.hidden = !!input.value.trim()
     input.focus()
   }
   function jumpTo(id) {
@@ -188,7 +198,7 @@ export function createBotSpace({ pane, chat, scroller, opener, group, me, h, ico
   function drawManage(d) {
     manage.replaceChildren(
       h('h3', null, '被标记为 BOT 的成员'),
-      h('p', { class: 'muted' }, '标记后，这个成员在本群的消息（包括以前的）都只出现在 BOT 空间；移回群聊后，消息会回到群聊。'),
+      h('p', { class: 'muted' }, '标记后，这个成员在本群的消息（包括以前的）都只出现在「人生得意需尽欢」；移回群聊后，消息会回到群聊。'),
       d.members.length ? h('ul', { class: 'ca-list' }, d.members.map(m => h('li', null,
         h('span', null, h('strong', null, m.name || m.username), h('small', { class: 'muted' }, ` @${m.username} · ${m.marked_by_name || m.marked_by_username || '未知'} 于 ${clock(m.marked_at)} 标记`)),
         h('button', { class: 'btn btn-ghost sm', type: 'button', onclick: () => unmark(m.id, m.name || m.username) }, '移回群聊')))) : h('p', { class: 'muted' }, '还没有标记任何成员。可以在群成员列表或这里的消息下方标记。'),
@@ -202,7 +212,7 @@ export function createBotSpace({ pane, chat, scroller, opener, group, me, h, ico
     manageButton.textContent = show ? '收起管理' : '管理 BOT 成员'
   }
   async function mark(uid, name) {
-    if (!await confirm(`把「${name}」标记为 BOT？TA 在本群的消息（包括以前的）以后只在 BOT 空间显示。`)) return
+    if (!await confirm(`把「${name}」标记为 BOT？TA 在本群的消息（包括以前的）以后只在「人生得意需尽欢」显示。`)) return
     await change(() => api(`/chat/groups/${group.id}/bot-space/members/${uid}`, { method: 'PUT' }), `已把「${name}」标记为 BOT`)
   }
   async function unmark(uid, name) {

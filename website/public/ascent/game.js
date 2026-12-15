@@ -18,7 +18,7 @@ function log(s,line){
 export const cards=[
   ['直击',1,'hit',6,10,'造成 # 点伤害'],
   ['格挡',1,'guard',6,10,'获得 # 点护甲'],
-  ['掷硬币',1,'coin',13,19,'判定成功造成 # 点伤害，失败造成 2 点'],
+  ['掷骰子',1,'coin',13,19,'判定成功造成 # 点伤害，失败造成 2 点'],
   ['出老千',0,'fix',1,2,'接下来 # 次判定必胜'],
   ['复读姬的加演',0,'draw',2,3,'失去 1 点生命，抽 # 张牌'],
   ['重击',2,'hit',16,23,'造成 # 点伤害'],
@@ -122,7 +122,7 @@ export const roles=[{
   // Pamela Colman Smith, Rider–Waite–Smith, public domain. Resized from
   // https://commons.wikimedia.org/wiki/File:RWS_Tarot_10_Wheel_of_Fortune.jpg
   id:'gambler',name:'赌徒',arcana:'X',tarot:'命运之轮',art:'wheel-of-fortune.webp',hp:72,cash:36,deck:[0,0,1,1,1,2,3,4,40,43],signature:[14,17,42,43,216,217,218,219,224,225,226,82,83],items:[0],
-  motto:'硬币落地之前，我还有一手。',
+  motto:'骰子落地之前，我还有一手。',
   tip:'先出「出老千」攒到两次必胜，再加注打「满堂彩」。押中第一枚，后两枚就稳了。',
   talent:{name:'留一手',when:'firstFail',stat:'block',n:4,text:'每战 3 枚筹码起手，上限 30。自然判定成功得 2 枚，加注成功得 3 枚。每回合可用 6 枚换 2 次必胜，或 8 枚换 1 能量。首手优先摸到判定牌。每回合可加注一次，下一次判定跳过必胜和骰盅。赢则获得 1 能量并抽 1 张，输则失去至多 2 枚筹码，下回合少抽 1 张，敌人本回合若进攻则攻击 +3。每场首败获得 4 护甲。'},
 },{
@@ -644,6 +644,7 @@ function check(s,outcomes){
   const fixed=!raised&&f.fix>0
   const chance=raised?raiseOdds(s):naturalOdds(s)
   let ok=fixed||(outcomes?(chance>=100||outcomes.shift()):roll(s,100)<chance)
+  if(outcomes&&!fixed&&chance<100)outcomes.weight*=ok?chance/100:1-chance/100
   if(fixed)f.fix--
   const rescued=!raised&&!ok&&has(s,26)&&!f.flipped
   if(rescued){f.flipped=true;f.fix++;ok=true;log(s,'seven 掀开骰盅，替你改判了这一次。')}
@@ -677,7 +678,7 @@ function check(s,outcomes){
     if(has(s,11))f.block+=8
     fire(s,'fail')
   }
-  log(s,fixed?'使用必胜，判定成功。':rescued?'骰盅改判成功。':ok?'硬币正面，判定成功。':'硬币反面，判定失败。')
+  log(s,fixed?'使用必胜，判定成功。':rescued?'骰盅改判成功。':ok?'掷骰成功。':'掷骰失败。')
   return ok
 }
 function victory(s){
@@ -1194,8 +1195,11 @@ export function forecast(s,index){
     copy.practice=true
     const f=copy.fight
     const outcomes=Array.from({length:card(id).checks},(_,i)=>Boolean(mask&(1<<i)))
+    outcomes.weight=1
     play(copy,index,outcomes)
-    results.push({math:outcomes.math,hit:s.fight.hp-f.hp,guard:f.block-s.fight.block,life:copy.hp-s.hp,
+    // 保底跳过随机分支。未用的二进制位会重复同一结果，均分该结果的权重。
+    const probability=outcomes.weight/2**outcomes.length
+    results.push({probability,dice:f.lastCheck||'',math:outcomes.math,hit:s.fight.hp-f.hp,guard:f.block-s.fight.block,life:copy.hp-s.hp,
       poison:f.poison-s.fight.poison,armor:s.fight.armor-f.armor,kill:f.hp===0,
       danger:copy.hp===0,loss:incoming(copy),energy:f.energy-s.fight.energy})
   }

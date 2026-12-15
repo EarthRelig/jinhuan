@@ -1,7 +1,7 @@
-import {badge,prediction,effects,workshop,suitList} from './tactics.js'
+import {die,diceFace,badge,prediction,effects,workshop,suitList} from './tactics.js'
 import {keepers,keeperOf,chapter,chapters} from './keepers.js'
 import {upgraded,eventText,schools,relicTier} from './expansion.js'
-import {paths,canExchange,eventCard,drainGain,limits,healRoom,endPreview,cardIds,furyPower,jackpotOdds,odds,raiseOdds,hexCount,fatigueDamage,fatigueStart,roles,roleOf,canRemove,actualCost,cards,activeKeeper,restore,practice,create,act,preview,roomName,card,relics,intent,playable,restGain,events,eventAllowed} from './game.js'
+import {forecast,paths,canExchange,eventCard,drainGain,limits,healRoom,endPreview,cardIds,furyPower,odds,raiseOdds,hexCount,fatigueDamage,fatigueStart,roles,roleOf,canRemove,actualCost,cards,activeKeeper,restore,practice,create,act,preview,roomName,card,relics,intent,playable,restGain,events,eventAllowed} from './game.js'
 
 export function openAscent(doc,uid,onPlaying,challenge) {
   const dialog=doc.createElement('dialog')
@@ -24,22 +24,29 @@ function face(id,i,action,disabled=false,compare=false,cost,state) {
   const c=card(id)
   const value=compare?`<em class="upgrade-diff">${c.base} → <strong>${c.v}</strong></em>`:`<strong>${c.v}</strong>`
   const effect=upgraded(id)?c.template.replace('#',value):c.text
-  const label=[c.owner?roleOf({role:c.owner}).name+'专属':'',c.checks?'判定×'+c.checks:'',c.penalty?'诅咒 · 入手附身':c.school==='诅咒'?'咒术配合':c.school,c.penalty?'':c.rarity,c.penalty?'':c.tag].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · ')
+  const stars={基础:'◇',普通:'★',罕见:'★★',稀有:'★★★',诅咒:'✧'}[c.rarity]
+  const rank=`<span class="rank" title="${c.rarity}" aria-label="${c.rarity}">${stars}</span>`
+  const label=[c.owner?roleOf({role:c.owner}).name+'专属':'',c.penalty?'诅咒 · 入手附身':c.school==='诅咒'?'咒术配合':c.school,c.penalty?'':c.tag].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · ')
   const f=state?.fight
   const detail=action==='play'&&c.type==='exorcise'?(!f.haunts.length?'护甲 +5':f.triggered.transfer?'本回合已转嫁':'转嫁「'+card(f.haunts[0]).name+'」 · +9 伤害'):
     action==='play'&&c.type==='hex'?'当前额外伤害 +'+Math.min(12,hexCount(state)*4):
-    state?.fight&&c.type==='chipAll'?'押 '+state.fight.chips+' 枚 · 命中 '+Math.min(48,2*state.fight.chips*c.v)+' 伤':
-    state?.fight&&c.type==='jackpot'?'三连全中 '+jackpotOdds(state)+'% · '+(3*c.v+15)+' 伤':
-    state?.fight&&c.type==='allIn'&&state.fight.raising?'加注命中 · '+(c.v+16)+' 伤':
     action==='take'&&roleOf(state).signature?.includes(id)?roleOf(state).name+'招牌':''
   const [color,symbol]=badge(c)
-  const quick=action==='play'&&!disabled?prediction(state,i):''
+  const inHand=action==='play'
+  const outcomes=inHand&&!disabled?forecast(state,i):[]
+  const dice=c.checks?diceFace(c,outcomes,state):null
   const head=`<span class="card-head">
     <span class="card-title"><span class="sigil ${color}">${symbol}</span> <b>${c.name}</b></span>
     <span class="cost${cost!=null&&cost!==c.cost?' reduced':''}">${cost??c.cost}</span>
   </span>`
-  const copy=`${head}${quick}<small data-tier="${c.rarity}">${label}</small>${detail?'<strong>'+detail+'</strong>':''}<span>${effect}</span>`
-  return action?button(action,copy,i,c.rarity==='诅咒'?'card cursed':c.checks?'card fate':'card',disabled):'<div class="card'+(c.penalty?' cursed':'')+'">'+copy+'</div>'
+  const compact=inHand&&dice&&['jackpot','allIn','coin','grandPrize','chipAll'].includes(c.type)&&outcomes.length
+  const quick=!compact&&outcomes.length?prediction(state,i,outcomes):''
+  const stake=c.type==='chipAll'&&inHand?`<small>押全部 ${f.chips} 枚筹码</small>`:''
+  const body=compact?`<span class="roll-body" title="${dice.details}">${dice.damage}${stake}${dice.strip}${dice.caption}</span>`:
+    `${quick}${dice?.strip||''}<small data-tier="${c.rarity}">${label}</small>${detail?'<strong>'+detail+'</strong>':''}<span class="description">${effect}</span>${dice?.caption||''}`
+  const copy=head+body+rank
+  const cls='card tier-'+c.rarity+(c.penalty?' cursed':c.checks?' fate':'')
+  return action?button(action,copy,i,cls,disabled):`<div class="${cls}">${copy}</div>`
 }
 const list=(ids,fn)=>'<div class="cards">'+ids.map(fn).join('')+'</div>'
 function bar(hp,max,armor,label) {
@@ -58,7 +65,7 @@ function collection(){
     中毒:'毒在敌人身上。敌人行动前按层数扣血，无视护甲，随后减 1 层。用「淬毒」叠层，留着持续掉血，或用「引爆毒素」清空层数打爆发。',
     诅咒:'紫色诅咒牌费用低、效果强，入手就附身。出牌、弃牌或净化都躲不开本次反噬。先拿「厄运转嫁」解除一道咒，再用「黑契」和「厄运之刃」把牌组里的诅咒变成护甲和伤害。'
   }
-  return title(cards.length+' 张卡牌　/　'+relics.length+' 件遗物','构筑图鉴','箭头右侧是强化后的数值。守关信物收录在守关者名录。')+
+  return title(cards.length+' 张卡牌　/　'+relics.length+' 件遗物','构筑图鉴','◇ 基础　★ 普通　★★ 罕见　★★★ 稀有　✧ 诅咒。箭头右侧是强化后的数值。守关信物收录在守关者名录。')+
     '<h3>公共牌 · '+schools.length+' 个流派</h3>'+
     [...schools,'通用'].map(school=>cardsBy(school,shared.filter(id=>card(id).school===school),tips[school])).join('')+
     '<h3>职业专属牌</h3>'+
@@ -82,7 +89,7 @@ function codex(s){
 function route(s){
   const rooms=s.route[s.floor-1],k=keeperOf(rooms[0])
   const label=s.floor===1?'入场券只有半张':s.floor===10?'赌城最后一桌':s.floor===31?'半张票的背面':k?(rooms[0].trial?'封印试炼':k.title):'高塔里的岔路'
-  const line=s.floor===1?'「另一半，赢了我就给你。」52D 把硬币推过桌沿。挑一个对手，往第十层走。':
+  const line=s.floor===1?'「另一半，赢了我就给你。」52D 把骰子推过桌沿。挑一个对手，往第十层走。':
     s.floor===10?'52D 把发卡摘下，压在半张入场券上。「你想押什么？」':
     s.floor===31?'「你还记得吗？我们赌的，从来就不是这张票。」':k?'「'+k.quote+'」':'生命、金币、遗物和牌组会带到下一层。只能选一条路。'
   return title('第 '+s.floor+' 层　/　'+chapters[chapter(s.floor)],label,line)+
@@ -112,14 +119,14 @@ function wager(s){
   if(roleOf(s).id==='berserker')return furyPanel(s)
   const available=f.hand.some(id=>card(id).checks&&playable(s,id))
   const risk=intent(s).attack===undefined?'本回合无进攻惩罚':'本回合敌攻 +3（虚弱前）'
-  const result=[...(f.lastCheck||'')].map(side=>`<b class="coin${side==='反'?' miss':''}">${side}</b>`).join('')
+  const result=[...(f.lastCheck||'')].map(die).join('')
   return `<div class="bankroll">
     <b class="tokens" aria-live="polite" title="仅本场使用。自然判定成功 +2，加注成功 +3，必胜和改判不产筹码。">筹码 ${f.chips} / ${limits.chips}</b>
     <small>${f.exchanged?'本回合已兑换':'每回合二选一'}</small>
     <div>${button('buyFix','6 枚换 2 次必胜',0,'',!canExchange(s,'buyFix'))}
     ${button('buyEnergy','8 枚换 1 能量',0,'',!canExchange(s,'buyEnergy'))}</div>
   </div><div class="wager${f.raising?' raised':''}">
-    <div><b class="gold">♠ 赌徒</b>　下次判定 <strong>${odds(s)}</strong>${result?'<span class="coins" aria-label="上次判定">上次 '+result+'</span>':''}</div>
+    <div><b class="gold">♠ 赌徒</b>　下次判定 <strong>${odds(s)}</strong>${result?'<span class="dice history-dice" aria-label="上次判定">上次 '+result+'</span>':''}</div>
     <p aria-live="polite">${f.wagerResult||(f.raising?'只押第一枚，保留必胜和骰盅。':'')+'押中 +3 筹码、1 能量并抽 1 张。押输最多丢 2 枚，下回合少抽 1 张，'+risk+'。'}</p>
     ${button('raise',f.wagerResult?'本回合已押':f.raising?'撤销加注':'加注 · '+raiseOdds(s)+'%',0,f.raising?'primary':raiseOdds(s)<50?'raise-low':raiseOdds(s)>=75?'raise-high':'',!!f.wagerResult||(!available&&!f.raising))}
   </div>`
@@ -187,7 +194,7 @@ function scene(s){
       '<div class="choices">'+button('rest','休息 · 恢复 '+restGain(s)+' 点生命',0,'choice')+button('upgrade','强化一张牌',0,'choice',!s.deck.some(id=>!upgraded(id)))+'</div>'
     case 'upgrade':case 'remove':{
       const up=s.phase==='upgrade'
-      return title('牌组调整',up?'强化一张牌':'移除一张牌',up?'箭头右侧是强化后的数值。点击牌面强化，每张牌限一次。':'至少保留三张牌，其中一张须能反复造成伤害或施加中毒，且不依赖额外条件。')+
+      return title('牌组调整',up?'强化一张牌':'移除一张牌',up?'◇ 基础　★ 普通　★★ 罕见　★★★ 稀有　✧ 诅咒。箭头右侧是强化后的数值。点击牌面强化，每张牌限一次。':'至少保留三张牌，其中一张须能反复造成伤害或施加中毒，且不依赖额外条件。')+
         list(s.deck,(id,i)=>up&&upgraded(id)?'':face(up?id+100:id,i,'choose',!up&&!canRemove(s,i),up))+button('back','返回')
     }
     case 'shop':return title('夜市','夜市商店','购买后可以继续挑选。金币仅在本局有效。')+
@@ -215,7 +222,7 @@ const rules=`<h2>赌桌规矩</h2>
 <p>结束回合后敌人按意图行动。除穿甲外，护甲先抵伤，下回合默认清空。手牌进入弃牌堆，抽牌堆用尽时重新洗牌。减费效果会在打出下一张非 X 费牌时用掉，包括原本就是零费的牌。</p>
 <p>战斗内每回合最多恢复 ${limits.turnHeal} 点生命，整场最多 ${limits.heal} 点，战后奖励另算。护甲上限 ${limits.block}，跨回合最多保留 ${limits.retain}。关主每第三次进攻有四分之一伤害穿甲，向上取整。每回合累计最多支付 10 能量，最多蓄能 3 点，最多洗牌 2 次、出 24 张牌。</p>
 <p>狂战士每主动失去 1 生命积 1 血怒，战斗结束清空。每回合可花 4 点发动狂击或饮血。狂击只给本回合下一次攻击的首段加 7 伤害，饮血按本回合攻击穿过护甲后的实际伤害，每 3 点回 1 生命，上限 3 点且不超过本场主动失血量，每场仅一次。敌人攻击不会积攒血怒。</p>
-<p>判定基础成功率为 50%。金边牌触发判定，有必胜时每枚硬币消耗 1 次必胜。赌徒每回合可加注一次，仅下一枚跳过必胜和骰盅，仍享受祈愿绳。加注胜率每回合公开，基础值为 25%、50% 或 75%，祈愿绳提高 20 个百分点。押中额外获得 1 能量并抽 1 张。押输最多丢 2 枚筹码，下回合少抽 1 张，敌人本回合若进攻则攻击 +3，之后结算虚弱。出牌前可撤销，回合结束自动取消。正、反代表自然成败，必代表必胜，改代表骰盅改判。</p>
+<p>判定基础成功率为 50%。骰子标记判定牌，每枚骰子代表一次判定。金色骰子表示保底，空心骰子表示待判定。每次普通判定消耗 1 次可用必胜。赌徒每回合可加注一次，仅下一枚跳过必胜和骰盅，仍享受祈愿绳。加注胜率每回合公开，基础值为 25%、50% 或 75%，祈愿绳提高 20 个百分点。押中额外获得 1 能量并抽 1 张。押输最多丢 2 枚筹码，下回合少抽 1 张，敌人本回合若进攻则攻击 +3，之后结算虚弱。出牌前可撤销，回合结束自动取消。上次掷骰中绿骰为成功，红骰为失败，金骰为必胜，紫骰为骰盅改判。</p>
 <p>力量提高每段伤害，易伤增加一半攻击伤害，虚弱令敌方攻击减半。敌人行动前，中毒每层扣 1 点生命，无视护甲，然后减少 1 层。遗物和信物自动施加的中毒每场合计最多 10 层，主动用牌施加中毒不占此额度。</p>
 <p>每场战斗结束清空临时状态。精英和守桥人掉落遗物。群友守关者掉落信物并恢复 8 点生命。生命归零本局结束。进度仅存本机，不涉及站内 D 币。</p>`
 function coverArt(){
@@ -378,7 +385,7 @@ export function mount(host,uid,close,onPlaying,challenge) {
   panel.addEventListener('pointerdown',e=>{
     clearTimeout(hold)
     inspected=false
-    const target=e.target.closest('.card')?.querySelector('.prediction[title]')
+    const target=e.target.closest('.card')?.querySelector('.roll-body[title],.prediction[title]')
     if(!target?.title||e.pointerType==='mouse')return
     hold=setTimeout(()=>{
       inspected=true

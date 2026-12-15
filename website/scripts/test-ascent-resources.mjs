@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {events,relics,act,create,roles,card,playable,limits,restore,incoming,intent,endPreview,raiseOdds,jackpotOdds,practice,furyPower} from '../public/ascent/game.js'
+import {cardIds,eventCard,paths,events,relics,act,create,roles,card,playable,limits,restore,incoming,intent,endPreview,raiseOdds,jackpotOdds,practice,furyPower} from '../public/ascent/game.js'
 import {keepers} from '../public/ascent/keepers.js'
 
 function start(role='gambler',seed=38){
@@ -218,6 +218,9 @@ for(const {k:kind,variant,path=0,enemyHp,poison,turn,hp,haunts,revive,damage,los
   assert.equal(s.fight.paid,1)
   assert.equal(s.role,'gambler')
   s.phase='upgrade';s.deck=[100,220,320]
+  act(s,'choose',1)
+  assert.deepEqual(s.deck,[100,220,320])
+  s.role='berserker'
   act(s,'choose',1)
   assert.deepEqual(s.deck,[100,320,320])
   assert.equal(card(320).v,12)
@@ -461,3 +464,28 @@ console.log('Curse draw, penalties, transfer limit, upgrades and save replay pas
   assert.deepEqual([f.hand.length,f.block,f.energy],[2,6,0])
 }
 console.log('Damage ceilings, repeated powers, chip income and fury combos passed.')
+
+// 旧存档的跨职业卡须在可选列表和所有牌堆中同步替换。
+for(const {id:role} of roles){
+  const allowed=id=>!card(id).owner||card(id).owner===role
+  for(const path of paths.keys())assert.ok(create(42,role,path).deck.every(allowed))
+  const foreign=cardIds.filter(id=>!allowed(id)).flatMap(id=>[id,id+100])
+  const s=start(role)
+  s.deck=foreign
+  s.offer=foreign
+  s.stock=foreign.map(id=>({kind:'card',id,price:1}))
+  for(const key of ['hand','pile','discard'])s.fight[key]=foreign
+  restore(s)
+  const expected=foreign.map(id=>eventCard(s,id))
+  assert.ok(expected.every(allowed))
+  for(let i=0;i<expected.length;i+=2)assert.equal(expected[i]+100,expected[i+1])
+  for(const ids of [s.deck,s.offer,s.stock.map(x=>x.id),s.fight.hand,s.fight.pile,s.fight.discard])assert.deepEqual(ids,expected)
+  s.phase='reward';s.offer=[foreign[0]]
+  act(s,'take',0)
+  assert.equal(s.phase,'reward')
+  s.phase='shop';s.stock=[{kind:'card',id:foreign[0],price:1}]
+  const cash=s.cash
+  act(s,'buy',0)
+  assert.equal(s.cash,cash)
+  assert.ok(s.deck.every(allowed))
+}

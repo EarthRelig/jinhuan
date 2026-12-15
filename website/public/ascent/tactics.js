@@ -2,7 +2,7 @@ import {card,forecast,incoming,intent,furyPower,sets,setCount,recipes,fusion,rel
 
 export function badge(c){
   if(c.penalty)return ['curse','☾ 诅咒']
-  if(c.checks)return ['luck','◆ 判定']
+  if(c.checks)return ['luck','⚄ 判定']
   if(c.exhaust&&c.tag==='能力')return ['skill','✦ 能力']
   if(c.template.includes('中毒'))return ['toxin','☠ 毒术']
   if(/^失去 .*生命/.test(c.template))return ['blood','♥ 献祭']
@@ -56,8 +56,7 @@ function compare(name,values,base){
   const tone=up?'gain':down?'loss':'mixed'
   return `${name} <span class="printed">${range(...base)}</span> → <span class="${tone}">${actual}${up?' ↑':down?' ↓':''}</span>`
 }
-export function prediction(s,i){
-  const outcomes=forecast(s,i)
+export function prediction(s,i,outcomes=forecast(s,i)){
   if(!outcomes.length)return ''
   const c=card(s.fight.hand[i]),f=s.fight
   const parts=[]
@@ -129,4 +128,46 @@ export function workshop(s){
 }
 export function suitList(s){
   return '<details><summary>遗物套装 · 两件生效</summary>'+sets.map(set=>`<p>${set.name} ${setCount(s,set)}/4 · ${set.effect}<br>${set.ids.map(i=>s.items.includes(i)?'<b>✓ '+relics[i][0]+'</b>':relics[i][0]).join(' / ')}</p>`).join('')+'</details>'
+}
+
+const percent=p=>`${Math.round(p*1000)/10}%`
+const resultNames={'必':'必胜','改':'改判','正':'成功','反':'失败'}
+export function die(side){
+  const label=resultNames[side]||'待判定'
+  return `<i class="die" data-side="${side}" role="img" aria-label="${label}" title="${label}"></i>`
+}
+export function diceFace(c,results,s){
+  const distribution=new Map()
+  let all=0,kill=0,average=0
+  for(const {hit,probability,dice,kill:lethal} of results){
+    distribution.set(hit,(distribution.get(hit)||0)+probability)
+    average+=hit*probability
+    if(lethal)kill+=probability
+    if(dice.length===c.checks&&!dice.includes('反'))all+=probability
+  }
+  const dice=Array.from({length:c.checks},(_,i)=>{
+    const guaranteed=results.length&&results.every(row=>row.dice[i]&&row.dice[i]!=='反')
+    return die(guaranteed?'必':'?')
+  }).join('')
+  const values=[...distribution.keys()].sort((a,b)=>a-b)
+  const chance=all>=1-1e-9?(c.checks>1?'必定全中':'必定成功'):(c.checks>1?'全中 ':'成功 ')+percent(all)
+  const label=kill>0?(kill>=1-1e-9?'斩杀':'斩杀 '+percent(kill)):''
+  const details=[c.text]
+  if(results.some(row=>row.math)){
+    for(const hit of values)details.push(`实扣 ${hit} 点　${percent(distribution.get(hit))}`)
+    details.push(`期望扣血 ${average.toFixed(1)} 点`)
+  }
+  const strip=`<span class="dice">${dice}</span>`
+  const caption=results.length?`<span class="chance">${chance}${label?' · '+label:''}</span>`:''
+  let damage=''
+  if(values.length){
+    const actual=range(values[0],values.at(-1))
+    const base=printed(c,'hit',s)
+    const original=base&&range(...base)
+    const reference=original&&original!==actual?`<small>基础 ${original}</small>`:''
+    const tone=base&&values[0]>=base[0]&&values.at(-1)>=base[1]?'gain':
+      base&&values[0]<=base[0]&&values.at(-1)<=base[1]?'loss':'mixed'
+    damage=`<strong class="prediction">伤 <span class="${reference?tone:''}">${actual}</span></strong>${reference}`
+  }
+  return {damage,strip,caption,details:details.join('\n')}
 }

@@ -64,3 +64,24 @@ for(let path=1;path<=8;path++){
  s.hp=20;f.turnHeal=5
  assert.match(text(4),/生命 7 → 1 ↓/)
 }
+{
+ const {diceFace}=await import('../public/ascent/tactics.js')
+ const {jackpotOdds}=await import('../public/ascent/game.js')
+ const s=create(14)
+ act(s,'enter')
+ const f=s.fight
+ Object.assign(f,{hand:[43],fix:0,hp:100,max:100,armor:0})
+ const face=()=>diceFace(card(43),forecast(s,0),s)
+ assert.match(face().details,/实扣 5 点　50%\n实扣 10 点　37.5%\n实扣 30 点　12.5%/)
+ f.hp=12
+ assert.match(face().caption,/斩杀 12.5%/)
+ for(const raising of [false,true])for(const cup of [false,true])for(let fix=0;fix<=3;fix++){
+   s.items=cup?[26]:[]
+   Object.assign(f,{raising,fix})
+   const options=forecast(s,0)
+   const sum=rows=>rows.reduce((n,x)=>n+x.probability,0)
+   assert.ok(Math.abs(sum(options)-1)<1e-8)
+   assert.equal(Math.round(sum(options.filter(x=>!x.dice.includes('反')))*1000)/10,jackpotOdds(s))
+   if(!cup)assert.equal((face().strip.match(/data-side="必"/g)||[]).length,Math.min(fix,raising?2:3))
+ }
+}

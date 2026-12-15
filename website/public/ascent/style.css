@@ -84,7 +84,7 @@ h1{font-size:25px}header{gap:6px}nav{gap:6px;width:100%}nav button{flex:1;paddin
 .health .life-bar{flex:1;margin:0}
 .armor{font-size:12px;padding:0 5px;gap:2px}
 .resources{font-size:14px}.player button{padding:6px 10px}
-.cards{grid-template-columns:1fr 1fr}.card{padding:10px;min-height:105px;display:block}.cost{display:inline-grid;margin-right:5px;width:21px;height:21px;font-size:14px}.card span:last-child{display:block;margin-top:6px}.card b{font-size:14px}
+.cards{grid-template-columns:1fr 1fr}.card{padding:10px;min-height:105px;display:block}.cost{display:inline-grid;margin-right:5px;width:21px;height:21px;font-size:14px}.card>span:last-child{display:block;margin-top:6px}.card b{font-size:14px}
 .choice{gap:5px;padding:14px}.choice h3{margin:0;font-size:19px}.choice strong{padding-top:4px}
 }
 @media(max-width:360px){.health{display:block}.health .life-bar{margin-top:4px}}
@@ -241,7 +241,8 @@ article.on-cover{padding:0;max-width:none}
 .card.cursed{border-color:#a97ac7;background:linear-gradient(135deg,#3b2345,#211c2a)}
 .card.cursed small{color:#e1bafa}
 details+h3{margin-top:20px}
-.sigil{display:block;font:bold 12px/1.6 system-ui;letter-spacing:.08em}
+.card-head{display:flex;align-items:center;justify-content:space-between;width:100%}
+.sigil{white-space:nowrap;font:bold 12px/1.6 system-ui;letter-spacing:.08em}
 .attack{color:#ff9287}.guard{color:#88caff}.toxin{color:#9ee487}.luck{color:#ffcd70}.skill{color:#c9aaff}.blood,.curse{color:#ff95c7}
 .card:has(.sigil){border-top:3px solid var(--accent,#ffcd70)}
 .card:has(.attack){--accent:#ff9287}.card:has(.guard){--accent:#88caff}.card:has(.toxin){--accent:#9ee487}.card:has(.skill){--accent:#c9aaff}.card:has(.blood,.curse){--accent:#ff95c7}

@@ -34,7 +34,7 @@ function face(id,i,action,disabled=false,compare=false,cost,state) {
     action==='take'&&roleOf(state).signature?.includes(id)?roleOf(state).name+'招牌':''
   const [color,symbol]=badge(c)
   const quick=action==='play'&&!disabled?prediction(state,i):''
-  const copy=`<span class="cost${cost!=null&&cost!==c.cost?' reduced':''}">${cost??c.cost}</span><b>${c.name}</b><span class="sigil ${color}">${symbol}</span>${quick}<small data-tier="${c.rarity}">${label}</small>${detail?'<strong>'+detail+'</strong>':''}<span>${effect}</span>`
+  const copy=`<span class="card-head"><span class="cost${cost!=null&&cost!==c.cost?' reduced':''}">${cost??c.cost}</span><span class="sigil ${color}">${symbol}</span></span><b>${c.name}</b>${quick}<small data-tier="${c.rarity}">${label}</small>${detail?'<strong>'+detail+'</strong>':''}<span>${effect}</span>`
   return action?button(action,copy,i,c.rarity==='诅咒'?'card cursed':c.checks?'card fate':'card',disabled):'<div class="card'+(c.penalty?' cursed':'')+'">'+copy+'</div>'
 }
 const list=(ids,fn)=>'<div class="cards">'+ids.map(fn).join('')+'</div>'

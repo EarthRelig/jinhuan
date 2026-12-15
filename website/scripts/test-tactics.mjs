@@ -40,11 +40,27 @@ for(let path=1;path<=8;path++){
  const f=s.fight
  f.hp=100;f.max=100;f.energy=10;f.hand=[1,0,9,30,27,25,26,4]
  if(path===1){f.block=24;act(s,'end');assert.equal(f.hp,97)}
- if(path===2){act(s,'play',3);assert.equal(f.poison,5)}
- if(path===3){f.attacks=2;assert.equal(forecast(s,1)[0].hit,10)}
- if(path===4){act(s,'play',4);act(s,'end');assert.equal(f.weak,1)}
+ if(path===2){act(s,'play',3);assert.equal(f.poison,6)}
+ if(path===3){f.attacks=2;assert.equal(forecast(s,1)[0].hit,8)}
+ if(path===4){act(s,'play',4);assert.equal(f.block,3);assert.ok(f.stun);act(s,'end');assert.equal(f.weak,0)}
  if(path===5){act(s,'end');assert.equal(f.hp,98)}
- if(path===6){act(s,'play',6);assert.equal(f.block,8)}
- if(path===7){act(s,'play',5);assert.equal(f.block,2)}
- if(path===8)assert.equal(f.str,2)
+ if(path===6){act(s,'play',6);assert.equal(f.block,10)}
+ if(path===7){act(s,'play',5);assert.equal(f.block,1)}
+ if(path===8)assert.equal(f.str,3)
+}
+{
+ const s=create(7)
+ act(s,'enter')
+ const f=s.fight
+ Object.assign(f,{hand:[0,100,2,1,152],hp:100,max:100,str:4,mark:1,fix:0,armor:0})
+ const text=i=>prediction(s,i).replace(/<[^>]+>/g,'')
+ assert.match(text(0),/伤 6 → 15 ↑/)
+ assert.match(text(1),/伤 10 → 21 ↑/)
+ assert.match(text(2),/伤 2～13 → 9～25 ↑/)
+ f.armor=30
+ assert.match(text(0),/伤 6 → 0 ↓/)
+ f.block=27
+ assert.match(text(3),/甲 6 → 1 ↓/)
+ s.hp=20;f.turnHeal=5
+ assert.match(text(4),/生命 7 → 1 ↓/)
 }

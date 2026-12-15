@@ -251,3 +251,7 @@ details+h3{margin-top:20px}
 #seed{max-width:10em;background:#131818;color:#fff;border:1px solid #957b50;padding:6px}
 #path{max-width:100%;padding:6px;color:#ffe9b1;background:#192121;border:1px solid #957b50;border-radius:5px}
 .math-note{font:12px/1.5 system-ui;color:#fff0ce}
+.prediction .printed{color:#b9bec7;font-weight:500}
+.prediction .gain{color:#91efb8}
+.prediction .loss{color:#ff9d9d}
+.prediction .mixed{color:#f9d274}

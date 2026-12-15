@@ -1,7 +1,7 @@
 // Matched, deterministic stress tests. The probe simulates each legal play once.
 // Its scores compare builds under the same policy; they aren't human win rates.
 import assert from 'node:assert/strict'
-import {cardIds,incoming,canRemove,act,create,eventAllowed,playable,cards,relics,card,actualCost} from '../public/ascent/game.js'
+import {recipes,cardIds,incoming,canRemove,act,create,eventAllowed,playable,cards,relics,card,actualCost} from '../public/ascent/game.js'
 import {keepers} from '../public/ascent/keepers.js'
 import {upgraded,builds,schoolOf} from '../public/ascent/expansion.js'
 
@@ -62,6 +62,26 @@ function report(label,rows){
   console.log(label,'win range',Math.min(...rates),Math.max(...rates))
   const sorted=rows.sort((a,b)=>a[2]-b[2])
   console.log(label,'lowest / highest [name, win%, score, turns]',JSON.stringify(sorted.length<=10?sorted:[...sorted.slice(0,5),...sorted.slice(-5)]))
+}
+if(process.env.ASCENT_FUSIONS){
+  for(const [a,b,out] of recipes){
+    const rates=[]
+    for(const added of [[a,b],[out]]){
+      const trials=[]
+      for(const k of keepers)for(let seed=0;seed<runs;seed++){
+        const s=init(seed+Number(process.env.ASCENT_OFFSET||0),[...(process.env.ASCENT_POISON?all[2]:neutral),...added])
+        s.max=72
+        s.hp=48
+        s.floor=20
+        s.route[19]=[{kind:'boss',keeper:k.id,id:14+k.id}]
+        act(s,'enter')
+        trials.push(fight(s))
+      }
+      rates.push(stats(trials)[0])
+    }
+    console.log(card(out).name,runs*keepers.length,...rates)
+  }
+  process.exit(0)
 }
 if(process.env.ASCENT_CURSES){
   const candidates=[[],[96],[97],[98],[99],[96,97],[98,99],[96,97,98,99]]

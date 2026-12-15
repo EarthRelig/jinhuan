@@ -23,7 +23,8 @@ function start(deck,items=[],trophies=[],seed=5,role='gambler'){
     assert.equal(s.hp,Math.max(0,hp-loss))
   }
   assert.equal(s.phase,'lost')
-  assert.equal(f.turn,fatigueStart+11)
+  const lethalTurns=Math.ceil((Math.sqrt(1+8*s.max)-1)/2)
+  assert.equal(f.turn,fatigueStart+lethalTurns-1)
 }
 {
   const s=start([107,101,30])

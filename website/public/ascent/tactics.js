@@ -11,13 +11,63 @@ export function badge(c){
   if(/易伤|减半|跳过/.test(c.template))return ['skill','↓ 控制']
   return ['luck','✧ 调度']
 }
+// 用当前强化等级的印刷值作比较。多段先合计，随机判定保留区间。
+const blockTypes=new Set(['guard','cover','shell','bargain','cut','due','retain','fortify','repair','parry','rebound','nightmare','burn','secondChance','bloodGuard','bandage','rageGuard','wall','revolve','salvage','change','ward','badLuck','purge'])
+const poisonTypes=new Set(['poison','interest','bloodDebt','badDebt','default','bribe','compound','illOmen'])
+function printed(c,key,s){
+  const {type,v}=c
+  if(key==='guard'){
+    if(blockTypes.has(type))return [v,v]
+    if(['hedge','safe','redBlack'].includes(type))return [0,v]
+    if(type==='ransom'&&s.fight.chips>=5)return [v,v]
+    if(type==='carry')return [8,8]
+    if(type==='pact')return [7,7]
+  }
+  if(key==='poison'){
+    if(poisonTypes.has(type))return [v,v]
+    if(type==='due')return [2,2]
+  }
+  if(key==='life'&&type==='pulse'&&s.hp*2<=s.max)return [v,v]
+  if(key!=='hit')return null
+  switch(type){
+    case 'coin':case 'allIn':return [2,v]
+    case 'hedge':case 'redBlack':return [0,v]
+    case 'grandPrize':return [0,2*v]
+    case 'jackpot':return [v,3*v+15]
+    case 'rain':return [3*v,3*v]
+    case 'wave':{
+      const count=Math.min(4,Math.max(1,s.fight.hand.length-1))
+      return [count*v,count*v]
+    }
+    case 'all':return [v*s.fight.energy,v*s.fight.energy]
+    case 'chipAll':return [Math.min(48,v*s.fight.chips),Math.min(48,2*v*s.fight.chips)]
+    case 'parry':return [9,9]
+    case 'omen':return [7,7]
+    default:return [v,v]
+  }
+}
+function range(lo,hi){return lo===hi?String(lo):lo+'～'+hi}
+function compare(name,values,base){
+  const lo=Math.min(...values),hi=Math.max(...values)
+  const actual=range(lo,hi)
+  if(!base||actual===range(...base))return name+' '+actual
+  const up=lo>=base[0]&&hi>=base[1]
+  const down=lo<=base[0]&&hi<=base[1]
+  const tone=up?'gain':down?'loss':'mixed'
+  return `${name} <span class="printed">${range(...base)}</span> → <span class="${tone}">${actual}${up?' ↑':down?' ↓':''}</span>`
+}
 export function prediction(s,i){
   const outcomes=forecast(s,i)
   if(!outcomes.length)return ''
+  const c=card(s.fight.hand[i]),f=s.fight
   const parts=[]
   for(const [name,key] of [['伤','hit'],['甲','guard'],['毒','poison'],['生命','life']]){
-    const values=outcomes.map(x=>x[key]),lo=Math.min(...values),hi=Math.max(...values)
-    if(lo||hi)parts.push(name+' '+(lo===hi?lo:lo+'~'+hi))
+    const values=outcomes.map(x=>x[key])
+    const base=printed(c,key,s)
+    const blocked=key==='hit'&&outcomes.some(x=>x.math)
+    if(values.some(Boolean)||blocked||key==='guard'&&base||key==='life'&&base){
+      parts.push(compare(name,values,base))
+    }
   }
   if(outcomes.every(x=>x.energy>0))parts.push('能量 +'+Math.min(...outcomes.map(x=>x.energy)))
   if(outcomes.every(x=>x.danger))parts.push('自损致命')
@@ -26,9 +76,8 @@ export function prediction(s,i){
   else if(outcomes.some(x=>x.kill))parts.push('可能斩杀')
   else if(incoming(s)&&outcomes.every(x=>!x.loss))parts.push('回合末免伤')
   if(outcomes.every(x=>x.armor>0))parts.push('破甲 '+Math.min(...outcomes.map(x=>x.armor)))
-  const c=card(s.fight.hand[i]),f=s.fight
   if(c.type==='mark'||c.type==='weak')parts.push((c.type==='mark'?'易伤':'虚弱')+' +'+c.v+' 回合')
-  if(c.type==='stun')parts.push(s.path===4?'跳过敌方行动 · 下回合虚弱':'跳过敌方行动')
+  if(c.type==='stun')parts.push('跳过敌方行动')
   if(c.type==='power')parts.push('力量 +'+c.v)
   if(c.type==='double')parts.push('双倍 +'+c.v+' 次')
   if(c.type==='draw'||c.type==='quickDraw')parts.push('至多抽 '+c.v)
@@ -58,9 +107,9 @@ export function effects(s,enemy){
   }else{
     const power=f.str+furyPower(s)+(s.items.includes(17)&&s.hp*2<=s.max?3:0)
     add(power,`当前每段攻击 +${power}（力量 ${f.str}）`)
-    add(s.path===5&&f.turn<=5,`纸鸦 · 回合末扣敌方 2 血，余 ${6-f.turn} 次`)
+    add(s.path===5&&f.turn<=2,`纸鸦 · 回合末扣敌方 2 血，余 ${3-f.turn} 次`)
     add(s.path===1,'铁棘 · 完全格挡反伤 3')
-    add(s.path===3&&f.attacks===2,'追击 · 下次首段 +4')
+    add(s.path===3&&f.attacks===2,'追击 · 下次首段 +2')
     add(f.double,`双倍 · 剩 ${f.double} 次攻击`)
     add(f.fix,`必胜 ${f.fix} 次 · 加注跳过`)
     add(f.burst,'狂击 · 本回合下次攻击 +7')

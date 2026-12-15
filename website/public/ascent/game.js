@@ -128,7 +128,7 @@ export const roles=[{
 },{
   // Pamela Colman Smith, Strength (1909), public domain.
   // https://commons.wikimedia.org/wiki/File:RWS_Tarot_08_Strength.jpg
-  id:'berserker',name:'狂战士',arcana:'VIII',tarot:'力量',art:'strength.webp',hp:80,cash:24,
+  id:'berserker',name:'狂战士',arcana:'VIII',tarot:'力量',art:'strength.webp',hp:100,cash:24,
   deck:[0,0,0,1,1,1,202,220,221,16],signature:[48,50,51,203,220,221,222,223],items:[80],
   motto:'你听见的不是鼓声。是我的心跳。',
   tip:'打出「撕裂」攒够 4 血怒。先狂击再打「血性反扑」，或饮血后用「浴血奋战」补牌。',
@@ -211,20 +211,24 @@ function ascend(s){
   next(s)
 }
 export const paths=[
-  {name:'原初',tip:'使用职业初始牌组'},
+  {name:'原初',tip:'生命上限与初始生命 +14，狂战士额外强化一张直击'},
   {name:'铁棘',cards:[20,8],tip:'完全挡下进攻时反伤 3 点'},
-  {name:'毒爆',cards:[30,56],tip:'每回合首次主动施毒多 1 层'},
-  {name:'追击',cards:[6,37],tip:'每回合第三次攻击首段 +4'},
-  {name:'冰封',cards:[9,27],tip:'眩晕时额外施加 1 回合虚弱'},
-  {name:'召唤',cards:[13,8],tip:'纸鸦每回合末啄击 2 点，最多 5 次'},
-  {name:'弃牌',cards:[26,32],tip:'每回合首次主动弃牌获得 3 甲'},
-  {name:'血祭',cards:[25,16],tip:'每回合首次主动失血获得 2 甲'},
-  {name:'咒契',cards:[96,89],tip:'带着诅咒开战时获得 2 点力量'}
+  {name:'毒爆',cards:[30,56],tip:'每回合首次主动施毒多 2 层'},
+  {name:'追击',cards:[6,12],tip:'每回合第三次攻击首段 +2'},
+  {name:'冰封',cards:[0,27],tip:'震慑同时获得 3 点护甲'},
+  {name:'召唤',cards:[13,8],tip:'纸鸦每回合末啄击 2 点，最多 2 次'},
+  {name:'弃牌',cards:[26,32],tip:'每回合首次主动弃牌获得 5 甲'},
+  {name:'血祭',cards:[47,0],tip:'每回合首次主动失血获得 1 甲'},
+  {name:'咒契',cards:[96,89],tip:'带着诅咒开战时获得 3 点力量'}
 ]
 export function create(seed,role='gambler',path=0){
   const r=roleOf({role})
   const s={version:1,initialSeed:seed,trophies:[],seals:0,seed,role:r.id,hp:r.hp,max:r.hp,cash:r.cash,floor:1,deck:[...r.deck],items:[...r.items],log:[],wins:0,phase:'route'}
-  if(paths[path]?.cards){
+  if(path===0){
+    if(s.role==='berserker')s.deck[s.deck.indexOf(0)]+=100
+    s.max+=14
+    s.hp=s.max
+  }else if(paths[path]?.cards){
     s.path=path
     s.deck.splice(s.deck.indexOf(0),1,paths[path].cards[0])
     s.deck.splice(s.deck.indexOf(1),1,paths[path].cards[1])
@@ -372,7 +376,7 @@ function fire(s,when){
 export const hexCount=s=>s.deck.filter(id=>rarity(id)==='诅咒').length+(s.fight?.extraHex??0)
 function charge(s,n){
   const f=s.fight
-  if(s.path===2&&!f.triggered.debt)f.poison++
+  if(s.path===2&&!f.triggered.debt)f.poison+=2
   f.poison+=n+(has(s,15)?2:0)+(has(s,22)?Math.floor(n/2):0)
   f.charged=true
   fire(s,'debt')
@@ -440,7 +444,7 @@ function bleed(s,n){
   if(!s.hp)return
   f.bled+=before-s.hp
   gainFury(s,before-s.hp+(!f.triggered.loss&&f.frenzy||0))
-  if(s.path===7&&!f.triggered.loss)f.block+=2
+  if(s.path===7&&!f.triggered.loss)f.block++
   f.block+=f.painPower
   if(has(s,23))draw(s,Math.floor(f.bled/3)-Math.floor(prior/3))
   fire(s,'loss')
@@ -449,7 +453,7 @@ function discard(s,n){
   const f=s.fight
   const removed=f.hand.splice(0,n)
   if(!removed.length)return
-  if(s.path===6&&!f.dropped)f.block+=3
+  if(s.path===6&&!f.dropped)f.block+=5
   const prior=f.dropped
   f.dropped+=removed.length
   f.poison+=f.scrap*Math.min(removed.length,Math.max(0,3-prior))
@@ -590,7 +594,7 @@ export function intent(s){
   return {attack,pierce,text:'进攻 · '+attack+' 点伤害'+(pierce?'（含 '+pierce+' 点穿甲）':'')}
 }
 export function incoming(s,action=intent(s)){
-  if(s.fight.poison+(s.path===5&&s.fight.turn<=5?2:0)>=s.fight.hp)return 0
+  if(s.fight.poison+(s.path===5&&s.fight.turn<=2?2:0)>=s.fight.hp)return 0
   return fatigueDamage(s)+curseDamage(s)+Math.max(action.pierce||0,(action.attack||0)-s.fight.block)
 }
 export const naturalOdds=s=>has(s,5)?70:50
@@ -685,7 +689,7 @@ function victory(s){
 }
 function end(s){
   const f=s.fight
-  if(s.path===5&&f.turn<=5){
+  if(s.path===5&&f.turn<=2){
     f.hp=Math.max(0,f.hp-2)
     log(s,'纸鸦啄击 · 敌方失去 2 点生命。')
   }
@@ -829,7 +833,7 @@ function play(s,i,outcomes) {
     case 'debt':bleed(s,3);if(s.hp)f.energy+=v;break
     case 'blood':bleed(s,2);damage=v;break
     case 'cycle':f.block+=Math.min(5,f.hand.length);discard(s,f.hand.length);draw(s,v);break
-    case 'stun':damage=v;f.stun=true;if(s.path===4)f.weak+=2;break
+    case 'stun':damage=v;f.stun=true;if(s.path===4)f.block+=3;break
     case 'finish':damage=f.hp<=f.max*.3?2*v:v;break
     case 'lucky':f.lucky+=v;break
     case 'poison':charge(s,v);break
@@ -870,7 +874,7 @@ function play(s,i,outcomes) {
       }
       break
     case 'sacrifice':bleed(s,4);damage=v;f.weak++;break
-    case 'collect':damage=v+Math.min(15,f.poison);if(!f.poison)charge(s,2);break
+    case 'collect':damage=v+Math.min(15,f.poison);if(!f.poison)charge(s,upgraded(id)?4:2);break
     case 'badDebt':charge(s,v);discard(s,1);break
     case 'settle':damage=v+Math.min(30,2*f.poison);f.poison=0;break
     case 'due':f.block+=v;charge(s,2);break
@@ -940,7 +944,7 @@ function play(s,i,outcomes) {
   if(s.phase==='lost')return
   if(damage){
     const base=damage+f.str+furyPower(s)+(s.hp*2<=s.max&&has(s,17)?3:0)
-    const total=Math.floor((base+(s.path===3&&f.attacks===2?4:0)+(f.burst||0)+(has(s,8)&&!f.attacks?4:0))*(f.double?2:1)*(f.mark?1.5:1))
+    const total=Math.floor((base+(s.path===3&&f.attacks===2?2:0)+(f.burst||0)+(has(s,8)&&!f.attacks?4:0))*(f.double?2:1)*(f.mark?1.5:1))
       +(hits-1)*Math.floor(base*(f.double?2:1)*(f.mark?1.5:1))
     const adjusted=adjustDamage(f,activeKeeper(s),total)
     if(outcomes)outcomes.math={damage,hits,base,total,adjusted,armor:f.armor}
@@ -1011,7 +1015,7 @@ function enter(s,r) {
     s.fight=initFight({chips:s.role==='gambler'?limits.startChips:0,id,hp,max:hp,turn:0,hand:[],pile:sample(s,s.deck,s.deck.length),discard:[],
       power:enemyPower(s,id),str:has(s,18)?2:0,protected:has(s,2),
       block:0,reserve:0,armor:0,weak:0,mark:0,poison:0,lucky:0,last:0,double:0,fix:Number(has(s,0))+Number(has(s,14))})
-    if(s.path===8&&hexCount(s))s.fight.str+=2
+    if(s.path===8&&hexCount(s))s.fight.str+=3
     equipSets(s)
     turn(s)
   }
@@ -1177,7 +1181,7 @@ export function forecast(s,index){
   return results
 }
 
-export const recipes=[[0,1,33],[0,30,54],[5,9,34],[1,4,13],[0,27,127],[30,10,59]]
+export const recipes=[[0,1,33],[0,30,154],[5,9,34],[1,4,13],[0,27,127],[30,10,60]]
 export function fusion(s,i){
   const recipe=recipes[i]
   if(!recipe||s.phase!=='rest'||s.deck.length<=4)return

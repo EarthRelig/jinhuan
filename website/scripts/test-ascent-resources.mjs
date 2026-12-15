@@ -98,12 +98,12 @@ for(const role of roles)for(let seed=1;seed<=250;seed++){
   act(s,'burst');act(s,'drain')
   play(s,0)
   assert.equal(f.hp,100-8-6-7)
-  assert.equal(s.hp,78)
-  s.hp=20
+  assert.equal(s.hp,s.max-2)
+  s.hp=Math.floor(s.max/4)
   assert.equal(furyPower(s),2)
-  s.hp=21
+  s.hp++
   assert.equal(furyPower(s),1)
-  s.hp=41
+  s.hp=Math.floor(s.max/2)+1
   assert.equal(furyPower(s),0)
   act(s,'end')
   assert.equal(f.fury,0)

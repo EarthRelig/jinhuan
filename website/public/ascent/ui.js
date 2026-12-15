@@ -143,7 +143,7 @@ function battle(s){
     <details class="ledger"><summary>本回合计数与触发记录</summary>已出 ${f.used} 张 · 攻击 ${f.attacks} 次 · 弃牌 ${f.dropped} 张 · 累计洗牌 ${f.shuffles||0} 次 · 牌组诅咒 ${hexCount(s)} · 被动施毒 ${f.passiveDebt||0}/${limits.passiveDebt} · 幸运毒印 ${f.fortuneProcs||0}/3</details>
     ${wager(s)}
     ${f.healed||f.block>=limits.block||f.paid>=7?'<p class="gold">本回合还可治疗 '+healRoom(f)+' · 本场剩余治疗 '+(limits.heal-(f.healed||0))+' · 护甲 '+f.block+'/'+limits.block+' · 已耗能量 '+(f.paid||0)+'/'+limits.energy+'</p>':''}
-    <p class="sub">预览为实际扣血和净变化 · 点击出牌　抽牌堆 ${f.pile.length} / 弃牌堆 ${f.discard.length}　洗牌 ${f.turnShuffles||0}/2</p>
+    <p class="sub">牌面 → 实际 · ↑ 增加，↓ 减少 · 点击出牌　抽牌堆 ${f.pile.length} / 弃牌堆 ${f.discard.length}　洗牌 ${f.turnShuffles||0}/2</p>
     ${s.items.includes(21)?'<p class="sub">义眼 · '+(f.pile.slice(-3).reverse().map(id=>card(id).name).join(' → ')||'抽牌堆已空')+'</p>':''}
     ${curses.length?'<p class="malice">已附身 · 回合末反噬'+curses.map(c=>'<br>'+c.name+' · '+c.penalty).join('')+'</p>':''}
     ${list(f.hand,(id,i)=>face(id,i,'play',!playable(s,id),false,actualCost(s,id),s))}
@@ -236,8 +236,6 @@ function coverArt(){
     </div>`
 }
 function chooseRole(r,active,home){
-  const counts=new Map()
-  for(const id of r.deck)counts.set(id,(counts.get(id)||0)+1)
   return `<main class="role-page">
     <div class="role-top">${button('backView',home?'← 返回主菜单':'← 返回结算')}<small>草饲高塔　/　职业选择</small></div>
     <div class="role-grid">
@@ -251,10 +249,8 @@ function chooseRole(r,active,home){
         <div class="role-stats"><b class="red">♥ 生命 ${r.hp}</b>${goldLabel('金币 '+r.cash)}<b>牌组 ${r.deck.length} 张</b></div>
         ${r.talent?`<h3><small>职业天赋</small>${r.talent.name}</h3><p>${r.talent.text}</p>`:''}
         ${r.items.map(id=>`<h3><small>初始遗物</small>${relics[id][0]}</h3><p>${relics[id][1]}</p>`).join('')}
-        <details><summary>初始牌组 · ${r.deck.length} 张</summary>
-          ${[...counts].map(([id,n])=>`<p><strong>${card(id).name} ×${n}</strong>　${card(id).cost} 费　${card(id).text}</p>`).join('')}
-        </details>
-        <p>开局流派将替换一张直击和一张格挡。选原初可保留职业牌组。</p><p class="role-tip">${r.tip}</p>
+        <details></details>
+        <p>选择流派后，展开初始牌组查看实际带牌。</p><p class="role-tip">${r.tip}</p>
         ${active?'<p class="red">出发后将覆盖第 '+active.floor+' 层的存档。</p>':''}
         <label>开局流派 <select id="path">${paths.map(({name,tip},i)=>`<option value="${i}">${name} · ${tip}</option>`).join('')}</select></label>
         <label>同种子挑战 <input id="seed" type="number" min="0" max="4294967295" placeholder="留空随机"></label>
@@ -330,9 +326,16 @@ export function mount(host,uid,close,onPlaying,challenge) {
       const materials=doc.createElement('p')
       select.parentElement.after(materials)
       select.onchange=()=>{
+        const run=create(0,selected.id,Number(select.value))
+        panel.querySelector('.role-stats .red').textContent='♥ 生命 '+run.max
+        const counts=new Map()
+        for(const id of run.deck)counts.set(id,(counts.get(id)||0)+1)
+        const deck=panel.querySelector('.role-info details')
+        deck.innerHTML='<summary>初始牌组 · '+run.deck.length+' 张</summary>'+[...counts].map(([id,n])=>`<p><strong>${card(id).name} ×${n}</strong>　${card(id).cost} 费　${card(id).text}</p>`).join('')
         const ids=paths[Number(select.value)].cards
         materials.textContent=ids?'换入 '+ids.map(id=>card(id).name).join('、'):''
       }
+      select.onchange()
       if(challenge){
         panel.querySelector('#seed').value=challenge.seed
         select.value=challenge.path

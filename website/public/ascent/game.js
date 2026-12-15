@@ -307,15 +307,17 @@ function relic(s,id=chooseRelic(s)){
   s.items.push(id)
   log(s,'获得遗物「'+relics[id][0]+'」。')
 }
+const hpAfterHit=(hp,n,hasRescue)=>hp>n?hp-n:hasRescue?1:0
 function hurt(s,n){
   const f=s.fight
   if(n>0)f.hurt=true
-  s.hp-=n
-  if(s.hp<=0&&has(s,1)&&!f.revived){
-    f.revived=true;s.hp=1
+  const next=hpAfterHit(s.hp,n,has(s,1)&&!f.revived)
+  if(s.hp<=n&&next){
+    f.revived=true
     log(s,'发卡裂开，保住最后 1 点生命。')
   }
-  if(s.hp<=0){s.hp=0;f.chips=0;s.phase='lost'}
+  s.hp=next
+  if(!s.hp){f.chips=0;s.phase='lost'}
 }
 // 在每个时间点先做标记，再执行抽牌等效果，避免洗牌与弃牌互相递归。
 function fire(s,when){
@@ -554,21 +556,35 @@ export function actualCost(s,id){
   const {cost}=card(id)
   return cost==='X'?cost:Math.max(0,cost-s.fight.discount)
 }
-export function intent(s){
+export function intent(s,enemyHp=s.fight.hp,playerHp=s.hp){
   const f=s.fight,seq=foes[f.id][2],base=seq[(f.turn-1)%seq.length]
   if(f.stun)return {text:'跳过行动'}
   if(base===0)return {text:'蓄力 · 本场攻击 +3',boost:true}
   if(base<0)return {text:'防守 · 护甲 +'+(-base),armor:-base}
-  const extra=bonus(f,activeKeeper(s),s.hp/s.max)+(f.id===13?Math.max(0,f.used-3)*4:0)
+  const extra=bonus(f,activeKeeper(s),playerHp/s.max,enemyHp)+(f.id===13?Math.max(0,f.used-3)*4:0)
   const attack=Math.max(0,Math.floor((base+f.power+extra+(f.overbet||0)+(f.rage?4:0))*(f.weak ? .5 : 1))-(f.protected?6:0))
   // 每第三次实际进攻有一部分穿甲，虚弱先减伤，跳过行动不推进计数。
   const pierce=s.room.kind==='boss'&&((f.swings||0)+1)%3===0?Math.ceil(attack/4):0
   return {attack,pierce,text:'进攻 · '+attack+' 点伤害'+(pierce?'（含 '+pierce+' 点穿甲）':'')}
 }
-export function incoming(s,action=intent(s)){
-  if(s.fight.poison>=s.fight.hp)return 0
-  return fatigueDamage(s)+curseDamage(s)+Math.max(action.pierce||0,(action.attack||0)-s.fight.block)
+const attackDamage=(action,block)=>Math.max(action.pierce||0,(action.attack||0)-block)
+export function endPreview(s){
+  const f=s.fight,enemyHp=f.hp-f.poison
+  if(enemyHp<=0)return {victory:true,damage:0,lost:false,revived:false}
+  let hp=s.hp,revived=false
+  const canRevive=has(s,1)&&!f.revived
+  const hit=n=>{
+    const next=hpAfterHit(hp,n,canRevive&&!revived)
+    if(hp<=n&&next)revived=true
+    hp=next
+  }
+  hit(fatigueDamage(s))
+  const action=hp?intent(s,enemyHp,hp):undefined
+  for(let damage=curseDamage(s);hp&&damage>0;damage-=5)hit(5)
+  if(hp&&action.attack!==undefined)hit(attackDamage(action,f.block))
+  return {action,damage:s.hp-hp,lost:!hp,revived}
 }
+export const incoming=s=>endPreview(s).damage
 export const naturalOdds=s=>has(s,5)?70:50
 export const raiseOdds=s=>(s.fight.tableOdds??50)+(has(s,5)?20:0)
 export function odds(s){
@@ -688,7 +704,7 @@ function end(s){
   else if(action.attack!==undefined){
     f.protected=false
     f.swings=(f.swings||0)+1
-    f.last=Math.max(action.pierce,action.attack-f.block)
+    f.last=attackDamage(action,f.block)
     f.blocked=action.attack>0&&!f.last
     f.block=Math.max(0,f.block-(action.attack-action.pierce))
     log(s,'敌人进攻 '+action.attack+'，你损失 '+f.last+' 点生命。')

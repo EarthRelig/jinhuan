@@ -1,6 +1,6 @@
 import {keepers,keeperOf,chapter,chapters} from './keepers.js'
 import {upgraded,eventText,schools,relicTier} from './expansion.js'
-import {canExchange,eventCard,drainGain,limits,healRoom,incoming,cardIds,furyPower,jackpotOdds,odds,raiseOdds,hexCount,fatigueDamage,fatigueStart,roles,roleOf,canRemove,actualCost,cards,activeKeeper,restore,practice,create,act,preview,roomName,card,relics,intent,playable,restGain,events,eventAllowed} from './game.js'
+import {canExchange,eventCard,drainGain,limits,healRoom,endPreview,cardIds,furyPower,jackpotOdds,odds,raiseOdds,hexCount,fatigueDamage,fatigueStart,roles,roleOf,canRemove,actualCost,cards,activeKeeper,restore,practice,create,act,preview,roomName,card,relics,intent,playable,restGain,events,eventAllowed} from './game.js'
 
 export function openAscent(doc,uid,onPlaying) {
   const dialog=doc.createElement('dialog')
@@ -118,8 +118,8 @@ function wager(s){
   </div>`
 }
 function battle(s){
-  const f=s.fight,a=intent(s)
-  const damage=incoming(s,a)
+  const f=s.fight,{action,damage,victory,lost,revived}=endPreview(s)
+  const forecast=victory?'中毒将在行动前击败敌人':lost?'若现在结束，本局将落败':revived?'若现在结束，将消耗发卡并剩余 1 点生命':damage?'若现在结束，将损失 '+damage+' 点生命':'本回合预计不会受伤'
   const tags=[['易伤',f.mark],['虚弱',f.weak],['狂怒',f.rage?4:0]]
   const mine=[['被动施毒已用',f.passiveDebt],['留甲',f.bastion&&f.bastion+'%'],['力量',f.str],['必胜',f.fix],['双倍',f.double],['鸿运',f.lucky],['蓄能',f.reserve],['减费',f.discount],['幸运毒印',f.fortune&&f.fortune+'（本回合已触发 '+(f.fortuneProcs||0)+'/3）'],['红线',f.painPower],['慢性毒药',f.installment],['铸甲',f.forge],['牌组咒数',hexCount(s)],['回火 · 待抵消护甲',f.scorch],[f.triggered.shuffle?'本回合已洗牌 · 累计':'累计洗牌',f.shuffles],['本回合弃牌',f.dropped],['黑契',f.pact],['分红',f.profit],['弃牌淬毒',f.scrap&&f.scrap+'（本回合已计 '+Math.min(3,f.dropped)+'/3）'],['返场',f.whirl]]
   const stats=arr=>arr.filter(([,v])=>v).map(([k,v])=>k+' '+v).join('　')
@@ -129,8 +129,8 @@ function battle(s){
     <div><small>第 ${f.turn} 回合　/　${kinds[s.room.kind]}</small><h2>${roomName(s.room)}</h2>
     <b class="red">生命 ${f.hp} / ${f.max}</b>　${stats(tags)}${bar(f.hp,f.max,f.armor,'敌人生命')}
     ${f.poison?'<p class="venom">中毒 '+f.poison+' 层 · 行动前失去 '+Math.min(f.hp,f.poison)+' 生命</p>':''}</div>
-    <div class="intent"><small>敌人意图</small><h3>${f.stun?'跳过行动':a.text}</h3>
-    <span>${f.poison>=f.hp?'中毒将在行动前击败敌人':damage?'若现在结束，将损失 '+damage+' 点生命':'本回合预计不会受伤'}</span></div></div>
+    <div class="intent"><small>敌人意图</small><h3>${action?.text??'不会行动'}</h3>
+    <span>${forecast}</span></div></div>
     ${f.turn>=fatigueStart-3&&f.poison<f.hp?'<p class="red">'+(fatigueDamage(s)?'疲劳 · 本回合结束失去 '+fatigueDamage(s)+' 点生命，之后每回合多失去 1 点。':'第 '+fatigueStart+' 回合起将受到递增的疲劳伤害。')+'护甲无法抵挡。</p>':''}
     ${keeperOf(s.room)?hallmark(keeperOf(s.room)):f.id===13?hallmark(activeKeeper(s))+
       '<p class="echo">下回合 · '+activeKeeper(s,1).skill+'　'+activeKeeper(s,1).rule+'</p><p class="echo">终局加注 · 第 4 张牌起每张使本回合进攻 +4。回合末若生命不超过一半，狂怒 +4。</p>':''}

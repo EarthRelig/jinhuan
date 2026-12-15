@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {events,relics,act,create,roles,card,playable,limits,restore,incoming,intent,raiseOdds,jackpotOdds,practice,furyPower} from '../public/ascent/game.js'
+import {events,relics,act,create,roles,card,playable,limits,restore,incoming,intent,endPreview,raiseOdds,jackpotOdds,practice,furyPower} from '../public/ascent/game.js'
 import {keepers} from '../public/ascent/keepers.js'
 
 function start(role='gambler',seed=38){
@@ -148,6 +148,34 @@ for(const role of roles)for(let seed=1;seed<=250;seed++){
   }
   assert.deepEqual(losses,[2,2,8])
   assert.ok(losses.reduce((a,b)=>a+b)>limits.heal)
+}
+// 中毒和疲劳先于敌人意图；反噬则在确定意图后、敌人行动前结算。
+for(const {k:kind,variant,enemyHp,poison,turn,hp,haunts,revive,damage,lost,revived,attack} of [
+  {k:11,variant:0,enemyHp:51,poison:1,damage:14,attack:14},
+  {k:11,variant:3,hp:37,turn:26,damage:13,attack:12},
+  {k:11,variant:3,hp:37,haunts:[96],damage:20,attack:15},
+  {k:11,variant:0,hp:5,haunts:[96],damage:5,lost:true,attack:10},
+  {k:11,variant:0,hp:5,haunts:[96],revive:true,damage:5,lost:true,revived:true,attack:10},
+  {k:11,variant:0,hp:4,revive:true,damage:3,revived:true,attack:10},
+  {k:11,variant:0,enemyHp:1,poison:1,hp:1,turn:26,haunts:[96],damage:0},
+]){
+  const k=keepers.find(k=>k.kind===kind&&k.variant===variant)
+  const s=practice(create(38),k.id),f=s.fight
+  s.items=revive?[1]:[];s.max=72;s.hp=hp??72
+  f.max=100;f.hp=enemyHp??100;f.poison=poison??0;f.turn=turn??1
+  f.haunts=haunts??[];f.block=0
+  const before=structuredClone(s),outcome=endPreview(s)
+  assert.deepEqual(s,before)
+  assert.equal(outcome.action?.attack,attack)
+  assert.equal(outcome.damage,damage)
+  assert.equal(outcome.lost,!!lost)
+  assert.equal(outcome.revived,!!revived)
+  assert.equal(incoming(s),damage)
+  act(s,'end')
+  assert.equal(before.hp-s.hp,damage)
+  assert.equal(s.phase==='lost',!!lost)
+  assert.equal(s.phase==='won',attack===undefined)
+  assert.equal(!!f.revived,!!revived)
 }
 // 抽牌和洗牌不能借助极小牌组无限循环。护甲与能量跨回合也有独立上限。
 {

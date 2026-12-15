@@ -241,7 +241,15 @@ article.on-cover{padding:0;max-width:none}
 .card.cursed{border-color:#a97ac7;background:linear-gradient(135deg,#3b2345,#211c2a)}
 .card.cursed small{color:#e1bafa}
 details+h3{margin-top:20px}
-.card-head{display:flex;align-items:center;justify-content:space-between;width:100%}
+.card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:5px;width:100%}
+.card-title{min-width:0;overflow-wrap:anywhere;text-wrap:balance}
+.card-head .cost{flex:none;margin:0}
+.card-head .sigil{display:inline;vertical-align:1px}
+.resources{align-items:center;gap:8px;min-width:0}
+.resources b{white-space:nowrap}
+.energy-meter{display:flex;gap:3px;min-width:0}
+.energy-meter i{width:15px;min-width:4px;height:15px;border:1px solid #777467;background:#24282a;border-radius:3px}
+.energy-meter .lit{background:linear-gradient(#fff1ad,#ecaf38);border-color:#ffda79;box-shadow:0 0 6px #f4ba4555}
 .sigil{white-space:nowrap;font:bold 12px/1.6 system-ui;letter-spacing:.08em}
 .attack{color:#ff9287}.guard{color:#88caff}.toxin{color:#9ee487}.luck{color:#ffcd70}.skill{color:#c9aaff}.blood,.curse{color:#ff95c7}
 .card:has(.sigil){border-top:3px solid var(--accent,#ffcd70)}

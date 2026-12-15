@@ -135,11 +135,16 @@ export const roles=[{
   talent:{name:'沸腾之血',text:'不超过半血时每段攻击 +1，不超过四分之一时改为 +2。首手优先摸到「撕裂」。主动失去 1 生命积 1 血怒，上限 12。每回合可花 4 点让本回合下次攻击 +7，或按本回合实际攻击伤害的三分之一饮血（每场一次，最多 3 点且不超过主动失血量）。'},
 }]
 export const roleOf=s=>roles.find(r=>r.id===s.role)??roles[0]
-// 狂战士旧档按原牌用途换成公共牌，保留强化等级。奇遇展示和入牌用同一映射。
-const replacements={82:6,83:12,84:5,85:21,86:73,87:57,88:72,212:203,213:36}
+// 两个职业的旧档按原牌用途换成公共牌，保留强化等级。奇遇展示和入牌用同一映射。
+const replacements={82:6,83:12,84:5,85:21,86:73,87:57,88:72,212:203,213:36,
+  216:40,217:42,218:43,219:41,220:25,221:13,222:51,223:21,224:19,225:17,226:5}
+function allowed(s,id){
+  const owner=cardOwner(id)
+  return !owner||owner===s.role
+}
 export function eventCard(s,id){
-  const other=replacements[baseId(id)]
-  return s.role==='gambler'||other===undefined?id:other+(upgraded(id)?100:0)
+  if(allowed(s,id))return id
+  return (replacements[baseId(id)]??0)+(upgraded(id)?100:0)
 }
 function restoreCurrency(s){
   // cash 沿用原存档金额；筹码仅属于当场战斗。读档不能重置零余额。
@@ -148,15 +153,14 @@ function restoreCurrency(s){
     f.chips??=s.role==='gambler'&&s.phase==='battle'?limits.startChips:0
     f.dividends??=0
   }
-  if(s.role==='gambler')return
   const swap=ids=>ids.map(id=>eventCard(s,id))
   s.deck=swap(s.deck)
   if(s.offer)s.offer=swap(s.offer)
   if(f){
     for(const key of ['hand','pile','discard'])f[key]=swap(f[key])
-    if(f.profit){f.forge+=f.profit;f.profit=0}
+    if(s.role!=='gambler'&&f.profit){f.forge+=f.profit;f.profit=0}
   }
-  const replaceRelic=id=>relics[id][2]?.when==='pay'?(id===46?45:75):id
+  const replaceRelic=id=>s.role!=='gambler'&&relics[id][2]?.when==='pay'?(id===46?45:75):id
   s.items=s.items.map(replaceRelic)
   for(const item of s.stock||[]){
     if(item.kind==='card')item.id=eventCard(s,item.id)
@@ -233,6 +237,7 @@ export function create(seed,role='gambler',path=0){
     s.deck.splice(s.deck.indexOf(0),1,paths[path].cards[0])
     s.deck.splice(s.deck.indexOf(1),1,paths[path].cards[1])
   }
+  s.deck=s.deck.map(id=>eventCard(s,id))
   s.route=Array.from({length:10},(_,i)=>{
     const fight={kind:'fight',id:roll(s,8)},event={kind:'event',id:roll(s,events.length)}
     if(i===4||i===9)return [{kind:'boss',id:i===4?11:12}]
@@ -315,8 +320,7 @@ function offer(s,elite=false){
     const weights={诅咒:seekingCurse?18:4,普通:6,罕见:4,稀有:elite?5:2}
     const pool=[]
     for(const id of cardIds){
-      const owner=cardOwner(id)
-      if(id<2||(i!==0&&rarity(id)==='诅咒')||owner&&owner!==s.role||result.includes(id))continue
+      if(id<2||(i!==0&&rarity(id)==='诅咒')||!allowed(s,id)||result.includes(id))continue
       // 首胜提供一次职业牌选择，后续每三胜再出现一次，另两格不受限。
       if(i===1&&signature&&s.phase==='battle'&&s.wins%3===1&&!signature.includes(id))continue
       const count=weights[rarity(id)]*(i===0&&schoolOf(id)===focus?12:1)
@@ -769,8 +773,7 @@ function end(s){
   turn(s)
 }
 export function playable(s,id) {
-  const owner=cardOwner(id)
-  if(owner&&owner!==s.role)return false
+  if(!allowed(s,id))return false
   if((baseId(id)===224&&!s.fight.chips)||(baseId(id)===225&&s.fight.chips<5))return false
   const cost=actualCost(s,id)
   return s.fight.used<24&&s.fight.energy>=(cost==='X'?1:cost)
@@ -1121,7 +1124,7 @@ export function act(s,action,i=0) {
       if(action==='end')end(s)
       break
     case 'reward':
-      if(action==='take'&&s.offer[i]!==undefined) {
+      if(action==='take'&&s.offer[i]!==undefined&&allowed(s,s.offer[i])) {
         const [chosen]=s.offer.splice(i,1)
         s.deck.push(chosen);log(s,'收下「'+card(chosen).name+'」。')
         if((s.picks??1)>1)s.picks--
@@ -1144,7 +1147,7 @@ export function act(s,action,i=0) {
       if(action==='leave'){next(s);break}
       const item=s.stock[i]
       const blood=action==='barter'
-      if(!item||item.sold)break
+      if(!item||item.sold||(item.kind==='card'&&!allowed(s,item.id)))break
       if(blood){
         if(!has(s,25)||!['card','relic'].includes(item.kind)||s.hp<=Math.ceil(item.price/4))break
       }else if(action!=='buy'||s.cash<item.price)break
@@ -1165,7 +1168,7 @@ export function act(s,action,i=0) {
       if(action==='back'){s.phase=s.room.kind;break}
       if(action!=='choose'||s.deck[i]===undefined)break
       if(s.phase==='upgrade'){
-        if(upgraded(s.deck[i]))break
+        if(upgraded(s.deck[i])||!allowed(s,s.deck[i]))break
         s.deck[i]+=100
         log(s,'强化「'+card(s.deck[i]).name+'」。')
       }else {
@@ -1203,6 +1206,7 @@ export const recipes=[[0,1,33],[0,30,154],[5,9,34],[1,4,13],[0,27,127],[30,10,60
 export function fusion(s,i){
   const recipe=recipes[i]
   if(!recipe||s.phase!=='rest'||s.deck.length<=4)return
+  if(!recipe.every(id=>allowed(s,id)))return
   const [a,b,out]=recipe,deck=[...s.deck]
   for(const material of [a,b]){
     const at=deck.indexOf(material)

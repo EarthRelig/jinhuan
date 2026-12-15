@@ -34,7 +34,11 @@ function face(id,i,action,disabled=false,compare=false,cost,state) {
     action==='take'&&roleOf(state).signature?.includes(id)?roleOf(state).name+'招牌':''
   const [color,symbol]=badge(c)
   const quick=action==='play'&&!disabled?prediction(state,i):''
-  const copy=`<span class="card-head"><span class="cost${cost!=null&&cost!==c.cost?' reduced':''}">${cost??c.cost}</span><span class="sigil ${color}">${symbol}</span></span><b>${c.name}</b>${quick}<small data-tier="${c.rarity}">${label}</small>${detail?'<strong>'+detail+'</strong>':''}<span>${effect}</span>`
+  const head=`<span class="card-head">
+    <span class="card-title"><span class="sigil ${color}">${symbol}</span> <b>${c.name}</b></span>
+    <span class="cost${cost!=null&&cost!==c.cost?' reduced':''}">${cost??c.cost}</span>
+  </span>`
+  const copy=`${head}${quick}<small data-tier="${c.rarity}">${label}</small>${detail?'<strong>'+detail+'</strong>':''}<span>${effect}</span>`
   return action?button(action,copy,i,c.rarity==='诅咒'?'card cursed':c.checks?'card fate':'card',disabled):'<div class="card'+(c.penalty?' cursed':'')+'">'+copy+'</div>'
 }
 const list=(ids,fn)=>'<div class="cards">'+ids.map(fn).join('')+'</div>'
@@ -120,6 +124,12 @@ function wager(s){
     ${button('raise',f.wagerResult?'本回合已押':f.raising?'撤销加注':'加注 · '+raiseOdds(s)+'%',0,f.raising?'primary':raiseOdds(s)<50?'raise-low':raiseOdds(s)>=75?'raise-high':'',!!f.wagerResult||(!available&&!f.raising))}
   </div>`
 }
+function energyMeter(f){
+  const total=Math.max(3,f.energy+(f.paid||0))
+  const segments=Array.from({length:total},(_,i)=>`<i class="${i<f.energy?'lit':''}"></i>`).join('')
+  return `<div class="resources"><b class="gold">能量 ${f.energy}</b>
+    <span class="energy-meter" role="meter" aria-label="剩余能量" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${f.energy}">${segments}</span></div>`
+}
 function battle(s){
   const f=s.fight,{action,damage,victory,crow,lost,revived}=endPreview(s)
   const forecast=victory?(crow?(crow>=f.hp?'纸鸦':'纸鸦与中毒'):'中毒')+'将在行动前击败敌人':lost?'若现在结束，本局将落败':revived?'若现在结束，将消耗发卡并剩余 1 点生命':damage?'若现在结束，将损失 '+damage+' 点生命':'本回合预计不会受伤'
@@ -136,7 +146,7 @@ function battle(s){
       '<p class="echo">下回合 · '+activeKeeper(s,1).skill+'　'+activeKeeper(s,1).rule+'</p><p class="echo">终局加注 · 第 4 张牌起每张使本回合进攻 +4。回合末若生命不超过一半，狂怒 +4。</p>':''}
     <section class="player${s.hp*4<=s.max?' danger':''}" aria-label="我的状态">
       <div class="health"><b aria-live="polite">♥ 我的生命　${s.hp} / ${s.max}</b>${bar(s.hp,s.max,f.block,'我的生命')}</div>
-      <div class="resources"><b class="gold">能量 ${f.energy}</b></div>
+      ${energyMeter(f)}
       ${button('end','结束回合',0,playableNow?'':'primary')}
       ${effects(s,false)}
     </section>

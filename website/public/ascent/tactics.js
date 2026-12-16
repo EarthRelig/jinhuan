@@ -1,6 +1,7 @@
 import {card,forecast,incoming,intent,furyPower,sets,setCount,recipes,fusion,relics} from './game.js'
 
 export function badge(c){
+  if(c.pollution)return ['curse','☣ 污染']
   if(c.penalty)return ['curse','☾ 诅咒']
   if(c.checks)return ['luck','⚄ 判定']
   if(c.exhaust&&c.tag==='能力')return ['skill','✦ 能力']
@@ -16,6 +17,12 @@ const blockTypes=new Set(['guard','cover','shell','bargain','cut','due','retain'
 const poisonTypes=new Set(['poison','interest','bloodDebt','badDebt','default','bribe','compound','illOmen'])
 function printed(c,key,s){
   const {type,v}=c
+  if(type==='career'){
+    const pattern={hit:/造成 (\d+) (?:点伤害|伤|加)/,guard:/获得 (\d+) 甲/,poison:/施加 (\d+) 层中毒/}[key]
+    const n=pattern&&Number(c.text.match(pattern)?.[1])
+    if(n)return [n,n]
+    return
+  }
   if(key==='guard'){
     if(blockTypes.has(type))return [v,v]
     if(['hedge','safe','redBlack'].includes(type))return [0,v]
@@ -84,7 +91,7 @@ export function prediction(s,i,outcomes=forecast(s,i)){
   const combo=(c.type==='armor'&&f.block)||(c.type==='rain'&&f.used>=2)||(c.type==='hurt'&&f.hurt)||(['collect','settle','interest'].includes(c.type)&&f.poison)||(c.type==='chain'&&f.used)
   if(combo)parts.unshift('连携')
   const math=outcomes[0].math
-  const detail=math&&outcomes.length===1?`每段基础 ${math.damage} → 力量及被动后 ${math.base} · ${math.hits} 段含倍率共 ${math.total} → 敌方技能后 ${math.adjusted} · 敌甲 ${math.armor} · 实扣 ${outcomes[0].hit}`:''
+  const detail=math&&outcomes.length===1?`每段基础 ${math.damage} → 力量及被动后 ${math.base} · ${math.hits} 段${math.extra?' + 追击 '+math.extra:''}含倍率共 ${math.total} → 敌方技能后 ${math.adjusted} · 敌甲 ${math.armor} · 实扣 ${outcomes[0].hit}`:''
   return parts.length?`<strong title="${detail}" class="prediction${combo?' combo':''}">${parts.join(' · ')}</strong>`:''
 }
 export function effects(s,enemy){
@@ -96,7 +103,7 @@ export function effects(s,enemy){
     add(f.armor,`护甲 ${f.armor} · 行动前清空`)
     add(f.power,`攻击 +${f.power} · 本场`)
     add(f.rage,'狂怒 · 本场攻击 +4')
-    add(f.overbet,'加注反噬 · 本回合攻击 +3')
+    add(f.overbet,`加注反噬 · 本回合攻击 +${f.overbet}`)
     add(f.weak,`虚弱 ${f.weak} 回合 · 攻击减半`,true)
     add(f.mark,`易伤 ${f.mark} 回合 · 受击 ×1.5`,true)
     add(f.stun,'眩晕 · 跳过本次行动',true)
@@ -104,21 +111,22 @@ export function effects(s,enemy){
     add(f.protected,'禁言 · 下次进攻 −6',true)
     add(intent(s).pierce,`本次穿甲 ${intent(s).pierce}`)
   }else{
-    const power=f.str+furyPower(s)+(s.items.includes(17)&&s.hp*2<=s.max?3:0)
+    const power=f.str+furyPower(s)+f.redPower+Number(s.gift===1&&s.hp*2<=s.max)+(s.items.includes(17)&&f.sealed!==17&&s.hp*2<=s.max?3:0)
     add(power,`当前每段攻击 +${power}（力量 ${f.str}）`)
     add(s.path===5&&f.turn<=2,`纸鸦 · 回合末扣敌方 2 血，余 ${3-f.turn} 次`)
     add(s.path===1,'铁棘 · 完全格挡反伤 3')
     add(s.path===3&&f.attacks===2,'追击 · 下次首段 +2')
+    add(f.echoHit,'猩红暴君 · 本回合下一次攻击追加 65% 伤害')
     add(f.double,`双倍 · 剩 ${f.double} 次攻击`)
     add(f.fix,`必胜 ${f.fix} 次 · 加注跳过`)
-    add(f.burst,'狂击 · 本回合下次攻击 +7')
+    add(f.burst,'狂击 · 本回合下次攻击 +'+f.burst)
     add(f.reserve,`下回合能量 +${f.reserve}`)
     add(f.carry,`下回合抽牌 ${f.carry>0?'+':''}${f.carry}`,f.carry<0)
     add(f.discount,`下一张非 X 牌减 ${f.discount} 费 · 本回合`)
     add(f.retain,`下回合保留至多 ${f.retain} 甲`)
     add(f.scorch,`回火 · 本回合抵消 ${f.scorch} 甲`,true)
     add(f.haunts.length,`附身 ${f.haunts.length} 张 · 回合末反噬`,true)
-    const powers={bastion:'换轮留甲百分比',fortune:'每回合前三次判定成功施毒',lucky:'判定成功加甲',painPower:'主动失血加甲',installment:'回合开始施毒',forge:'每回合首次增甲额外加甲',pact:'每张诅咒每回合加甲（最多三张）',profit:'每回合前三次支付加甲',scrap:'每回合前三张弃牌施毒',whirl:'每回合首次洗牌加甲并减费 1',frenzy:'每回合首次主动失血额外血怒'}
+    const powers={bastion:'换轮留甲百分比',fortune:'每回合前三次判定成功或蒸馏施毒',lucky:'判定成功加甲',painPower:'主动失血加甲',installment:'回合开始施毒',forge:'每回合首次增甲额外加甲',pact:'每张诅咒每回合加甲（最多三张）',profit:'每回合前三次支付加甲',scrap:'每回合前三张弃牌施毒',whirl:'每回合首次洗牌加甲并减费 1',frenzy:'每回合首次主动失血额外血怒'}
     for(const [key,name] of Object.entries(powers))add(f[key],`本场 · ${name} ${f[key]}`)
   }
   return `<div class="effects"><b>${enemy?'敌方':'我方'}状态</b>${tags.join('')||'暂无'}</div>`

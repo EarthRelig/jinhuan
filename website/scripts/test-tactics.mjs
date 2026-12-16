@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import {create,act,forecast,cardIds,card,playable,recipes} from '../public/ascent/game.js'
+import {roles,create,act,forecast,cardIds,card,playable,recipes} from '../public/ascent/game.js'
 import {prediction,effects} from '../public/ascent/tactics.js'
 import {layout,solvable} from '../public/dodge52/board.js'
-for(const role of ['gambler','berserker']){
+for(const {id:role} of roles){
  const s=create(123,role)
  s.items.push(10,16,24)
  act(s,'enter',0)
@@ -23,7 +23,7 @@ for(const role of ['gambler','berserker']){
  }
 }
 for(const [i,[a,b,out]] of recipes.entries()){
- const s=create(1);s.phase='rest';s.deck=[a,b,0,0,0]
+ const s=create(1,card(out).owner);s.phase='rest';s.deck=[a,b,0,0,0]
  act(s,'fuse',i);assert.deepEqual(s.deck,[0,0,0,out]);assert.equal(s.floor,2)
 }
 for(const [w,h,n] of [[9,9,10],[16,16,40],[30,16,99],[30,20,145],[32,24,210],[36,24,260]]){
@@ -38,6 +38,7 @@ for(let path=1;path<=8;path++){
  assert.equal(s.route[6][2].id,90)
  act(s,'enter',0)
  const f=s.fight
+ s.borrowed=[30,25,26]
  f.hp=100;f.max=100;f.energy=10;f.hand=[1,0,9,30,27,25,26,4]
  if(path===1){f.block=24;act(s,'end');assert.equal(f.hp,97)}
  if(path===2){act(s,'play',3);assert.equal(f.poison,6)}

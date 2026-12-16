@@ -1,3 +1,4 @@
+import {ascent} from './ascent'
 import {Hono} from 'hono'
 import type {Ctx} from '../types'
 import {boundedJson,fail,sameOrigin} from '../lib/http'
@@ -7,6 +8,7 @@ import {publicChatName} from '../services/anon-identity'
 import {activityMessageId,activityRequestId} from '../services/chat-polls'
 
 export const gameBoard=new Hono<Ctx>()
+gameBoard.route('/',ascent)
 const path='/api/chat/groups/:gid/game-board'
 
 gameBoard.post(path,async c=>{

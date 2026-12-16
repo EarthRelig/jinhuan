@@ -34,7 +34,7 @@ function start(deck,items=[],trophies=[],seed=5,role='gambler'){
   assert.equal(s.phase,'reward')
 }
 {
-  const s=start([124,124,124],[1])
+  const s=start([124,124,124],[1],[],5,'berserker')
   s.hp=1
   act(s,'play')
   assert.equal(s.hp,1)
@@ -75,7 +75,7 @@ function play(s,i){
   assert.ok(f.used<=24&&f.hand.length<=12&&f.energy>=0&&f.block>=0)
   assert.deepEqual(contents(f),expected.sort((a,b)=>a-b))
   if(s.phase==='battle'){
-    assert.ok(s.hp<=hp+(c.type==='pulse'?c.v:c.type==='siphon'?3:c.type==='bandage'?5:0))
+    assert.ok(s.hp<=hp+(c.type==='pulse'?c.v:c.type==='siphon'?3:c.type==='bandage'?5:c.type==='career'&&c.template.includes('恢复')?2:0))
     assert.equal(s.cash,cash)
     assert.ok(f.chips>=0&&f.chips<=(s.role==='gambler'?30:0))
   }

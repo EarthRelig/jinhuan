@@ -51,6 +51,18 @@ try{
     await page.close()
     console.log(mode,'flag chord, number chord, review and direct hit passed')
   }
+  const clipped=await browser.newPage({viewport:{width:490,height:710}})
+  await clipped.goto(`http://127.0.0.1:${server.address().port}/index.html?mode=animated`)
+  await clipped.selectOption('#level',{index:1})
+  const edges=clipped.locator('#edges')
+  await edges.waitFor()
+  assert.match(await edges.innerText(),/↓ 2 行/)
+  await clipped.locator('.viewport').evaluate(el=>el.scrollTop=el.scrollHeight)
+  await edges.filter({hasText:'↑'}).waitFor()
+  assert.doesNotMatch(await edges.innerText(),/↓/)
+  await clipped.reload()
+  await edges.filter({hasText:'↑'}).waitFor()
+  await clipped.close()
   const race=await browser.newPage()
   const requests=[]
   const start=Date.now()-12000

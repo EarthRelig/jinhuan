@@ -24,6 +24,37 @@ else try{animated=localStorage.getItem('tide:mode')==='animated'}catch{}
 const saveKey=`dodge52:board:1:${url.searchParams.get('viewer')||'local'}:${gid}`
 let first=null,seed=null,completedSeconds=0,completedReason=null,exiting=false
 const result=document.querySelector('dialog')
+const viewport=$('grid').parentElement
+let scrollTarget=null
+function showEdges(){
+ if(!viewport.clientWidth||!viewport.clientHeight||!cells?.length)return
+ if(scrollTarget){
+  viewport.scrollTo(scrollTarget.x,scrollTarget.y)
+  scrollTarget=null
+ }
+ const box=viewport.getBoundingClientRect()
+ const origin=cells[0].el
+ const pitchX=(cells[n-1].el.offsetLeft-origin.offsetLeft)/(n-1)
+ const pitchY=(cells[cells.length-n].el.offsetTop-origin.offsetTop)/(rows-1)
+ if(!pitchX||!pitchY)return
+ const grid=$('grid').getBoundingClientRect()
+ const padX=(grid.width-(n-1)*pitchX-origin.offsetWidth)/2
+ const padY=(grid.height-(rows-1)*pitchY-origin.offsetHeight)/2
+ const edges=[]
+ function add(direction,hidden,pitch,unit){
+  if(hidden>1)edges.push(direction+' '+Math.ceil((hidden-1)/pitch)+' '+unit)
+ }
+ add('↑',box.top-grid.top-padY,pitchY,'行')
+ add('↓',grid.bottom-box.top-viewport.clientHeight-padY,pitchY,'行')
+ add('←',box.left-grid.left-padX,pitchX,'列')
+ add('→',grid.right-box.left-viewport.clientWidth-padX,pitchX,'列')
+ $('edges').hidden=!edges.length
+ $('edges').textContent=edges.length?'滑动查看　'+edges.join('　'):''
+}
+viewport.addEventListener('scroll',showEdges,{passive:true})
+const observer=new ResizeObserver(showEdges)
+observer.observe(viewport)
+observer.observe($('grid'))
 function face(sad=false){
  return '<div class="face '+(sad?'sad':'')+'"><i></i><strong>'+(sad?'T ︵ T':'● ᴗ ●')+'</strong></div>'
 }
@@ -71,10 +102,9 @@ function saveBoard(){
  if(exiting||done&&start===null)return
  const state=cells.map(c=>c.flag?'F':c.open?'O':c.el.classList.contains('hit')?'!':'.').join('')
  const since=start===null?null:Date.now()-Math.floor(performance.now()-start)
- const viewport=$('grid').parentElement
  const data={rule,level:$('level').selectedIndex,stage,seed,first,state,since,run:done?null:run,
    result:done?{won,seconds:completedSeconds,reason:completedReason,review:!result.open}:null,
-   room:$('room').value,x:viewport.scrollLeft,y:viewport.scrollTop}
+   room:$('room').value,x:scrollTarget?.x??viewport.scrollLeft,y:scrollTarget?.y??viewport.scrollTop}
  try{sessionStorage.setItem(saveKey,JSON.stringify(data))}catch{}
 }
 function reveal(c){
@@ -106,7 +136,8 @@ function resumeBoard(){
   if(saved.state[i]==='!')c.el.className='hit'
  })
  renderMode();stats()
- $('grid').parentElement.scrollTo(saved.x,saved.y)
+ scrollTarget={x:saved.x,y:saved.y}
+ showEdges()
  if(saved.result&&start!==null){
   const {won,seconds,reason,review}=saved.result
   finish(won,reason,seconds)
@@ -142,7 +173,8 @@ function reset(next=false,restoring=false){
  $('level').disabled=online()||rule==='endless'||rule==='logic'
  $('level').hidden=$('level').disabled
  $('reset').textContent=online()?'退出挑战':'重新开始'
- $('grid').parentElement.scrollTo(0,0)
+ scrollTarget=null
+ viewport.scrollTo(0,0)
  $('again').textContent='再来一局'
 
  sendState(false)
@@ -173,6 +205,7 @@ function reset(next=false,restoring=false){
  })
  renderMode()
  grid.replaceChildren(...cells.map(c=>c.el))
+ showEdges()
 }
 function mark(i){
  const c=cells[i]

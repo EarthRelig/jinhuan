@@ -16,6 +16,7 @@ function stats(){
  $('count').textContent='⚑ '+String(total-flags).padStart(2,'0')
  $('best').textContent='本机最佳  '+(record===null?'—':record+' 秒')
 }
+const position=i=>`${Math.floor(i/n)+1}行${i%n+1}列`
 let pending=null,animated=!matchMedia('(prefers-reduced-motion: reduce)').matches
 const url=new URL(location.href)
 if(url.searchParams.has('mode'))animated=url.searchParams.get('mode')==='animated'
@@ -30,15 +31,17 @@ function renderMode(){
  document.body.classList.toggle('text',!animated)
  $('grid').style.setProperty('--size',n*20+'px')
  $('report').hidden=animated||!done
+ $('legend').hidden=!done||won
  $('mode').textContent=animated?'切换文字版':'切换动画版'
  $('mascot').innerHTML=animated?face():'文字版'
  $('portrait').innerHTML=animated?face(won):!won?'52D ( •̀ᴗ•́ )':'52D (╥﹏╥)'
  for(const c of cells){
   if(!c.open&&!c.flag)c.el.textContent=animated?'':'·'
   if(c.flag)c.el.textContent=done&&!c.mine?'×':animated?'⚑':'F'
-  if(!done||!c.mine)continue
-  c.el.innerHTML=animated?face():'D'
-  c.el.setAttribute('aria-label','52D')
+  if(!done||!c.mine||c.flag)continue
+  const hit=c.el.classList.contains('hit')
+  c.el.innerHTML=animated?face():hit?'!':'D'
+  c.el.setAttribute('aria-label',position(c.index)+(hit?' 踩中 52D':' 52D'))
  }
 }
 function clickCell(i){
@@ -50,7 +53,9 @@ function clickCell(i){
   if(last===i){
    const c=cells[i]
    if(!c.flag)return openCell(i)
-   for(const j of c.around)if(cells[j].open&&cells[j].num)openCell(j)
+   // 先固定本次手势可见的数字，避免刚翻出的数字继续触发连开。
+   const numbers=c.around.filter(j=>cells[j].open&&cells[j].num)
+   for(const j of numbers)openCell(j)
    return
   }
   mark(last)
@@ -98,9 +103,9 @@ function reset(next=false){
  grid.style.setProperty('--cols',n)
  cells=Array.from({length:n*rows},(_,i)=>{
   const el=document.createElement('button')
-  el.setAttribute('aria-label', (Math.floor(i/n)+1)+'行'+(i%n+1)+'列')
+  el.setAttribute('aria-label',position(i))
   el.onclick=()=>clickCell(i)
-  return {el,around:[]}
+  return {el,index:i,around:[]}
  })
  renderMode()
  grid.replaceChildren(...cells.map(c=>c.el))
@@ -154,8 +159,10 @@ function finish(win,reason){
  won=win;done=true;clock()
  const t=elapsed()
  for(const c of cells){
-  if(c.mine)c.el.className=c.el.classList.contains('hit')?'enemy hit':'enemy'
-  else if(c.flag)c.el.textContent='×'
+  if(c.flag){
+   c.el.className=c.mine?'flag correct':'wrong'
+   c.el.setAttribute('aria-label',position(c.index)+(c.mine?' 标记正确':' 误标，安全格'))
+  }else if(c.mine)c.el.className=c.el.classList.contains('hit')?'enemy hit':'enemy'
  }
  if(win&&!left){
   flags=total;record=record===null?t:Math.min(t,+record)
@@ -166,7 +173,9 @@ function finish(win,reason){
  if(rule==='endless'&&win){
   $('again').textContent=$('reset').textContent='下一关'
  }
- $('msg').textContent=(reason|| (win?'成功躲过 52D！':'被 52D 抓到了！'))+' · '+t+' 秒'
+ const hit=cells.find(c=>c.el.classList.contains('hit'))
+ const outcome=hit&&!win?'踩中 52D · '+position(hit.index):(reason|| (win?'成功躲过 52D！':'被 52D 抓到了！'))
+ $('msg').textContent=outcome+' · '+t+' 秒'
  result.querySelector('h2').textContent=$('msg').textContent
  $('copy').textContent=win?'52D：呜……明明就差一格，怎么又让你跑掉了。':'你在与 52D 的对赌中失败了，失去了自己的唧唧，让我们用欢笑声庆祝又一个乌鸡的诞生！同时，让我们为 52D 喝彩，他赢得了你的唧唧！'
  $('report').textContent=(win?'(╥﹏╥) ':'')+$('copy').textContent

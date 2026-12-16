@@ -24,8 +24,8 @@ const icons={thief:'✧',fight:'♠',elite:'♣',boss:'♛',shop:'♦',rest:'♥
 const button=(a,name,i=0,cls='',disabled=false)=>`<button class="${cls}" data-act="${a}" data-i="${i}" ${disabled?'disabled':''}>${name}</button>`
 const title=(tag,name,line)=>`<div class="title"><small>${tag}</small><h2>${name}</h2><p>${line}</p></div>`
 function rankMark(tier){
-  const stars={基础:'◇',普通:'★',罕见:'★★',传说:'★★★★',稀有:'★★★',诅咒:'✧'}[tier]
-  return `<span class="rank" title="${tier}" aria-label="${tier}">${stars}</span>`
+  const stars={基础:'◇',初始:'◇',普通:'★',罕见:'★★',稀有:'★★★',传说:'★★★★',诅咒:'✧'}[tier]
+  return `<span class="rank"><span class="rank-stars" aria-hidden="true">${stars}</span><span>${tier}</span></span>`
 }
 function face(id,i,action,disabled=false,compare=false,cost,state) {
   const c=card(id)
@@ -51,9 +51,11 @@ function face(id,i,action,disabled=false,compare=false,cost,state) {
   const stake=c.type==='chipAll'&&inHand?`<small>押全部 ${f.chips} 枚筹码</small>`:''
   const body=compact?`<span class="roll-body" title="${dice.details}">${dice.damage}${stake}${dice.strip}${dice.caption}</span>`:
     `${quick}${dice?.strip||''}<small data-tier="${c.rarity}">${label}</small>${detail?'<strong>'+detail+'</strong>':''}<span class="description">${effect}</span>${dice?.caption||''}`
-  const edge=`<i class="origin" style="--left:${colors[c.owner]||'#a5acb4'};--right:${colors[c.partner]||colors[c.owner]||'#a5acb4'}" aria-hidden="true"></i>`
+  const primary=colors[c.owner]||'#a5acb4'
+  const secondary=colors[c.partner]||primary
+  const edge=`<i class="origin" style="--job-primary:${primary};--job-secondary:${secondary}" aria-hidden="true"></i>`
   const copy=head+body+rankMark(c.rarity)+edge
-  const cls='card tier-'+c.rarity+(c.penalty?' cursed':c.checks?' fate':'')
+  const cls='card tier-'+c.rarity+(c.checks?' fate':'')
   return action?button(action,copy,i,cls,disabled):`<span class="${cls}">${copy}</span>`
 }
 const list=(ids,fn)=>'<div class="cards">'+ids.map(fn).join('')+'</div>'

@@ -41,7 +41,7 @@ li:first-child{color:#fff4d7}
 .choice h3{font-size:23px;margin:8px 0 0}
 .choice strong{font-size:14px;margin-top:auto;padding-top:10px}
 .choice.fight,.choice.boss,.choice.elite{border-top:2px solid #a47645;background:linear-gradient(120deg,#29271f,#191d1e)}
-.choice:enabled:hover,.card:enabled:hover{box-shadow:inset 0 0 0 1px #978052}
+.choice:enabled:hover{box-shadow:inset 0 0 0 1px #978052}
 .encounter{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:center;background:#201d1e;border:1px solid #4a3734;border-radius:6px;padding:18px}
 .intent{padding-left:18px;border-left:1px solid #583d36}
 .intent h3{margin:6px 0;color:#ffaba1}
@@ -172,7 +172,6 @@ article.on-cover{padding:0;max-width:none}
 .shop-buy .card{flex:1;width:100%;overflow-wrap:anywhere}
 .shop-price,.shop-barter{display:block;width:100%;text-align:center;padding:7px 3px;border:1px solid #826640;border-radius:5px;background:#302719;color:#ffe4a9}
 .shop-barter{color:#ffb4a9;border-color:#8b504a;background:#351f20}
-.shop-buy:enabled:hover .card{border-color:#ffe3a7}
 .shop-buy:disabled{opacity:1;cursor:default}
 .shop-buy:disabled .shop-price,.shop-item.sold .card{opacity:.55}
 .shop-item.sold .shop-price{background:#222622;color:#c4c5bd;border-color:#494d45;opacity:1}
@@ -242,8 +241,6 @@ article.on-cover{padding:0;max-width:none}
 .wager button.raise-high{color:#a4efbe;border-color:#569e7b}
 .venom{color:#a9e591;margin:5px 0 0}
 .malice{color:#e1bafa;border-left:3px solid #ad7ac9;padding:4px 9px;margin:8px 0;background:#321f3b80}
-.card.cursed{border-color:#a97ac7;background:linear-gradient(135deg,#3b2345,#211c2a)}
-.card.cursed small{color:#e1bafa}
 details+h3{margin-top:20px}
 .card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:5px;width:100%}
 .card-title{min-width:0;overflow-wrap:anywhere;text-wrap:balance}
@@ -266,15 +263,161 @@ details+h3{margin-top:20px}
 .prediction .gain{color:#91efb8}
 .prediction .loss{color:#ff9d9d}
 .prediction .mixed{color:#f9d274}
-.card{position:relative;--rim:#665f51;border:1px solid var(--rim);padding-bottom:28px}
-.card .rank{position:absolute;bottom:5px;left:0;width:100%;text-align:center;letter-spacing:2px;font:12px/1.2 system-ui;color:var(--star,#b6afa3)}
-.tier-普通{--rim:#777565;--star:#d4d3bf}
-.tier-罕见{--rim:#619ac1;--star:#9ddeff;background:linear-gradient(150deg,#223446,#171f26 68%)}
-.tier-稀有{--rim:#d2a257;--star:#ffda79;background:radial-gradient(ellipse at top,#493720,transparent 78%),#211e1b}
-.tier-罕见::before,.tier-稀有::before{content:'';position:absolute;inset:3px;border:1px solid var(--rim);border-radius:4px;opacity:.52;pointer-events:none}
-.tier-罕见::before{border-width:1px 0}
-.tier-稀有::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(135deg,#fff0a6 0 5px,transparent 5px 7px,#efc77e 7px 9px,transparent 9px) top left,linear-gradient(225deg,#fff0a6 0 5px,transparent 5px 7px,#efc77e 7px 9px,transparent 9px) top right,linear-gradient(45deg,#edbe67 0 6px,transparent 6px) bottom left,linear-gradient(315deg,#edbe67 0 6px,transparent 6px) bottom right;background-size:14px 14px;background-repeat:no-repeat}
-.tier-诅咒{--star:#e6afff}
+/* 外框和徽章标记稀有度。更靠内的一圈由职业配色。 */
+.card{
+  --rim-width:1px;
+  --rim-radius:6px;
+  --rim-metal:linear-gradient(155deg,#969e95,#47524d 52%,#7b8780);
+  --rim-accent:#8c9b92;
+  --rim-shadow:#414941;
+  --card-face:linear-gradient(158deg,#222a27,#171d1d 76%);
+  --rank-ink:#d6e0d8;
+  --rank-fill:#202925;
+  position:relative;
+  min-width:0;
+}
+.card,.card:is(:enabled:hover,:focus-visible){
+  border:var(--rim-width) solid transparent;
+  border-radius:var(--rim-radius);
+  background:var(--card-face) padding-box,var(--rim-metal) border-box;
+}
+.card:has(.rank){padding-bottom:35px}
+.card:is(:enabled:hover,:focus-visible),.shop-buy:is(:enabled:hover,:focus-visible) .card{
+  outline:1px solid var(--rim-accent);
+  outline-offset:2px;
+}
+.card .rank{
+  position:absolute;
+  z-index:1;
+  left:50%;
+  bottom:7px;
+  transform:translateX(-50%);
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  padding:2px 7px;
+  border:1px solid var(--rim-accent);
+  border-radius:4px;
+  background:var(--rank-fill);
+  color:var(--rank-ink);
+  font:700 10px/1 system-ui,sans-serif;
+  white-space:nowrap;
+}
+.rank-stars{font-size:13px;line-height:1;letter-spacing:1px}
+.tier-普通{
+  --rim-width:2px;
+  --rim-radius:9px;
+  --rim-metal:linear-gradient(160deg,#e0bc8d,#775847 47%,#a77857 72%,#e0bc8d);
+  --rim-accent:#ba936e;
+  --rank-ink:#f1d8b7;
+  --rank-fill:#372923;
+}
+.tier-普通 .rank{border-radius:12px}
+.tier-罕见{
+  --rim-width:2px;
+  --rim-radius:9px;
+  --rim-metal:linear-gradient(150deg,#b7deef,#3a6482 48%,#6198b4 75%,#aadeef);
+  --rim-accent:#91c9e5;
+  --rim-shadow:#31576d;
+  --card-face:linear-gradient(150deg,#22384b,#17232c 74%);
+  --rank-ink:#c9edff;
+  --rank-fill:#1b3548;
+}
+.tier-罕见 .rank{border-radius:3px 3px 8px 8px;border-bottom-width:2px}
+.tier-稀有,.tier-传说{
+  --rim-width:3px;
+  --rim-radius:12px;
+  --rim-metal:linear-gradient(153deg,#fff1b3,#c99641 27%,#70512c 49%,#be8d3e 69%,#ffdf8c);
+  --rim-accent:#ecd18a;
+  --rim-shadow:#99703a;
+  --card-face:radial-gradient(ellipse at top,#4a3720,#211c18 76%);
+  --rank-ink:#fff0b5;
+  --rank-fill:#493317;
+}
+.tier-传说{
+  --rim-metal:linear-gradient(155deg,#ffe7b1,#d7804d 30%,#6e332d 52%,#c67348 76%,#ffc686);
+  --rim-accent:#ffbf83;
+  --rim-shadow:#ae654c;
+  --card-face:radial-gradient(ellipse at top,#522e27,#25191b 75%);
+  --rank-ink:#ffe0b5;
+  --rank-fill:#542d22;
+}
+.tier-诅咒{
+  --rim-width:2px;
+  --rim-radius:6px;
+  --rim-metal:linear-gradient(145deg,#b590c9,#5e426f 48%,#ad72b8);
+  --rim-accent:#c895da;
+  --rim-shadow:#85588f;
+  --card-face:linear-gradient(135deg,#3b2345,#211c2a 75%);
+  --rank-ink:#f3cdff;
+  --rank-fill:#3b2448;
+}
+.tier-诅咒 .rank{border-style:dashed}
+.tier-罕见::before,.tier-稀有::before,.tier-传说::before,.tier-诅咒::before{
+  content:"";
+  position:absolute;
+  inset:1px;
+  border:1px solid var(--rim-shadow);
+  border-radius:calc(var(--rim-radius) - var(--rim-width) - 1px);
+  pointer-events:none;
+}
+.tier-诅咒::before{border-style:dashed}
+.tier-罕见::after{
+  content:"";
+  position:absolute;
+  inset:-1px;
+  border:1px solid #c7edff;
+  border-radius:inherit;
+  mask:linear-gradient(#000 0 0) top left,linear-gradient(#000 0 0) top right,
+    linear-gradient(#000 0 0) bottom left,linear-gradient(#000 0 0) bottom right;
+  mask-size:11px 11px;
+  mask-repeat:no-repeat;
+  pointer-events:none;
+}
+.tier-稀有::after,.tier-传说::after{
+  content:"";
+  position:absolute;
+  inset:-2px;
+  border-radius:inherit;
+  background:
+    linear-gradient(135deg,var(--rim-accent) 18%,var(--rim-shadow) 18% 25%,var(--rim-accent) 25% 31%,transparent 31%) top left,
+    linear-gradient(225deg,var(--rim-accent) 18%,var(--rim-shadow) 18% 25%,var(--rim-accent) 25% 31%,transparent 31%) top right,
+    linear-gradient(45deg,var(--rim-accent) 18%,var(--rim-shadow) 18% 25%,var(--rim-accent) 25% 31%,transparent 31%) bottom left,
+    linear-gradient(315deg,var(--rim-accent) 18%,var(--rim-shadow) 18% 25%,var(--rim-accent) 25% 31%,transparent 31%) bottom right;
+  background-size:17px 17px;
+  background-repeat:no-repeat;
+  pointer-events:none;
+}
+.tier-稀有 .rank,.tier-传说 .rank{padding-inline:10px;border-radius:2px 2px 8px 8px}
+.tier-稀有 .rank::before,.tier-稀有 .rank::after,.tier-传说 .rank::before,.tier-传说 .rank::after{
+  content:"";
+  position:absolute;
+  top:calc(50% - 3px);
+  width:5px;
+  height:5px;
+  border:1px solid var(--rim-accent);
+  background:var(--rank-fill);
+  transform:rotate(45deg);
+}
+.tier-稀有 .rank::before,.tier-传说 .rank::before{left:-4px}
+.tier-稀有 .rank::after,.tier-传说 .rank::after{right:-4px}
+.origin{
+  position:absolute;
+  inset:3px;
+  border:1px solid var(--job-primary);
+  border-radius:calc(var(--rim-radius) - var(--rim-width) - 2px);
+  opacity:.65;
+  pointer-events:none;
+}
+@supports (mask-composite:exclude){
+  .origin{
+    border:0;
+    padding:1px;
+    background:linear-gradient(90deg,var(--job-primary) 20%,var(--job-secondary) 80%);
+    mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+    mask-composite:exclude;
+  }
+}
 .roll-body{display:grid;justify-items:center;align-content:center;text-align:center;gap:5px;width:100%;flex:1;padding:5px 0}
 .roll-body .prediction{font-size:clamp(18px,2vw,23px);line-height:1.2;font-variant-numeric:tabular-nums}
 .roll-body small{color:#cbbda3}
@@ -291,7 +434,6 @@ details+h3{margin-top:20px}
 .math-note{white-space:pre-line;text-align:left}
 .role-options button{color:var(--job);padding:7px 12px;font-size:15px}
 .role-options [aria-pressed=true]{border-color:var(--job);color:var(--job);background:#161e24}
-.origin{position:absolute;inset:12px 0;pointer-events:none;border-left:3px solid var(--left);border-right:3px solid var(--right)}
 .profession{display:flex;gap:9px 18px;align-items:center;flex-wrap:wrap;padding:12px 14px;border-left:3px solid var(--job);background:#171e22;margin:12px 0;border-radius:6px}
 .profession b,.profession summary{color:var(--job)}
 .profession button{padding:6px 10px;margin:3px;font-size:14px}

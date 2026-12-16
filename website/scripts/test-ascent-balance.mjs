@@ -43,7 +43,7 @@ function fight(s){
   const f=s.fight
   for(let step=0;s.phase==='battle'&&step<400;step++){
     const i=choose(s)
-    act(s,i<0?'end':'play',i)
+    if(i<0)act(s,'end');else act(s,'play',i)
     maxPlays=Math.max(maxPlays,f.used)
     maxTurn=Math.max(maxTurn,f.turn)
     assert.ok(Number.isFinite(f.hp)&&f.energy>=0&&f.block>=0&&f.hand.length<=12&&s.hp>=0&&s.hp<=s.max&&s.cash>=0)

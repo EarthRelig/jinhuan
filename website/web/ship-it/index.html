@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <title>SHIP IT! Pinball</title>
+    <style>
+      :root { --amber: #ffb454; --cyan: #22d3ee; --magenta: #ff3df2; --green: #4ade80; --red: #ff4d6d; --dim: #7c86a0; }
+      html, body { margin: 0; height: 100%; background: #05040c; overflow: hidden; touch-action: none; }
+      canvas { display: block; }
+      #hud { position: fixed; inset: 0; pointer-events: none; color: #c9d2e6; user-select: none;
+        font: 13px/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+      .panel { position: absolute; background: linear-gradient(180deg, rgba(10, 8, 20, 0.72), rgba(8, 7, 16, 0.5)); border: 1px solid rgba(120, 110, 180, 0.22);
+        border-radius: 12px; padding: 12px 16px; box-shadow: 0 0 24px rgba(139, 92, 246, 0.1); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+      /* The display: a recessed window in a black bezel, like the one in the head of the machine. While the whole machine
+         is in view it sits at the coin door; in play the camera is close on the table and the head is out of the picture,
+         so the display rides in the top right corner, with the one goal of the moment under it. */
+      :root { --dw: clamp(210px, calc((100vw - 82vh) / 2 - 22px), 360px); }
+      #dmd { top: 0; left: 50%; box-sizing: border-box; padding: 9px; z-index: 1;
+        transform: translate(-50%, calc(100vh - 100% - 16px)); transition: left 0.55s cubic-bezier(.3,.9,.3,1), transform 0.55s cubic-bezier(.3,.9,.3,1), width 0.55s; width: min(420px, calc(100vw - 24px));
+        border: 2px solid #2b2d3a; border-radius: 10px; background: linear-gradient(#17171f, #050507); backdrop-filter: none;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6), 0 0 34px rgba(255, 150, 40, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+      #dmd .well { position: relative; border-radius: 4px; overflow: hidden; box-shadow: inset 0 0 0 2px #000, inset 0 6px 14px #000; }
+      #dmd canvas { display: block; width: 100%; height: auto; }
+      #dmd .well::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+        background: linear-gradient(115deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.03) 28%, rgba(255, 255, 255, 0) 42%),
+          radial-gradient(120% 90% at 50% 50%, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.45) 100%); }
+      /* in play: big, top centre, growing with the window (view.js keeps the table clear of it) */
+      body:not(.hero):not(.dmdflat) #dmd { left: 50%; width: clamp(320px, min(34vw, 58vh), 760px); padding: 8px; transform: translate(-50%, 10px); }
+      body.dmdshort:not(.hero) #help { display: none; }
+      /* the one goal: what matters most right now, and nothing else next to it */
+      #goal { position: absolute; right: 14px; top: 14px; width: var(--dw); box-sizing: border-box; padding: 9px 12px 10px 13px;
+        background: linear-gradient(180deg, rgba(12, 10, 24, 0.82), rgba(8, 7, 16, 0.64)); border: 1px solid rgba(120, 110, 180, 0.28); border-left: 3px solid var(--k, var(--amber));
+        border-radius: 10px; box-shadow: 0 0 26px rgba(0, 0, 0, 0.4); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); transition: opacity 0.3s, border-color 0.3s; }
+      #goal.off, body.hero #goal, body.dmdflat #goal, body.paused #goal { opacity: 0; }
+      #goal small { display: block; font-size: 9.5px; letter-spacing: 0.16em; color: var(--k, var(--amber)); font-weight: 700; }
+      #goal-text { display: block; color: #fff; font-size: 15px; line-height: 1.22; font-weight: 800; margin: 2px 0 3px; text-shadow: 0 0 14px color-mix(in srgb, var(--k, #ffb454) 55%, transparent); }
+      #goal-hint { display: block; font-size: 11px; line-height: 1.35; color: #c9d2e6; }
+      #goal-pay { display: block; font-size: 10.5px; line-height: 1.35; color: var(--k, var(--amber)); font-weight: 700; margin-top: 4px; }
+      #goal-pay:empty { display: none; }
+      #also div { font-size: 10px; line-height: 1.35; letter-spacing: 0.03em; color: var(--dim); margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(120, 110, 180, 0.2); }
+      #also div:empty { display: none; }
+      #also-friday { color: #ff9a4a !important; font-weight: 700; }
+      #also-friday.offer { animation: knock 0.5s steps(2) infinite; }
+      #also-help { color: #fff !important; }
+      #also-broken { color: var(--red) !important; animation: flick 1.7s steps(1) infinite; }
+      #also-rewrites { color: var(--amber) !important; }
+      .k-takeover { --k: var(--cyan); } .k-online, .k-visitor, .k-signup { --k: #ffe14a; } .k-broken, .k-finale { --k: var(--red); }
+      .k-mode, .k-prompt { --k: var(--magenta); } .k-multiball { --k: var(--green); } .k-bed { --k: #a78bfa; } .k-list { --k: var(--amber); }
+      /* paused: the table goes dark and says so */
+      #paused { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; z-index: 5;
+        background: radial-gradient(60% 60% at 50% 50%, rgba(5, 4, 12, 0.5), rgba(5, 4, 12, 0.8)); }
+      body.paused #paused { display: flex; }
+      #paused div { border: 1px solid rgba(255, 180, 84, 0.5); border-radius: 14px; padding: 22px 34px 20px; background: rgba(8, 7, 16, 0.86); box-shadow: 0 0 60px rgba(255, 150, 40, 0.22); }
+      #paused b { display: block; font-size: 44px; letter-spacing: 0.2em; margin-right: -0.2em; color: var(--amber); text-shadow: 0 0 24px rgba(255, 150, 40, 0.7); line-height: 1.2; }
+      #paused span { display: block; font-size: 13px; color: #fff; margin: 4px 0 14px; }
+      #paused small { font-size: 11.5px; color: var(--dim); }
+      #toast { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); padding: 5px 14px; border-radius: 999px; background: rgba(8, 7, 16, 0.88); border: 1px solid rgba(120, 110, 180, 0.4);
+        color: #fff; font-size: 12px; letter-spacing: 0.12em; opacity: 0; z-index: 6; }
+      #toast.on { animation: toast 1.7s ease-out; }
+      @keyframes toast { 0% { opacity: 0; } 8%, 70% { opacity: 1; } 100% { opacity: 0; } }
+      #stats { top: 12px; left: 14px; width: 204px; font-size: 12px; line-height: 1.5; padding: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+        display: flex; flex-direction: column; gap: 8px; transition: opacity 0.4s; }
+      /* instruction-card look: small printed cards like the ones on the apron of the machine */
+      #stats .card { display: block; background: linear-gradient(180deg, rgba(12, 10, 24, 0.78), rgba(8, 7, 16, 0.6)); border: 1px solid rgba(120, 110, 180, 0.24);
+        border-radius: 10px; padding: 9px 12px; box-shadow: 0 0 22px rgba(139, 92, 246, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.05); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+      #stats .card:empty, #stats .card.off { display: none; }
+      body:not(.hero) #stats .card.quiet { opacity: 0.82; }
+      #chips { display: grid !important; grid-template-columns: 1fr 1fr; column-gap: 12px; font-size: 10px; letter-spacing: 0.06em; color: var(--dim); margin-top: 3px; }
+      #chips span { display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; min-width: 0; }
+      #chips span.wide { grid-column: 1 / -1; }
+      #chips span b { overflow: hidden; text-overflow: ellipsis; }
+      /* the anti-AI crowd: what the reviews say, in small print under the number */
+      #reviews { color: #ffb3fb !important; }
+      #reviews-label { display: block !important; font-size: 9px; line-height: 1.3; letter-spacing: 0.04em; color: #c58fc2; text-align: right; margin: -1px 0 2px; }
+      #reviews-label:empty { display: none !important; }
+      /* an app shipped: the number jumps */
+      #apps.bump { animation: bump 0.32s ease-out; transform-origin: 0 60%; }
+      @keyframes bump { 0% { transform: scale(1.5); color: #fff; text-shadow: 0 0 18px #4ade80; } 100% { transform: scale(1); } }
+      /* ULTRA MODE: the token meter on the goal card */
+      #goal-tokens { display: none; margin-top: 7px; }
+      #goal-tokens.on { display: block; }
+      #goal-tokens .row { display: flex; justify-content: space-between; font-size: 10px; letter-spacing: 0.14em; font-weight: 800; color: var(--green); }
+      #goal-tokens .bar { height: 9px; margin: 2px 0 3px; border-color: #1f4a30; }
+      #goal-tokens .bar i { background: linear-gradient(90deg, #22d3ee, #4ade80); box-shadow: 0 0 12px rgba(74, 222, 128, 0.8); transition: width 0.25s linear; }
+      #goal-tokens-sub { display: block; font-size: 9.5px; letter-spacing: 0.04em; color: var(--dim); }
+      #goal-tokens.low .row { color: var(--red); animation: knock 0.4s steps(2) infinite; }
+      #goal-tokens.low .bar { border-color: #5a1a28; }
+      #goal-tokens.low .bar i { background: var(--red); box-shadow: 0 0 12px var(--red); }
+      #also-tag { color: #ffb3fb !important; }
+      #also-retry { color: #ffd166 !important; font-weight: 700; }
+      body.paused #help { z-index: 6; }
+      @keyframes flick { 0%, 100% { opacity: 1; } 8% { opacity: 0.35; } 12% { opacity: 1; } 55% { opacity: 0.5; } 58% { opacity: 1; } }
+      #revenue.paid { color: var(--green) !important; text-shadow: 0 0 10px var(--green); animation: knock 0.5s steps(2) 8; }
+      #ratio.ok { color: var(--green) !important; text-shadow: 0 0 10px var(--green); }
+      #rush-bar { height: 4px; margin: -3px 0 6px; border-color: transparent; }
+      #rush-bar.on { border-color: #5a4a10; }
+      #rush-bar i { background: #ffe14a; box-shadow: 0 0 10px #ffe14a; }
+      /* what an app is worth: it sags while nobody uses them */
+      #app-value-row { font-size: 10px; letter-spacing: 0.1em; color: var(--dim); align-items: baseline; padding: 0 8px; }
+      #app-value { font-size: 12px; letter-spacing: 0; color: var(--green) !important; font-weight: 800 !important; }
+      #app-value-row.low { color: var(--red); }
+      #app-value-row.low #app-value { color: var(--red) !important; text-shadow: 0 0 10px var(--red); }
+      #value-bar { height: 4px; margin: 1px 8px 7px; }
+      #value-bar i { background: var(--green); box-shadow: 0 0 8px var(--green); transition: width 0.4s, background 0.4s; }
+      #value-bar.low i { background: var(--red); box-shadow: 0 0 10px var(--red); }
+      #mult.max { color: #ffe14a !important; text-shadow: 0 0 10px #ffe14a; }
+      #stats div { display: flex; justify-content: space-between; }
+      #stats b { color: #fff; font-weight: 600; }
+      #stats h4, #help h4 { margin: 9px 0 3px; font-size: 10px; letter-spacing: 0.14em; color: var(--dim); font-weight: 600; }
+      #stats h4:first-child, #help h4:first-child { margin-top: 0; }
+      #tiles { display: grid !important; grid-template-columns: 1.25fr 1fr; gap: 6px; margin: 2px 0 4px; }
+      #tiles .tile { display: block; border: 1px solid rgba(120, 110, 180, 0.25); border-radius: 8px; padding: 5px 8px 3px; background: rgba(11, 10, 20, 0.6); }
+      #tiles small { display: block; font-size: 8.5px; letter-spacing: 0.06em; color: var(--dim); white-space: nowrap; }
+      #tiles b { display: block; font-size: 24px; line-height: 1.15; font-weight: 800; }
+      #tiles .apps b { color: var(--green); text-shadow: 0 0 12px rgba(74, 222, 128, 0.6); }
+      #tiles .users b { color: var(--red); text-shadow: 0 0 12px rgba(255, 77, 109, 0.6); font-size: 20px; line-height: 1.38; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      /* the one number that sums the whole business up */
+      #ratio-row { border: 1px solid rgba(120, 110, 180, 0.25); border-radius: 8px; padding: 3px 8px; margin-bottom: 6px; background: rgba(11, 10, 20, 0.6);
+        font-size: 10px; letter-spacing: 0.1em; color: var(--dim); align-items: baseline; }
+      #ratio-row { white-space: nowrap; }
+      #stats .card:has(#launch-list:empty) { display: none; }
+      #ratio { white-space: nowrap; font-size: 12.5px; letter-spacing: 0; color: var(--amber) !important; font-weight: 800 !important; }
+      #ratio.inf { color: var(--magenta) !important; text-shadow: 0 0 10px var(--magenta); }
+      #ratio.nan { color: var(--cyan) !important; animation: knock 0.4s steps(2) 6; }
+      #score-row { font-size: 17px; margin-top: 2px; }
+      #score-row b { font-weight: 800; }
+      #quirk-row { display: none !important; }
+      #quirk-row.on { display: block !important; color: var(--amber); font-size: 10px; letter-spacing: 0.05em; margin: 5px 0 0; line-height: 1.35; }
+      #quirk-row.on::before { content: "THIS GAME: "; color: var(--dim); }
+      /* the chain: how many different shots in a row, and how long the next one has */
+      #chain { color: var(--cyan) !important; }
+      #chain-bar { height: 5px; margin: 1px 0 3px; }
+      #chain-bar i { background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+      #chain-bar.low i { background: var(--red); box-shadow: 0 0 10px var(--red); }
+      /* today's launch: three small things to tick off on this ball */
+      #launch-list { display: block !important; }
+      #launch-list div { display: block !important; font-size: 10.5px !important; line-height: 1.3; padding: 1px 0 1px 26px; text-indent: -24px; }
+      #launch-list div.done { color: var(--green); opacity: 0.7 !important; }
+      #launch-hint { display: block !important; color: var(--amber); font-size: 10px; line-height: 1.35; letter-spacing: 0.03em; margin-top: 3px; }
+      #launch-hint:empty { display: none !important; }
+      /* one small card for the three slow meters: credits, bedtime, and what the prompts turned into (six pips) */
+      #meters .meter { display: grid !important; grid-template-columns: 58px 1fr auto; align-items: center; column-gap: 8px; font-size: 9.5px; letter-spacing: 0.1em; color: var(--dim); margin: 2px 0; }
+      #meters .meter b { font-size: 10px; min-width: 30px; text-align: right; letter-spacing: 0; }
+      #meters .meter .bar { height: 6px; }
+      #modes { display: grid !important; grid-template-columns: repeat(6, 1fr); column-gap: 4px; grid-column: 2 / 4; }
+      #modes span { display: block; height: 7px; border-radius: 3px; background: #241f3c; border: 1px solid #2c2550; font-size: 0; overflow: hidden; }
+      #modes span.done { background: var(--green); border-color: var(--green); box-shadow: 0 0 8px rgba(74, 222, 128, 0.7); }
+      #modes span.now { background: var(--magenta); border-color: var(--magenta); box-shadow: 0 0 10px var(--magenta); animation: knock 0.5s steps(2) infinite; }
+      #finale { display: block !important; color: var(--amber); font-size: 10px; letter-spacing: 0.06em; margin-top: 4px; }
+      #finale.ready { color: var(--red); text-shadow: 0 0 10px var(--red); animation: knock 0.5s steps(2) infinite; }
+      @keyframes knock { 50% { opacity: 0.35; } }
+      #visitor.hot { color: var(--amber); text-shadow: 0 0 10px var(--amber); }
+      #credits i { background: var(--cyan); box-shadow: 0 0 10px var(--cyan); transition: width 0.3s; }
+      #credits.low i { background: var(--red); box-shadow: 0 0 12px var(--red); }
+      #stats b.on { color: var(--green); }
+      .bar { height: 7px; border: 1px solid #2c2550; border-radius: 4px; overflow: hidden; display: block !important; }
+      .bar i { display: block; height: 100%; width: 0; background: #8b5cf6; box-shadow: 0 0 10px #8b5cf6; }
+      .bar.hot i { background: var(--magenta); box-shadow: 0 0 14px var(--magenta); }
+      #extra { color: var(--green); visibility: hidden; font-size: 10px; height: 0; overflow: visible; }
+      #help { top: 12px; right: 14px; width: 244px; font-size: 11px; line-height: 1.38; transition: opacity 0.3s; z-index: 3; max-height: calc(100vh - 50px); overflow: hidden; }
+      body:not(.hero) #help:not(.min) { background: rgba(8, 7, 16, 0.94); }
+      #help p { margin: 0 0 4px; }
+      #help .how { margin-top: 8px; }
+      #help em { color: #fff; font-style: normal; }
+      #help .tab { display: none; }
+      /* a ball is in play: the card folds down to a tab */
+      /* the link to the code: between games and while paused, never in the way of a ball */
+      #source { position: absolute; left: 16px; bottom: 14px; z-index: 4; pointer-events: auto; color: var(--dim); text-decoration: none;
+        font-size: 11px; letter-spacing: 0.08em; padding: 4px 8px; border: 1px solid rgba(120, 110, 180, 0.25); border-radius: 6px;
+        background: rgba(8, 7, 16, 0.6); transition: opacity 0.3s, color 0.2s; }
+      #source:hover { color: #fff; border-color: rgba(200, 190, 255, 0.5); }
+      body:not(.hero):not(.paused) #source { opacity: 0; pointer-events: none; }
+      #help.min { width: auto; padding: 5px 11px; opacity: 0.7; top: auto; bottom: 18px; right: 52px; }
+      #help.min .card { display: none; }
+      #help.min .tab { display: block; }
+      kbd { border: 1px solid #3b455e; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; color: #fff; font: inherit; }
+      #power { position: absolute; right: 26px; bottom: 22px; width: 12px; height: 150px; border: 1px solid #262338;
+        border-radius: 4px; background: rgba(8, 7, 16, 0.84); overflow: hidden; }
+      #power i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--amber); box-shadow: 0 0 12px var(--amber); }
+      /* narrow or short windows: the table comes first, the panels shrink and then go */
+      @media (max-width: 1250px) { #help .card { display: none; } #help .tab { display: block; } #help { width: auto; padding: 6px 12px; } }
+      @media (max-width: 1060px) { #help { display: none; } }
+      /* under 1100 px there is no room beside the table for the whole column: the two numbers, the score and the goal card stay */
+      @media (max-width: 1100px) {
+        #stats { width: 150px; left: 8px; top: 8px; }
+        #stats .more, #stats .long, #stats .side, #launch-card, #meters, #ratio-row, #rush-bar, #app-value-row, #value-bar, #chain-bar, #quirk-row.on { display: none !important; }
+        #tiles { grid-template-columns: 1fr; gap: 4px; }
+        #tiles b { font-size: 20px; }
+        #score-row { font-size: 14px; }
+        :root { --dw: clamp(170px, calc((100vw - 68vh) / 2 - 16px), 300px); }
+        #goal { right: 8px; padding: 7px 9px 8px 10px; }
+        #goal-text { font-size: 12.5px; }
+        #goal-hint { font-size: 10px; }
+      }
+      @media (max-width: 900px) { #stats { display: none; } }
+      @media (max-height: 1040px) { #help .how .extra { display: none; } }
+      @media (max-height: 760px) { #stats .long { display: none !important; } #tiles b { font-size: 20px; } #help .how { display: none; } }
+      @media (max-height: 560px) { #help { display: none; } #stats .more { display: none !important; } }
+      /* touch screens (body.touch, set by main.js): a held thumb is a held flipper, never a text selection, a callout
+         or a pull-to-refresh. The hints below say where the thumbs go; main.js switches each one on and off. */
+      body.touch { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+      #touch, #paused .tap { display: none; }
+      body.touch #touch { display: block; }
+      body.touch #paused .keys { display: none; }
+      body.touch #paused .tap { display: block; }
+      body.touch #paused div { margin: 0 14px; padding: 20px 18px 18px; }
+      #touch > div { position: absolute; opacity: 0; transition: opacity 0.35s; text-align: center; }
+      #touch > div.on { opacity: 1; }
+      #touch b { display: block; color: #fff; font-weight: 800; letter-spacing: 0.08em; }
+      #touch span { display: block; color: #c9d2e6; letter-spacing: 0.04em; }
+      #t-start, #t-launch { left: 50%; transform: translateX(-50%); width: min(300px, calc(100vw - 32px)); box-sizing: border-box; padding: 10px 14px 11px; border-radius: 12px;
+        background: rgba(8, 7, 16, 0.86); border: 1px solid rgba(255, 180, 84, 0.55); box-shadow: 0 0 40px rgba(255, 150, 40, 0.22); z-index: 4; }
+      #t-start { top: max(14px, 4vh); }
+      #t-start b, #t-launch b { font-size: 18px; color: var(--amber); text-shadow: 0 0 18px rgba(255, 150, 40, 0.7); }
+      #t-start span, #t-launch span { font-size: 11px; margin-top: 3px; }
+      #t-start.on b { animation: knock 1.1s steps(2) infinite; }
+      #t-launch { top: 34%; }
+      #t-split { left: 50%; top: 22%; bottom: 8%; width: 0; border-left: 2px dashed rgba(255, 255, 255, 0.22); }
+      .t-side { top: 58%; width: 36vw; max-width: 170px; padding: 6px 4px; }
+      #t-left { left: 6px; } #t-right { right: 6px; }
+      .t-side b { font-size: 12px; text-shadow: 0 0 10px #000, 0 0 4px #000; }
+      .t-side span { font-size: 10px; text-shadow: 0 0 8px #000, 0 0 3px #000; }
+      /* wide (a phone on its side): the table is a narrow column, the hints stand on the empty floor beside it */
+      body.touch:not(.dmdflat) .t-side { top: 46%; max-width: 30vw; }
+      body.touch:not(.dmdflat) #t-launch { top: 40%; }
+    </style>
+  </head>
+  <body>
+    <div id="hud">
+      <div id="dmd" class="panel"><div class="well"><canvas id="dmd-canvas"></canvas></div></div>
+      <div id="stats" class="panel">
+        <div class="card">
+          <div id="tiles">
+            <span class="tile apps"><small>APPS SHIPPED</small><b id="apps">0</b></span>
+            <span class="tile users"><small>USERS</small><b id="users">0</b></span>
+          </div>
+          <div id="ratio-row">APPS/USER <b id="ratio">NOT A NUMBER</b></div>
+          <div id="rush-bar" class="bar"><i id="rush-fill"></i></div>
+          <div id="app-value-row">APP VALUE <b id="app-value">100%</b></div>
+          <div id="value-bar" class="bar"><i id="value-fill" style="width:100%"></i></div>
+          <div id="score-row">Score <b id="score">0</b></div>
+          <div>Ball <b id="ball">-</b></div>
+          <div class="side">Rank <b id="level">IDEA GUY</b></div>
+          <div class="side">Revenue <b id="revenue">$0</b></div>
+          <div class="side">Visitors <b id="visitor">-</b></div>
+          <div class="side">Reviews <b id="reviews">-</b></div>
+          <div id="reviews-label" class="side"></div>
+          <div class="side">Chain <b id="chain">-</b></div>
+          <div id="chain-bar" class="bar"><i id="chain-fill"></i></div>
+          <div id="chips" class="more">
+            <span>BONUS <b id="bonusx">X1</b></span><span>SCORE <b id="mult">X1</b></span>
+            <span class="wide">AGENTS <b id="agents">0 / 3</b></span>
+            <span class="wide">UNDO <b id="undo">READY</b></span>
+          </div>
+          <div id="quirk-row"><span id="quirk"></span></div>
+        </div>
+        <div id="launch-card" class="card quiet more">
+          <h4 id="launch-title">TODAY'S LAUNCH</h4>
+          <div id="launch-list"></div>
+          <div id="launch-hint"></div>
+        </div>
+        <div id="meters" class="card quiet">
+          <div class="meter"><span>CREDITS</span><div id="credits" class="bar"><i id="credits-fill" style="width:100%"></i></div><b><span id="plan" style="color:var(--dim);font-weight:400">FREE</span> <span id="credits-n">100%</span></b></div>
+          <div class="meter more"><span>BEDTIME</span><div id="sleep" class="bar" style="grid-column:2/4"><i></i></div></div>
+          <div class="meter long"><span>PROMPTS</span><div id="modes">
+            <span id="mode-0"></span><span id="mode-1"></span><span id="mode-2"></span><span id="mode-3"></span><span id="mode-4"></span><span id="mode-5"></span>
+          </div></div>
+          <div id="finale" class="long">3 MORE UNTIL SOMETHING BIG</div>
+          <div id="extra" class="long">Extra ball ready</div>
+        </div>
+      </div>
+      <div id="goal" class="card off">
+        <small id="goal-kind">NOW</small>
+        <b id="goal-text"></b>
+        <span id="goal-hint"></span>
+        <span id="goal-pay"></span>
+        <div id="goal-tokens">
+          <div class="row"><span>TOKENS</span><span id="goal-tokens-n">100%</span></div>
+          <div class="bar"><i id="goal-tokens-fill" style="width:100%"></i></div>
+          <span id="goal-tokens-sub"></span>
+        </div>
+        <div id="also"><div id="also-retry"></div><div id="also-tag"></div><div id="also-friday"></div><div id="also-help"></div><div id="also-broken"></div><div id="also-rewrites"></div></div>
+      </div>
+      <div id="headline" hidden></div>
+      <div id="help" class="panel">
+        <div class="tab"><kbd>H</kbd> how to vibe</div>
+        <div class="card">
+        <h4>CONTROLS</h4>
+        <kbd>Shift</kbd> or <kbd>&larr;</kbd> <kbd>&rarr;</kbd> flippers<br />
+        <kbd>Space</kbd> or click: start, hold to launch<br />
+        <kbd>&uarr;</kbd> nudge (careful) &nbsp; <kbd>P</kbd> or <kbd>Esc</kbd> pause<br /><kbd>S</kbd> sound <span id="sound">on</span> &nbsp; <kbd>H</kbd> hide this
+        <div class="how">
+        <h4>HOW TO VIBE</h4>
+        <p>Every shot <em>ships an app</em>. Nothing brings a user.</p>
+        <p>Somebody clicked your link? Shoot <em>either orbit</em> (the sign-up page), then <em>REAL USER</em> before they leave. Hit it <em>again</em> to keep them.</p>
+        <p><em>APP VALUE:</em> every app nobody uses makes the next one worth less, down to 40%. A user puts it back to 100%.</p>
+        <p>Shoot the lit <em>Prompt Box</em> and type something vague, or touch nothing and <em>Accept All</em>. Three different results and YESBOT does something big. Sometimes it asks you to <em>pick a model</em>: the good ones cost credits, the cheap ones cost the app.</p>
+        <p><em>Chain:</em> a <em>different</em> shot within 4 seconds pays more. The same shot again does not count: you said make it better, not the same.</p>
+        <p>In play, the card on the right names <em>the one thing</em> that matters now. <em>Today's Launch</em> on the left: three small goals per ball.</p>
+        <p><em>PUBLISH</em> ramp three times adds three agents: <em>ULTRA MODE</em> multiball. Every ball burns <em>tokens</em>, every jackpot costs some, the Prompt Box sells more. At zero it is over. <em>LAUNCH</em> ramp: hype.</p>
+        <p class="extra">Bumpers are <em>downloads</em>. Every tenth looks like a user. The <em>reviews</em> come by themselves; at the right inlane you may hide the <em>"made with AI"</em> tag for double pay, until somebody zooms in.</p>
+        <p class="extra"><em>SHIP ON FRIDAY</em> (from ball 2): hold <em>both flippers</em> while the ball sits in the Prompt Box. Ramps and orbits pay double. No ball save, no safety net.</p>
+        <p class="extra"><em>THE SAFETY NET</em> post between the flippers saves one ball per ball. It never says what it saved.</p>
+        <p class="extra">Once a ball the last real developer <em>offers to help</em>: left inlane. He fixes one thing, quietly.</p>
+        <p class="extra">Spin until bedtime, shoot the <em>hammock</em>, let the agents work overnight.</p>
+        <p class="extra">Before you launch, hold <em>both flippers</em>: "do it again but good". Three shots pay double; it costs your ball save.</p>
+        <p class="extra">Everything burns <em>credits</em>. At zero the plan upgrades itself. You were not asked.</p>
+        </div>
+        </div>
+      </div>
+      <div id="paused"><div><b>PAUSED</b><span>THE AI IS WAITING. IT HAS NOTHING ELSE TO DO.</span><small class="keys"><kbd>P</kbd> <kbd>Esc</kbd> <kbd>Space</kbd> or a click: go on</small><small class="tap">TAP ANYWHERE TO GO ON</small></div></div>
+      <!-- touch screens only (body.touch): there is no keyboard, so the table says where to put your thumbs -->
+      <div id="touch">
+        <div id="t-start"><b>TAP TO START VIBING</b><span>NO KEYBOARD NEEDED. NO CODE EITHER.</span></div>
+        <div id="t-launch"><b id="t-launch-main">HOLD ANYWHERE</b><span id="t-launch-sub">LET GO TO LAUNCH. HOLD LONGER, SHOOT HARDER.</span></div>
+        <div id="t-split"></div>
+        <div id="t-left" class="t-side"><b>&#9664; LEFT FLIPPER</b><span>TAP THIS HALF</span></div>
+        <div id="t-right" class="t-side"><b>RIGHT FLIPPER &#9654;</b><span>TAP THIS HALF</span></div>
+      </div>
+      <div id="toast"></div>
+      <div id="power"><i></i></div>
+      <a id="source" href="https://github.com/interesting-labs/pinball" target="_blank" rel="noopener">OPEN SOURCE ON GITHUB &rarr;</a>
+    </div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

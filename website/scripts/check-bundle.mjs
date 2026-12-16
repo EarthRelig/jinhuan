@@ -1,12 +1,21 @@
-import {readFileSync,readdirSync,existsSync} from 'node:fs'
+import {readFileSync,existsSync} from 'node:fs'
 import {join} from 'node:path'
 import {gzipSync} from 'node:zlib'
 import {legacyRelease} from './legacy-assets.mjs'
 import assert from 'node:assert/strict'
 const client='web/dist/client', worker='web/dist/meme_hall'
 const html=readFileSync(join(client,'app.html'),'utf8')
-const jsFiles=readdirSync(join(client,'assets')).filter(f=>f.endsWith('.js'))
-const bytes=jsFiles.reduce((sum,file)=>sum+gzipSync(readFileSync(join(client,'assets',file))).length,0)
+const manifest=JSON.parse(readFileSync(join(client,'.vite/manifest.json'),'utf8'))
+const visited=new Set(),jsFiles=new Set()
+function collectScripts(key){
+  if(visited.has(key))return
+  visited.add(key)
+  const {file,imports=[],dynamicImports=[]}=manifest[key]
+  if(file.endsWith('.js'))jsFiles.add(file)
+  for(const child of [...imports,...dynamicImports])collectScripts(child)
+}
+collectScripts('app.html')
+const bytes=[...jsFiles].reduce((sum,file)=>sum+gzipSync(readFileSync(join(client,file))).length,0)
 assert.ok(bytes<=130*1024,`首屏脚本超过预算：${bytes}`)
 assert.match(html,/\/assets\/app-[\w-]+\.js/)
 assert.ok(!existsSync(join(worker,'index.html')),'Worker 目录不应有旧 HTML')

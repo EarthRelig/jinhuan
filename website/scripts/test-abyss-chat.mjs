@@ -294,7 +294,21 @@ try {
   await post(anon+'/game-board',member,200,{...dodge,revision:2,playing:false})
   await post(anon+'/game-board',member,200,dodge)
   assert.deepEqual((await api(anon+'/game-board',other,200)).body.playing,visible)
+  const pinball={tab:playTab,viewer:member,game:'ship-it',revision:1,playing:true,summary:Array(10).fill(1)}
+  const originalNotices=(await api(anon+'/game-board',other,200)).body.notices
+  await post(anon+'/game-board',member,200,pinball)
+  const pinballBoard=(await api(anon+'/game-board',other,200)).body
+  assert.deepEqual(pinballBoard.playing.sort((a,b)=>a.game.localeCompare(b.game)),[
+    {name:masked.name,game:'SHIP IT! Pinball'},...visible])
+  assert.deepEqual(pinballBoard.notices,originalNotices)
+  await post(anon+'/game-board',member,200,{...pinball,revision:2,playing:false})
+  await post(anon+'/game-board',member,200,pinball)
+  assert.deepEqual((await api(anon+'/game-board',other,200)).body.playing,visible)
   await post(anon+'/game-board',member,200,{tab:playTab,viewer:member,revision:2,playing:false})
+  if(process.env.SHIP_IT_PLAYWRIGHT){
+    const {testShipItBrowser}=await import('./test-ship-it-browser.mjs')
+    await testShipItBrowser({address,playerCookie:tickets.get(member).slice(4),watcherCookie:tickets.get(other).slice(4)})
+  }
   await post(anon+'/exile',owner,200,{message_id:anonymous})
   const anonNotice=db.prepare("SELECT id FROM chat_messages WHERE group_id=1 AND system_kind='chat_exile'").get().id
   const publicNotice=(await api(anon+'/messages/'+anonNotice,other,200)).body.message

@@ -80,7 +80,7 @@ import { stickerPreviews } from '/sticker-preview.js?v=472f7fbf'
 import { onRemoval, windowContent, wakeWindowContent, observeResourceDocument } from '/resource-memory.js?v=472f7fbf'
 import {focusChatBottom,focusChatMessage,focusChatRow,captureChatScroll} from '/chat-scroll-anchor.js?v=472f7fbf'
 import {refreshMessageReference} from '/message-reference.js?v=472f7fbf'
-import {gameReporter,openDodge52,mountGameBoard} from '/chat-game-board.js'
+import {gameReporter,openDodge52,openShipIt,mountGameBoard} from '/chat-game-board.js'
 import {createChatReadQueue,createChatRealtime,createChatShadowSampler,isChatCursor} from '/chat-realtime.js?v=69059860'
 import {chatRpcRoute} from '/chat-rpc-routes.js?v=472f7fbf'
 import { socialCards } from '/social-preview.js?v=1ae4abea'
@@ -11635,7 +11635,10 @@ function chatPane(g, { onHead, onDestroy, targetDocument = document, topBarsTogg
   const dodgeOpen=S.me&&h('button',{type:'button',class:'cm-bag-open',title:'躲避52D',onclick:()=>{
     if(active())openDodge52(targetDocument,g.id,gameReporter(api,g.id,userId,()=>S.me?.id===userId,targetDocument.defaultView,'dodge52'))
   }},h('b',{'aria-hidden':'true'},'⚑'),h('span',null,'躲避52D'))
-  const toolItems = (g.abyss ? [rouletteOpen,ascentOpen,dodgeOpen] : [bagOpen, botOpen, S.me && rollcallsOpen, S.me && pollsOpen, rouletteOpen, ascentOpen,dodgeOpen]).filter(Boolean)
+  const pinballOpen=S.me&&h('button',{type:'button',class:'cm-bag-open',title:'SHIP IT! Pinball',onclick:()=>{
+    if(active())openShipIt(targetDocument,gameReporter(api,g.id,userId,()=>S.me?.id===userId,targetDocument.defaultView,'ship-it'))
+  }},h('b',{'aria-hidden':'true'},'●'),h('span',null,'SHIP IT! Pinball'))
+  const toolItems = (g.abyss ? [rouletteOpen,ascentOpen,dodgeOpen,pinballOpen] : [bagOpen, botOpen, S.me && rollcallsOpen, S.me && pollsOpen, rouletteOpen, ascentOpen,dodgeOpen,pinballOpen]).filter(Boolean)
   const toolsBtn = h('button', { type: 'button', class: 'cm-tools-btn', title: '工具', 'aria-label': '工具', 'aria-expanded': 'false', onclick: () => setToolsOpen(!toolsOpen) },
     icon('apps', 'i tiny'), h('span', null, '工具'), icon('chevD', 'i tiny cm-tools-chev'))
   const toolsMenu = h('div', { class: 'cm-tools-menu', role: 'group', 'aria-label': '群工具' })

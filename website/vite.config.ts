@@ -20,7 +20,12 @@ export default defineConfig({
       stampLegacyAssets(options.dir)
     },
   }],
-  build: {
-    rollupOptions: { input: `${root}/web/app.html` },
+  environments: {
+    client: {
+      build: {
+        manifest: true,
+        rollupOptions: { input: [`${root}/web/app.html`, `${root}/web/ship-it/index.html`] },
+      },
+    },
   },
 })

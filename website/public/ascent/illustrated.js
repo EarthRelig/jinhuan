@@ -1,6 +1,7 @@
 import {chapter,chapters,keeperOf} from './keepers.js'
 import {roleOf,roomName} from './game.js'
 import {baseId} from './expansion.js'
+import {battleHud} from './battle-view.js'
 
 export function heroArt(role){
   return new URL(`./illustrations/hero-${role}.svg`,import.meta.url).href
@@ -139,7 +140,7 @@ function arenaLandscape(floor){
 const masks=['shield','sword','wheel','bag','dice','question','lamp','bolt','heart','curse','hand','scroll']
 function enemyFigure(run){
   const {room,fight}=run
-  if(fight.id===12||fight.id===13)return `<img class="arena-portrait dealer" src="${dealerArt}" alt="" width="340" height="390" draggable="false">`
+  if(fight.id===12||fight.id===13)return `<img class="arena-portrait dealer" src="${dealerArt}" alt="" width="320" height="330" draggable="false">`
   const keeper=keeperOf(room)
   const seed=keeper?.id??fight.id
   const highlight=[inks.copper,inks.blue,inks.green,inks.violet,inks.gold,inks.purple][seed%6]
@@ -159,34 +160,13 @@ function enemyFigure(run){
     </g><svg x="109" y="109" width="59" height="61" viewBox="0 0 64 64"><path d="M32 4l27 27-26 28L6 32Z" fill="#362b42" stroke="${highlight}" stroke-width="2"/><path d="${glyphs[crest]}" fill="none" stroke="${highlight}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </svg>`
 }
-export function battleStage(run,fx){
-  const job=roleOf(run),br=floorThemes[run.floor-1],opponent=run.fight?run:{...run,fight:{id:fx.foeId}}
+export function battleStage(run){
+  const job=roleOf(run),br=floorThemes[run.floor-1],name=roomName(run.room)
   const scene=arenaLandscape(run.floor)
   return `<figure class="ascent-arena" data-chapter="${chapter(run.floor)}" data-theme="${br?.[2]||'arch'}" aria-label="第 ${run.floor} 层 · ${scene.name}">
     ${scene.art}<figcaption>${scene.name}</figcaption>
-    <div class="arena-unit hero ${fx?.hero||''}"><img class="arena-portrait" src="${heroArt(job.id)}" alt="" width="340" height="390" draggable="false"><span>${job.name}</span>${fx?.playerFloat?`<b class="arena-float">${fx.playerFloat}</b>`:''}</div>
-    <div class="arena-unit enemy ${fx?.enemy||''}">${enemyFigure(opponent)}<span>${roomName(run.room)}</span>${fx?.enemyFloat?`<b class="arena-float">${fx.enemyFloat}</b>`:''}</div>
-    ${fx?.strike?'<div class="arena-strike" aria-hidden="true"></div>':''}
+    <div class="arena-unit hero"><img class="arena-portrait" src="${heroArt(job.id)}" alt="" width="320" height="330" draggable="false"></div>
+    <div class="arena-unit enemy">${enemyFigure(run)}</div>
+    ${battleHud(run,name)}
   </figure>`
-}
-
-export function combatSnapshot(run){
-  const f=run.fight
-  return f?{floor:run.floor,id:f.id,hp:run.hp,foe:f.hp,armor:f.armor,block:f.block}:null
-}
-export function combatMotion(before,run,action){
-  if(!before||before.floor!==run.floor||!['play','end','burst','drain','summon','job'].includes(action))return null
-  const after=combatSnapshot(run)
-  if(after&&before.id!==after.id)return null
-  if(!after||run.phase==='lost'||run.phase==='won'){
-    const lost=run.phase==='lost'
-    return {ending:true,foeId:before.id,hero:lost?'falls':'attack',enemy:lost?'attack':'falls',strike:!lost&&action==='play'}
-  }
-  const hit=Math.max(0,before.foe-after.foe),loss=Math.max(0,before.hp-after.hp)
-  const armor=Math.max(0,before.armor-after.armor),block=Math.max(0,after.block-before.block)
-  return {
-    hero:loss?'hurt':block?'ward':hit||armor?'attack':'',enemy:hit||armor?'hurt':loss?'attack':'',
-    strike:action==='play'&&(hit>0||armor>0),
-    playerFloat:loss?`−${loss} 生命`:block?`+${block} 护甲`:'',enemyFloat:hit?`−${hit} 生命`:armor?`−${armor} 护甲`:'',
-  }
 }

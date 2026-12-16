@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict'
+import {act,card,create,roles} from '../public/ascent/game.js'
+import {battleState,captureBattle} from '../public/ascent/combat-events.js'
+import {cardIllustration} from '../public/ascent/illustrated.js'
+
+function start(role){
+  const run=create(52,role)
+  act(run,'enter',0)
+  return run
+}
+function perform(run,action,index=0){
+  const reference=structuredClone(run)
+  act(reference,action,index)
+  const tape=captureBattle(run,()=>act(run,action,index))
+  assert.deepEqual(run,reference,'Recording must not change the game or its save format')
+  assert.deepEqual(tape.end,battleState(run))
+  return tape
+}
+const names=tape=>tape.events.map(e=>e.type)
+{
+  const run=start('gambler')
+  Object.assign(run.fight,{hand:[0,0],armor:3,energy:3})
+  const tape=perform(run,'play')
+  assert.deepEqual(names(tape).filter(type=>type!=='note'),['play','impact','life','resolve'])
+  const impact=tape.events.find(e=>e.type==='impact').state
+  const life=tape.events.find(e=>e.type==='life').state
+  assert.equal(impact.armor,0)
+  assert.equal(impact.enemy,tape.start.enemy)
+  assert.ok(life.enemy<impact.enemy)
+  assert.equal(life.energy,2)
+  assert.equal(tape.start.hand.length,2)
+  assert.equal(tape.end.hand.length,1)
+}
+{
+  const run=start('gambler')
+  Object.assign(run.fight,{hand:[2],fix:1})
+  const tape=perform(run,'play')
+  assert.equal(tape.events.find(e=>e.type==='roll').detail.result,'必')
+  assert.ok(names(tape).indexOf('roll')<names(tape).indexOf('impact'))
+  const turn=perform(run,'end')
+  assert.ok(names(turn).includes('draw'))
+  assert.ok(names(turn).indexOf('turn')<names(turn).indexOf('draw'))
+}
+{
+  const run=start('alchemist')
+  run.fight.mix=[0,1]
+  const tape=perform(run,'mix',2)
+  assert.deepEqual(tape.events.find(e=>e.type==='brew').detail.batch,[0,1,2])
+  assert.deepEqual(tape.end.mix,[])
+  assert.ok(tape.events.find(e=>e.type==='ingredient').state.mix.length===3)
+}
+{
+  const run=start('reaper')
+  const summoned=perform(run,'summon',0)
+  assert.deepEqual(summoned.events.find(e=>e.type==='summon').state.army,[{kind:0,life:2}])
+  assert.ok(names(perform(run,'end')).includes('follower'))
+  const final=perform(run,'end')
+  assert.ok(names(final).indexOf('follower')<names(final).indexOf('expire'))
+  assert.equal(final.end.army.length,0)
+  assert.ok(final.end.souls>final.start.souls)
+}
+{
+  const run=start('pact')
+  const tape=perform(run,'borrow')
+  assert.equal(tape.events.find(e=>e.type==='contract').state.debts.length,1)
+  assert.equal(tape.end.energy,tape.start.energy+1)
+}
+{
+  const run=start('magician')
+  const id=run.fight.hand[0]
+  assert.equal(perform(run,'stashCard').events.find(e=>e.type==='stash').detail.id,id)
+  assert.equal(perform(run,'retrieve').events.find(e=>e.type==='retrieve').detail.id,id)
+}
+{
+  const run=start('sentinel')
+  assert.equal(perform(run,'stance',1).end.stance,1)
+}
+{
+  const run=start('berserker')
+  run.fight.fury=4
+  assert.equal(perform(run,'burst').end.fury,0)
+}
+{
+  const run=start('gambler')
+  Object.assign(run.fight,{hand:[0],hp:1,armor:0})
+  const tape=perform(run,'play')
+  assert.equal(run.phase,'reward')
+  assert.equal(tape.end,null)
+  assert.ok(names(tape).indexOf('resolve')<names(tape).indexOf('defeat'))
+}
+for(const role of roles){
+  const id=role.deck[0]
+  assert.equal(cardIllustration(card(id),id,'attack'),cardIllustration(card(id+100),id+100,'attack'))
+}
+console.log('Passed seven career presentations, armor-before-HP, dice, draw, follower lifetime, final blow, stable art and replay identity.')

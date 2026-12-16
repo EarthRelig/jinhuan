@@ -379,6 +379,14 @@ const QUOTE_RE = /\[quote="([^"\]]*?), msg:(\d+)((?:, g:(\d+))?)"\]/g
 // msgs：decorateMsgsRaw 的结果，附带只在服务端用的 _uid（消息、引用、一句回应）、_at、_kind（引用）
 export async function finishMessages(c: Ctx, msgs: Row[]) {
   await decorateRouletteNicknames(c.env.DB, msgs)
+  const eligible=msgs.filter(m=>m.user&&m._uid&&!m.system_kind&&!isAnonGroup(m.group_id))
+  if(eligible.length){
+    const ids=JSON.stringify([...new Set(eligible.map(m=>m._uid))])
+    const champions=await all(c.env.DB,`SELECT DISTINCT player,gid FROM ascent_scores
+      WHERE player IN (SELECT value FROM json_each(?)) AND level=10 AND won=1 AND day=0`,ids)
+    const keys=new Set(champions.map(r=>r.gid+':'+r.player))
+    for(const m of eligible)if(keys.has(m.group_id+':'+m._uid))m.user={...m.user,ascent_crown:true}
+  }
   const strip = (m: Row): Row => {
     const { _uid, ...out } = m
     if (out.reply_to) { const { _uid: _a, _at, _kind, ...r } = out.reply_to; out.reply_to = r }

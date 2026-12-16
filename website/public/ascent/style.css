@@ -299,3 +299,14 @@ details+h3{margin-top:20px}
 .profession summary{cursor:pointer}
 .v0{color:#9cdd91}.v1{color:#ffac7d}.v2{color:#95d9ff}
 @media(max-width:540px){.role-options button{padding:5px 8px;font-size:14px}.profession{padding:8px}.profession button{padding:6px;margin:2px;font-size:13px}}
+.rank-choice,.tower-rules{border:1px solid #796447;border-radius:8px;background:#221f1a;padding:10px 14px;margin:10px 0}
+.rank-choice :is(p,details),.tower-rules p{font-size:13px;margin:5px 0;line-height:1.55}
+.rank-choice .inverse{display:flex;align-items:center;gap:8px;color:#ffaca0}
+.rank-choice input[type=checkbox]{width:18px;height:18px;accent-color:#a64538}
+.role-art img{transition:transform .35s ease;cursor:pointer}
+.role-art img.inverted{transform:rotate(180deg);filter:sepia(.4) brightness(.8);outline:3px solid #be5647}
+.affix{display:inline-block;border:1px solid #937855;color:#ffda96;padding:4px 9px;border-radius:5px;margin:4px;vertical-align:top}
+.affix.legend{border-color:#edaa4f;box-shadow:0 0 12px #da994332}
+.last-bet{background:radial-gradient(ellipse at top,#602422,#291217);border-color:#ee7364;color:#ffcdad}
+article:has(.last-bet){background:linear-gradient(150deg,#401b1c,#141519 65%)}
+@media(prefers-reduced-motion:reduce){.role-art img{transition:none}}

@@ -60,7 +60,7 @@ try {
     const send=db.prepare("INSERT INTO chat_messages(group_id,user_id,body,created_at,updated_at) VALUES(?,?,'backfill',?,?)")
     for(let i=0;i<126;i++) send.run(gid,member,now-(1+i%14)*86400,now)
   }
-  applyChatRealtimeTestMigrations(db,274)
+  applyChatRealtimeTestMigrations(db,275)
   assert.equal(db.prepare('SELECT messages FROM site_activity_chat_totals WHERE user_id=?').get(member).messages,252)
   assert.equal(db.prepare('SELECT count(*) n FROM site_activity_login_days WHERE user_id=?').get(member).n,15)
   qualify(below,251);qualify(other,252);qualify(exceptional,252)
@@ -253,6 +253,28 @@ try {
   const anonymous=(await post(anon+'/messages',member,200,{body:'anonymous target'})).body.message.id
   const masked=(await api(anon+'/messages/'+anonymous,other,200)).body.message.user
   assert.ok(masked.anon)
+  {
+    const path=anon+'/ascent'
+    const {day}=(await api(path,member,200)).body
+    const {daily}=await import('../public/ascent/ascension.js')
+    const {create,act,roles}=await import('../public/ascent/game.js')
+    const {seed,role,level}=daily(day)
+    const run=create(seed,roles[role].id,0,level)
+    run.daily=day
+    const moves=[['enter',0]]
+    act(run,'enter')
+    while(run.phase==='battle'){act(run,'end');moves.push(['end',0])}
+    const result={job:role,inverse:false,level,day,seed,moves}
+    await post(path,member,400,{...result,moves:moves.slice(0,1)})
+    await post(path,member,409,{...result,seed:seed+1})
+    await post(path,member,409,{...result,day:0,level:10})
+    await post(path,member,200,result)
+    await post(path,member,200,result)
+    const ranks=(await api(path,other,200)).body.today
+    assert.equal(ranks.length,1);assert.equal(ranks[0].floor,1)
+    assert.ok(!JSON.stringify(ranks).includes('abyss-fixture-'))
+    assert.equal((await api('/api/chat/groups/8/ascent',other,200)).body.today.length,0)
+  }
   {
     const {layout}=await import('../public/dodge52/board.js')
     const game=async(uid,id,action='start',opened=[],mode='race')=>(await post(anon+'/dodge52',uid,200,{id,mode,action,opened})).body

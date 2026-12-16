@@ -111,7 +111,7 @@ for(const key of ['name','skill','item'])assert.equal(new Set(keepers.map(k=>k[k
   act(old,'play')
   assert.equal(old.phase,'won')
 }
-assert.deepEqual([cards.length,relics.length,events.length],[221,87,40])
+assert.deepEqual([cards.length,relics.length,events.length],[221,88,40])
 for(const list of [cards,relics,events])assert.equal(new Set(list.map(a=>a[0])).size,list.length)
 for(const key of ['rule','boon'])assert.equal(new Set(keepers.map(k=>k[key])).size,48)
 // Exercise each trigger through normal actions. A matching rule in the catalog alone isn't sufficient.
@@ -380,17 +380,19 @@ for(const k of keepers)probe(k.item,k.effect,null,k.id)
   assert.deepEqual([f.poison,f.hp],[0,72])
 }
 // 同一批种子与选牌顺序。只读当前手牌和公开状态，不试算下一次随机结果。
-function simulate(role,mode,runs,offset=0,preference=null,path=0){
+function simulate(role,mode,runs,offset=0,preference=null,path=0,level=0){
   const awakeningWins=[0,0,0]
   let raises=0,opportunities=0,wins=0,first=0,second=0,hidden=0,trueWins=0
   for(let seed=offset+1;seed<=offset+runs;seed++){
     const choice=mode==='career'?(seed-1)%3:seed%3
     const trial=mode==='career'?Math.ceil(seed/3):seed
-    const s=create(trial,role,path)
+    const s=create(trial,role,path,level)
     for(let step=0;step<1800&&!['lost','won'].includes(s.phase);step++){
       if(s.phase==='battle'){
         const f=s.fight
         if(mode==='career'){
+          if(f.bet){act(s,'bet',s.cash>=15?2:1);continue}
+          if(f.pledge?.length){act(s,'seal',f.pledge.length-1);continue}
           if(role==='reaper'&&!f.jobUsed)act(s,'summon',f.army.some(unit=>unit.kind===1)?0:1)
           if(role==='sentinel'&&!f.jobUsed)act(s,'stance',intent(s).attack?1:2)
           if(role==='alchemist'&&!f.jobUsed)act(s,'mix',s.awake==='初雪'||intent(s).attack>12?2:f.poison?1:0)
@@ -404,9 +406,9 @@ function simulate(role,mode,runs,offset=0,preference=null,path=0){
           }
           if(s.phase!=='battle')continue
         }
-        const rank=id=>{
+        const rank=(id,i)=>{
           const c=card(id)
-          if(!playable(s,id))return -1
+          if(!playable(s,id,i))return -1
           if(c.name.startsWith('向死而生')&&s.hp>10)return -1
           if(c.type==='guard')return intent(s).attack>f.block?7:0
           if(c.type==='draw'&&s.hp<=1)return -1
@@ -477,9 +479,16 @@ function simulate(role,mode,runs,offset=0,preference=null,path=0){
     if(s.phase==='won'){wins++;awakeningWins[choice]++;if(s.floor===31)trueWins++}
   }
   if(process.env.ASCENT_PATH_RUNS)return console.log(role,paths[path].name,runs,first,second,wins,trueWins)
-  if(preference)console.log(role,preference,runs,first,second,wins,trueWins,awakeningWins)
+  if(preference)console.log(role,level,preference,runs,first,second,wins,trueWins,awakeningWins)
   else console.log({role,mode,runs,offset,opportunities,raises,first,second,hidden,wins,trueWins})
-  if(mode!=='career'||runs>=100)assert.ok(wins>0&&wins<runs)
+  if(!level&&(mode!=='career'||runs>=100))assert.ok(wins>0&&wins<runs)
+}
+if(process.env.ASCENT_LEVELS){
+  const jobs=roles.filter(r=>!process.env.ASCENT_JOB||r.id===process.env.ASCENT_JOB)
+  for(let level=Number(process.env.ASCENT_FROM||0);level<=Number(process.env.ASCENT_TO||10);level++){
+    for(const role of jobs)simulate(role.id,'career',Number(process.env.ASCENT_LEVELS),0,'职业',0,level)
+  }
+  process.exit(0)
 }
 if(process.env.ASCENT_CAREERS){
   for(const role of roles)simulate(role.id,'career',Number(process.env.ASCENT_CAREERS),0,'职业')
@@ -504,4 +513,4 @@ if(process.env.ASCENT_ROLE_RUNS){
   for(const role of roles)for(const mode of role.id==='gambler'?['never','selective','always']:['off','selective','burst'])
     simulate(role.id,mode,runs,Number(process.env.ASCENT_OFFSET||0))
 }
-console.log('221 cards + upgrades, 87 relics, 48 keepers and trophies, 40 events, shop, save replay passed.')
+console.log('221 cards + upgrades, 88 relics, 48 keepers and trophies, 40 events, shop, save replay passed.')

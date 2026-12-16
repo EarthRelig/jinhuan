@@ -27,7 +27,7 @@ export async function rouletteBrowser({address,tickets,admin,feeder,watcher,hero
   }
   try {
     const host=await login(admin,'/chat/8'),guest=await login(feeder,'/chat/8',true),audience=await login(watcher,'/chat/8')
-    // 本地单机游戏只同步在玩状态，其他群友能看到进入和退出。
+    // 验证在玩状态、升格、每日挑战提交与结算后离线。
     const players=audience.locator('.cm-game-board').first().locator('.cm-game-player')
     const climbing=players.filter({hasText:'草饲高塔'})
     await button(host,'草饲高塔').first().click()
@@ -35,6 +35,13 @@ export async function rouletteBrowser({address,tickets,admin,feeder,watcher,hero
     await ascent.locator('[data-act="roles"]').first().click()
     await ascent.locator('[data-act="new"]:enabled').first().click()
     await climbing.first().waitFor()
+    assert.match(await climbing.first().innerText(),/升格 0/)
+    await ascent.locator("[data-act=home]").click()
+    await ascent.locator("[data-act=records]").click()
+    await ascent.locator("[data-act=daily]").click()
+    await ascent.locator("[data-act=enter]").first().click()
+    for(let i=0;i<24&&await ascent.locator("[data-act=end]").count();i++)await ascent.locator("[data-act=end]").click()
+    await ascent.getByText(/成绩已核验/).waitFor()
     await ascent.locator('[data-act="close"]').first().click()
     await climbing.first().waitFor({state:'detached'})
     const hostTable=await arena(host)

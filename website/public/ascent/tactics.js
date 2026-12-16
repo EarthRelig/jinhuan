@@ -1,6 +1,7 @@
 import {card,forecast,incoming,intent,furyPower,sets,setCount,recipes,fusion,relics} from './game.js'
 
 export function badge(c){
+  if(c.pollution)return ['curse','☣ 污染']
   if(c.penalty)return ['curse','☾ 诅咒']
   if(c.checks)return ['luck','⚄ 判定']
   if(c.exhaust&&c.tag==='能力')return ['skill','✦ 能力']
@@ -110,7 +111,7 @@ export function effects(s,enemy){
     add(f.protected,'禁言 · 下次进攻 −6',true)
     add(intent(s).pierce,`本次穿甲 ${intent(s).pierce}`)
   }else{
-    const power=f.str+furyPower(s)+f.redPower+Number(s.gift===1&&s.hp*2<=s.max)+(s.items.includes(17)&&s.hp*2<=s.max?3:0)
+    const power=f.str+furyPower(s)+f.redPower+Number(s.gift===1&&s.hp*2<=s.max)+(s.items.includes(17)&&f.sealed!==17&&s.hp*2<=s.max?3:0)
     add(power,`当前每段攻击 +${power}（力量 ${f.str}）`)
     add(s.path===5&&f.turn<=2,`纸鸦 · 回合末扣敌方 2 血，余 ${3-f.turn} 次`)
     add(s.path===1,'铁棘 · 完全格挡反伤 3')

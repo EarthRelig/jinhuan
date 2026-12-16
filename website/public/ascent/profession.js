@@ -1,3 +1,4 @@
+import {inverted,detach,hasTrait} from './ascension.js'
 import {materials,spirits} from './careers.js'
 
 export function professionState(){
@@ -20,6 +21,12 @@ export function infuse(s,kind,count=1){
     if(fire&&ice&&!f.steam){f.steam=true;f.weak=Math.max(f.weak,1)}
     if(ice===3&&!f.frozen){f.stun=true;f.frozen=true}
     if(fire===3)direct(f,6)
+    if(inverted(s,'alchemist')){
+      f.poison+=Math.floor(poison/2)
+      direct(f,Math.floor(fire*1.5))
+      f.block+=ice
+      f.backlash=(f.backlash||0)+2
+    }
     s.log.unshift('蒸馏 · '+batch.map(k=>materials[k]).join(' + '))
   }
 }
@@ -31,11 +38,13 @@ function die(s,i){
   const [unit]=f.army.splice(i,1)
   f.souls=Math.min(9,f.souls+1)
   f.dead++
-  if(unit.kind===0)direct(f,1)
-  if(unit.kind===1)f.poison++
-  if(unit.kind===2)f.block+=3
-  if(s.awake==='安息')f.block+=2
-  if(s.awake==='挽歌')direct(f,5)
+  if(hasTrait(f,'噬魂')&&!f.triggered.feast){f.hp=Math.min(f.max,f.hp+3);f.triggered.feast=true}
+  const times=inverted(s,'reaper')?2:1
+  if(unit.kind===0)direct(f,times)
+  if(unit.kind===1)f.poison+=times
+  if(unit.kind===2)f.block+=3*times
+  if(s.awake==='安息')f.block+=2*times
+  if(s.awake==='挽歌')direct(f,5*times)
 }
 export function followers(s){
   const f=s.fight
@@ -52,6 +61,7 @@ function retrieve(s,i){
   const f=s.fight
   if(!f.sleeve[i]||f.hand.length>=12)return
   const [slot]=f.sleeve.splice(i,1)
+  if(inverted(s,'magician')&&!f.triggered.freeSleeve){f.freeIndex=f.hand.length;f.triggered.freeSleeve=true}
   f.hand.push(slot.id)
   if(slot.knife)f.discount++
   if(slot.turn<f.turn&&!f.triggered.returned){
@@ -62,7 +72,7 @@ function retrieve(s,i){
 }
 export function borrow(s,n){
   const f=s.fight
-  f.debts.push({due:f.turn+2,n})
+  f.debts.push({due:f.turn+(inverted(s,'pact')?1:2),n})
   if(s.awake==='收债人'&&!f.triggered.borrow){direct(f,9);f.triggered.borrow=true}
 }
 export function jobAction(s,action,i,card){
@@ -70,9 +80,9 @@ export function jobAction(s,action,i,card){
   if(!Number.isInteger(i)||i<0||f.used>=24)return false
   if(s.role==='magician'){
     if(action==='stashCard'&&f.hand[i]!=null&&f.sleeve.length<3&&f.stashed<(s.awake==='千面'?2:1)){
-      const [id]=f.hand.splice(i,1)
+      const [id]=detach(f,i)
       f.sleeve.push({id,turn:f.turn,knife:card(id).name.startsWith('飞刀')})
-      if(!f.stashed&&s.items.includes(84))f.block++
+      if(!f.stashed&&f.sealed!==84&&s.items.includes(84))f.block++
       f.stashed++
     }else if(action==='retrieve')retrieve(s,i)
     else return false
@@ -81,10 +91,11 @@ export function jobAction(s,action,i,card){
   if(f.jobUsed)return false
   if(s.role==='sentinel'&&action==='stance'&&i<3&&i!==f.stance)f.stance=i
   else if(s.role==='alchemist'&&action==='mix'&&i<3)infuse(s,i)
-  else if(s.role==='pact'&&action==='borrow'&&f.energy+f.paid<10){f.energy++;borrow(s,2)}
+  else if(s.role==='pact'&&action==='borrow'&&f.energy+f.paid<10){f.energy+=s.inverse?2:1;borrow(s,2)}
   else if(s.role==='pact'&&action==='redeem'&&f.haunts.length&&f.energy){
     f.energy--;f.paid++;f.haunts.shift();direct(f,10)
   }else if(s.role==='reaper'&&action==='summon'&&i<spirits.length&&f.souls&&f.army.length<3){
+    if(s.inverse)f.backlash=1
     f.souls--;summon(f,i)
   }else if(s.role==='reaper'&&action==='bury'&&f.army[i])die(s,i)
   else return false

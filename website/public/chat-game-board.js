@@ -31,6 +31,11 @@ export function gameReporter(api,gid,viewer,current,win,game='ascent'){
       hide()
     }
   }
+  update.group=gid
+  update.scores=body=>{
+    if(!current())return Promise.reject(new Error('已切换群聊'))
+    return api('/chat/groups/'+gid+'/ascent',body?{method:'POST',body,httpOnly:true}:{httpOnly:true})
+  }
   return update
 }
 
@@ -39,7 +44,7 @@ export function mountGameBoard({stage,h,api,gid,viewer,active,openTable,doc,sync
   const key='chatGameFold:'+viewer+':'+gid
   let folded=win.matchMedia('(max-width:760px)').matches
   try{const saved=localStorage.getItem(key);if(saved!=null)folded=saved==='1'}catch{}
-  const labels={roulette_open:'开桌',roulette_join:'应战',roulette_result:'战报',roulette_probation:'翻盘机会',
+  const labels={ascent_crown:'登顶',roulette_open:'开桌',roulette_join:'应战',roulette_result:'战报',roulette_probation:'翻盘机会',
     roulette_probation_saved:'翻盘成功',roulette_exile_due:'放逐',roulette_exile:'放逐'}
   const toggle=h('button',{type:'button',class:'cm-game-toggle'})
   const players=h('div',{class:'cm-game-players','aria-label':'正在游玩'})
@@ -78,6 +83,9 @@ export function mountGameBoard({stage,h,api,gid,viewer,active,openTable,doc,sync
       const label=h('div',{class:'cm-game-player',title:name+' 正在游玩'+game},h('b',{dir:'auto'},name),' 正在游玩',h('span',null,game))
       if(summary){
         const [floor,,,,,,seed,role]=summary
+        const marker=summary[11]??0
+        const ascension=marker>=1000&&marker%100<=10?marker%100:0
+        const inverse=marker>=1100&&marker<=1110
         const watch=h('button',{type:'button',onclick:async()=>{
           const {card,cardIds,roles}=await import('/ascent/game.js')
           const {openAscent}=await import('/ascent/ui.js')
@@ -89,17 +97,17 @@ export function mountGameBoard({stage,h,api,gid,viewer,active,openTable,doc,sync
             const row=playingSnapshot.find(x=>x.name===name&&x.summary?.[6]===seed)
             if(!row){details.textContent='已离开本局';return}
             const [level,life,cap,foe,shield,round,,job,toxin,mana]=row.summary
-            deck.textContent=row.summary.slice(11).filter(id=>cardIds.includes(id)||cardIds.includes(id-100)).map(id=>card(id).name).join(' / ')
-            details.textContent='第 '+level+' 层 · '+(roles[job]?.name??'冒险者')+' · 生命 '+life+'/'+cap+(round?' · 护甲 '+shield+' · 能量 '+mana+'\n第 '+round+' 回合 · 敌方生命 '+foe+' · 中毒 '+toxin:' · 探索中')
+            deck.textContent=row.summary.slice(row.summary[11]>=1000?12:11).filter(id=>cardIds.includes(id)||cardIds.includes(id-100)).map(id=>card(id).name).join(' / ')
+            details.textContent='第 '+level+' 层 · '+(roles[job]?.name??'冒险者')+' · 升格 '+ascension+(inverse?' · 逆位':'')+' · 生命 '+life+'/'+cap+(round?' · 护甲 '+shield+' · 能量 '+mana+'\n第 '+round+' 回合 · 敌方生命 '+foe+' · 中毒 '+toxin:' · 探索中')
           }
           modal.append(h('b',null,name+' · 高塔观战'),details,h('details',null,h('summary',null,'查看牌组'),deck),h('button',{type:'button',onclick:()=>{
             modal.close()
-            openAscent(doc,viewer,gameReporter(api,gid,viewer,active,win),{seed,role,path:summary[10]??0})
+            openAscent(doc,viewer,gameReporter(api,gid,viewer,active,win),{seed,role,path:summary[10]<=8?summary[10]:0,level:ascension,inverse})
           }},'挑战种子 '+seed),h('button',{type:'button',onclick:()=>modal.close()},'关闭'))
           doc.body.append(modal);modal.showModal();refresh()
           const timer=win.setInterval(refresh,1500)
           modal.onclose=()=>{win.clearInterval(timer);modal.remove()}
-        }},'第 '+floor+' 层 · 观战')
+        }},'升格 '+ascension+' · '+floor+' 层 · 观战')
         label.append(watch)
       }
       return label

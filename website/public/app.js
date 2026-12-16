@@ -1977,6 +1977,7 @@ const growthFrame=r=>'guess-frame gr-'+r.level+(r.board?' luck-frame rank-frame 
 const guessTitle=r=>h('span',{class:'u-title guess-title '+growthFrame(r),title:growthName(r)+' · Lv'+r.level+' · 累计 '+r.wins+(' '+growthUnit(r))},h('span',{class:'guess-title-name'},r.name),h('small',null,'Lv'+r.level))
 const guessBadge=(r,full=false,n)=>h('span',{class:'guess-badge-wrap',title:growthName(r)+' · Lv'+r.level+(n?' · 累计 '+n+(' '+growthUnit(r)):''),'aria-label':growthName(r)+'徽章，等级 '+r.level},badgeArt(h,r.series||'guess',r.level),full&&h('span',null,r.name+' · Lv'+r.level))
 function titleEl(u, where) {
+  if(where==='chat'&&u?.ascent_crown&&!decoHidden(u,'title'))return h('span',{class:'u-title ascent-crown'},'♛ 高塔征服者')
   if (isAnonPerson(u) && !u.deco) return null // 匿名角色显示服务端随机给的称号（「鱼友」没有）
   const personalId=personalOf(u,where)?.id;if(isOwner52Suit(personalId))return owner52Identity(document,{id:personalId,title:!decoHidden(u,'title'),badge:!decoHidden(u,'badge')&&!['none','custom'].includes(u?.deco?.badge_mode)})
   const community=decoAt(u,where)?.community?.title,communityTitle=communityClass(community,'title')
@@ -2108,6 +2109,7 @@ function compactIdentity(u, where, name, ...meta) {
 // 气泡类名：预设气泡 + 自己写的气泡样式（只作用在这个人自己的 .cm-text 上）
 function bubbleParts(u, where = 'chat', frame = false) {
   const own = !!S.me && u?.username === S.me.username
+  if(where==='chat'&&!frame&&u?.ascent_crown)return [{key:'ascent:crown',own,classes:' ascent-bubble'}]
   const personalId=personalOf(u,where)?.id;if(isOwner52Suit(personalId))return [{key:'personal:'+personalId,own,classes:' di52-frame'}]
   const community=decoAt(u,where)?.community?.[frame?'reply':'bubble'],communityBubble=communityClass(community,frame?'reply':'bubble')
   if(communityBubble)return [{key:'community:'+community,own,classes:communityBubble}]

@@ -21,3 +21,8 @@ body.text{background:#fff;color:#20262c;font:13px/1.4 monospace;min-height:0}
 #network{font-size:12px;overflow-wrap:anywhere;max-height:5em;overflow:auto}
 .text #level{max-width:52%}
 #room{font:inherit;max-width:10em;padding:5px;border:1px solid #b4c1d7;border-radius:5px;text-transform:uppercase}
+#grid .hit{outline:3px solid #b41635;outline-offset:-3px;z-index:1}
+#grid .hit .face{inset:13%}
+#grid .wrong{background:#fff;color:#b41635;box-shadow:none}
+.text #grid .hit{outline:0;background:#a6092a;color:white;text-decoration:none}
+.text #grid .flag.correct{color:#007459}

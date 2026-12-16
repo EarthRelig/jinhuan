@@ -23,9 +23,8 @@ const hints={thief:'以最大生命换取异职稀有牌，或用诅咒换取天
 const icons={thief:'✧',fight:'♠',elite:'♣',boss:'♛',shop:'♦',rest:'♥',event:'?'}
 const button=(a,name,i=0,cls='',disabled=false)=>`<button class="${cls}" data-act="${a}" data-i="${i}" ${disabled?'disabled':''}>${name}</button>`
 const title=(tag,name,line)=>`<div class="title"><small>${tag}</small><h2>${name}</h2><p>${line}</p></div>`
-function rankMark(tier){
-  const stars={基础:'◇',初始:'◇',普通:'★',罕见:'★★',稀有:'★★★',传说:'★★★★',诅咒:'✧'}[tier]
-  return `<span class="rank"><span class="rank-stars" aria-hidden="true">${stars}</span><span>${tier}</span></span>`
+function rankLabel(tier){
+  return `<span class="rank">${tier}</span>`
 }
 function face(id,i,action,disabled=false,compare=false,cost,state) {
   const c=card(id)
@@ -54,7 +53,7 @@ function face(id,i,action,disabled=false,compare=false,cost,state) {
   const primary=colors[c.owner]||'#a5acb4'
   const secondary=colors[c.partner]||primary
   const edge=`<i class="origin" style="--job-primary:${primary};--job-secondary:${secondary}" aria-hidden="true"></i>`
-  const copy=head+body+rankMark(c.rarity)+edge
+  const copy=head+body+rankLabel(c.rarity)+edge
   const cls='card tier-'+c.rarity+(c.checks?' fate':'')
   return action?button(action,copy,i,cls,disabled):`<span class="${cls}">${copy}</span>`
 }
@@ -71,7 +70,7 @@ function hallmark(k){
 function collection(){
   const cardsBy=(name,ids,tip='')=>`<details><summary>${name} · ${ids.length} 张</summary>${tip?'<p>'+tip+'</p>':''}${list(ids,id=>face(id+100,0,null,false,true))}</details>`
   const categories={基础攻击:[0,5,6,12,19,39,64],基础防御:[1,7,8,13,33,207],过牌辅助:[4,61,62,206],战术干扰:[9,10,23,34],通用强化:[11,35,65],特殊救场:[18,27,28,52,90]}
-  return title(cards.length+' 张卡牌　/　'+relics.length+' 件遗物','构筑图鉴','◇ 基础　★ 普通　★★ 罕见　★★★ 稀有　✧ 诅咒。箭头右侧是强化后的数值。守关信物收录在守关者名录。')+
+  return title(cards.length+' 张卡牌　/　'+relics.length+' 件遗物','构筑图鉴','箭头右侧是强化后的数值。守关信物收录在守关者名录。')+
     '<h3>职业专属牌</h3>'+roles.map(r=>cardsBy(r.name,cardIds.filter(id=>card(id).owner===r.id&&!card(id).partner),r.talent.text)).join('')+
     cardsBy('双职业',cardIds.filter(id=>card(id).partner),'两种职业均可获得。')+
     '<h3>公共牌</h3>'+Object.entries(categories).map(([name,ids])=>cardsBy(name,ids)).join('')+
@@ -218,7 +217,7 @@ function merchandise({kind,id}){
   const symbol=relic?'✦ 遗物':kind==='heal'?'♥ 恢复':'✂ 精简'
   return `<span class="card tier-${tier}">
     <span class="card-head"><span class="card-title"><span class="sigil ${relic?'luck':kind==='heal'?'toxin':'guard'}">${symbol}</span> <b>${name}</b></span></span>
-    <span class="description">${text}</span>${relic?rankMark(tier):''}
+    <span class="description">${text}</span>${relic?rankLabel(tier):''}
   </span>`
 }
 function shop(s){
@@ -266,7 +265,7 @@ function scene(s){
       '<div class="choices">'+button('rest','休息 · 恢复 '+restGain(s)+' 点生命',0,'choice')+button('upgrade','强化一张牌',0,'choice',!s.deck.some(id=>!upgraded(id)))+'</div>'
     case 'upgrade':case 'remove':{
       const up=s.phase==='upgrade'
-      return title('牌组调整',up?'强化一张牌':s.forget?'还需移除 '+s.forget+' 张牌':'移除一张牌',up?'◇ 基础　★ 普通　★★ 罕见　★★★ 稀有　✧ 诅咒。箭头右侧是强化后的数值。点击牌面强化，每张牌限一次。':'至少保留三张牌，其中一张须能反复造成伤害或施加中毒，且不依赖额外条件。')+
+      return title('牌组调整',up?'强化一张牌':s.forget?'还需移除 '+s.forget+' 张牌':'移除一张牌',up?'箭头右侧是强化后的数值。点击牌面强化，每张牌限一次。':'至少保留三张牌，其中一张须能反复造成伤害或施加中毒，且不依赖额外条件。')+
         list(s.deck,(id,i)=>up&&upgraded(id)?'':face(up?id+100:id,i,'choose',!up&&!canRemove(s,i),up))+(s.forget?'':button('back','返回'))
     }
     case 'shop':return shop(s)

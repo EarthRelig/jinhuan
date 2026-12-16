@@ -292,23 +292,23 @@ details+h3{margin-top:20px}
   left:50%;
   bottom:7px;
   transform:translateX(-50%);
-  display:inline-flex;
-  align-items:center;
-  gap:4px;
-  padding:2px 7px;
+  min-width:44px;
+  padding:3px 9px;
   border:1px solid var(--rim-accent);
   border-radius:4px;
   background:var(--rank-fill);
   color:var(--rank-ink);
-  font:700 10px/1 system-ui,sans-serif;
+  font:700 11px/1 system-ui,sans-serif;
+  letter-spacing:.08em;
+  text-align:center;
   white-space:nowrap;
 }
-.rank-stars{font-size:13px;line-height:1;letter-spacing:1px}
 .tier-普通{
   --rim-width:2px;
   --rim-radius:9px;
   --rim-metal:linear-gradient(160deg,#e0bc8d,#775847 47%,#a77857 72%,#e0bc8d);
   --rim-accent:#ba936e;
+  --rim-shadow:#634939;
   --rank-ink:#f1d8b7;
   --rank-fill:#372923;
 }
@@ -362,45 +362,57 @@ details+h3{margin-top:20px}
   pointer-events:none;
 }
 .tier-诅咒::before{border-style:dashed}
-.tier-罕见::after{
+.tier-普通::after,.tier-罕见::after,.tier-稀有::after,.tier-传说::after,.tier-诅咒::after{
   content:"";
   position:absolute;
+  pointer-events:none;
+}
+.tier-普通::after{
   inset:-1px;
-  border:1px solid #c7edff;
+  --rivet:radial-gradient(circle,#ecd1a6 1px,var(--rim-accent) 1.6px,var(--rim-shadow) 2.5px,#221a16 3px,transparent 3.5px);
+  background:var(--rivet) top left,var(--rivet) top right,var(--rivet) bottom left,var(--rivet) bottom right;
+  background-size:12px 12px;
+  background-repeat:no-repeat;
+}
+.tier-罕见::after{
+  inset:0;
+  border:2px solid #c7edff;
   border-radius:inherit;
+  box-shadow:inset 0 0 0 1px #497895;
   mask:linear-gradient(#000 0 0) top left,linear-gradient(#000 0 0) top right,
     linear-gradient(#000 0 0) bottom left,linear-gradient(#000 0 0) bottom right;
-  mask-size:11px 11px;
+  mask-size:18px 18px;
   mask-repeat:no-repeat;
-  pointer-events:none;
 }
 .tier-稀有::after,.tier-传说::after{
-  content:"";
-  position:absolute;
   inset:-2px;
   border-radius:inherit;
+  --stud:radial-gradient(circle,#fff2c9 0 1px,var(--rim-accent) 1.5px,var(--rim-shadow) 2.3px,#432a17 2.8px,transparent 3.4px);
+  --corner-inlay:#f7df9e;
   background:
-    linear-gradient(135deg,var(--rim-accent) 18%,var(--rim-shadow) 18% 25%,var(--rim-accent) 25% 31%,transparent 31%) top left,
-    linear-gradient(225deg,var(--rim-accent) 18%,var(--rim-shadow) 18% 25%,var(--rim-accent) 25% 31%,transparent 31%) top right,
-    linear-gradient(45deg,var(--rim-accent) 18%,var(--rim-shadow) 18% 25%,var(--rim-accent) 25% 31%,transparent 31%) bottom left,
-    linear-gradient(315deg,var(--rim-accent) 18%,var(--rim-shadow) 18% 25%,var(--rim-accent) 25% 31%,transparent 31%) bottom right;
-  background-size:17px 17px;
+    var(--stud) top 2px left 2px,
+    var(--stud) top 2px right 2px,
+    var(--stud) bottom 2px left 2px,
+    var(--stud) bottom 2px right 2px,
+    linear-gradient(135deg,var(--corner-inlay) 24%,var(--rim-shadow) 24% 31%,var(--rim-accent) 31% 36%,transparent 36%) top left,
+    linear-gradient(225deg,var(--corner-inlay) 24%,var(--rim-shadow) 24% 31%,var(--rim-accent) 31% 36%,transparent 36%) top right,
+    linear-gradient(45deg,var(--corner-inlay) 24%,var(--rim-shadow) 24% 31%,var(--rim-accent) 31% 36%,transparent 36%) bottom left,
+    linear-gradient(315deg,var(--corner-inlay) 24%,var(--rim-shadow) 24% 31%,var(--rim-accent) 31% 36%,transparent 36%) bottom right;
+  background-size:12px 12px,12px 12px,12px 12px,12px 12px,27px 27px,27px 27px,27px 27px,27px 27px;
   background-repeat:no-repeat;
-  pointer-events:none;
 }
-.tier-稀有 .rank,.tier-传说 .rank{padding-inline:10px;border-radius:2px 2px 8px 8px}
-.tier-稀有 .rank::before,.tier-稀有 .rank::after,.tier-传说 .rank::before,.tier-传说 .rank::after{
-  content:"";
-  position:absolute;
-  top:calc(50% - 3px);
-  width:5px;
-  height:5px;
-  border:1px solid var(--rim-accent);
-  background:var(--rank-fill);
-  transform:rotate(45deg);
+.tier-传说::after{--corner-inlay:#ffc087}
+.tier-稀有 .rank,.tier-传说 .rank{border-radius:2px 2px 8px 8px}
+.tier-诅咒::after{
+  inset:0;
+  background:
+    linear-gradient(135deg,var(--rim-accent) 10%,transparent 10% 15%,#a773bf 15% 21%,transparent 21%) top left,
+    linear-gradient(225deg,var(--rim-accent) 10%,transparent 10% 15%,#a773bf 15% 21%,transparent 21%) top right,
+    linear-gradient(45deg,var(--rim-accent) 10%,transparent 10% 15%,#a773bf 15% 21%,transparent 21%) bottom left,
+    linear-gradient(315deg,var(--rim-accent) 10%,transparent 10% 15%,#a773bf 15% 21%,transparent 21%) bottom right;
+  background-size:21px 21px;
+  background-repeat:no-repeat;
 }
-.tier-稀有 .rank::before,.tier-传说 .rank::before{left:-4px}
-.tier-稀有 .rank::after,.tier-传说 .rank::after{right:-4px}
 .origin{
   position:absolute;
   inset:3px;

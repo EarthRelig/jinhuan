@@ -20,12 +20,14 @@ const hints={fight:'赢得 '+goldLabel('22 枚金币')+'，三选一收牌',elit
 const icons={fight:'♠',elite:'♣',boss:'♛',shop:'♦',rest:'♥',event:'?'}
 const button=(a,name,i=0,cls='',disabled=false)=>`<button class="${cls}" data-act="${a}" data-i="${i}" ${disabled?'disabled':''}>${name}</button>`
 const title=(tag,name,line)=>`<div class="title"><small>${tag}</small><h2>${name}</h2><p>${line}</p></div>`
+function rankMark(tier){
+  const stars={基础:'◇',普通:'★',罕见:'★★',稀有:'★★★',诅咒:'✧'}[tier]
+  return `<span class="rank" title="${tier}" aria-label="${tier}">${stars}</span>`
+}
 function face(id,i,action,disabled=false,compare=false,cost,state) {
   const c=card(id)
   const value=compare?`<em class="upgrade-diff">${c.base} → <strong>${c.v}</strong></em>`:`<strong>${c.v}</strong>`
   const effect=upgraded(id)?c.template.replace('#',value):c.text
-  const stars={基础:'◇',普通:'★',罕见:'★★',稀有:'★★★',诅咒:'✧'}[c.rarity]
-  const rank=`<span class="rank" title="${c.rarity}" aria-label="${c.rarity}">${stars}</span>`
   const label=[c.owner?roleOf({role:c.owner}).name+'专属':'',c.penalty?'诅咒 · 入手附身':c.school==='诅咒'?'咒术配合':c.school,c.penalty?'':c.tag].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · ')
   const f=state?.fight
   const detail=action==='play'&&c.type==='exorcise'?(!f.haunts.length?'护甲 +5':f.triggered.transfer?'本回合已转嫁':'转嫁「'+card(f.haunts[0]).name+'」 · +9 伤害'):
@@ -44,9 +46,9 @@ function face(id,i,action,disabled=false,compare=false,cost,state) {
   const stake=c.type==='chipAll'&&inHand?`<small>押全部 ${f.chips} 枚筹码</small>`:''
   const body=compact?`<span class="roll-body" title="${dice.details}">${dice.damage}${stake}${dice.strip}${dice.caption}</span>`:
     `${quick}${dice?.strip||''}<small data-tier="${c.rarity}">${label}</small>${detail?'<strong>'+detail+'</strong>':''}<span class="description">${effect}</span>${dice?.caption||''}`
-  const copy=head+body+rank
+  const copy=head+body+rankMark(c.rarity)
   const cls='card tier-'+c.rarity+(c.penalty?' cursed':c.checks?' fate':'')
-  return action?button(action,copy,i,cls,disabled):`<div class="${cls}">${copy}</div>`
+  return action?button(action,copy,i,cls,disabled):`<span class="${cls}">${copy}</span>`
 }
 const list=(ids,fn)=>'<div class="cards">'+ids.map(fn).join('')+'</div>'
 function bar(hp,max,armor,label) {
@@ -168,6 +170,30 @@ function battle(s){
     ${playableNow?'':'<p class="gold">暂无可用手牌，请结束回合。</p>'}
     ${f.id===12?'<p>52D 在回合末生命不超过一半时进入狂怒，之后进攻 +4。</p>':''}`
 }
+function merchandise({kind,id}){
+  if(kind==='card')return face(id)
+  const relic=kind==='relic'
+  const [name,text]=relic?relics[id]:kind==='heal'?['热汤','恢复 18 点生命。']:['剪刀','移除一张牌。']
+  const tier=relic?relicTier(id):'基础'
+  const symbol=relic?'✦ 遗物':kind==='heal'?'♥ 恢复':'✂ 精简'
+  return `<span class="card tier-${tier}">
+    <span class="card-head"><span class="card-title"><span class="sigil ${relic?'luck':kind==='heal'?'toxin':'guard'}">${symbol}</span> <b>${name}</b></span></span>
+    <span class="description">${text}</span>${relic?rankMark(tier):''}
+  </span>`
+}
+function shop(s){
+  const goods=s.stock.map((item,i)=>{
+    const {kind,price,sold}=item
+    const disabled=sold||price>s.cash||(kind==='heal'&&s.hp===s.max)||(kind==='remove'&&s.deck.length<=3)
+    const tag=`<span class="shop-price">${sold?'售罄':goldLabel(price+' 金币')}</span>`
+    const buy=button('buy',merchandise(item)+tag,i,'shop-buy',disabled)
+    const hp=Math.ceil(price/4)
+    const barter=s.items.includes(25)&&!sold&&['card','relic'].includes(kind)
+    return `<div class="shop-item${sold?' sold':''}">${buy}${barter?button('barter','改付 '+hp+' 生命',i,'shop-barter',s.hp<=hp):''}</div>`
+  })
+  return title('夜市','夜市商店','购买后可以继续挑选。金币仅在本局有效。')+
+    '<div class="shop-grid">'+goods.join('')+'</div>'+button('leave','离开夜市 →')
+}
 function scene(s){
   if(s.practice&&s.phase!=='battle')return title('图鉴试战 · '+keeperOf(s.room).name,s.phase==='won'?'试战胜利':'试战落败','主线进度未变。')+button('return','返回名录',0,'primary')
   switch(s.phase){
@@ -197,14 +223,7 @@ function scene(s){
       return title('牌组调整',up?'强化一张牌':'移除一张牌',up?'◇ 基础　★ 普通　★★ 罕见　★★★ 稀有　✧ 诅咒。箭头右侧是强化后的数值。点击牌面强化，每张牌限一次。':'至少保留三张牌，其中一张须能反复造成伤害或施加中毒，且不依赖额外条件。')+
         list(s.deck,(id,i)=>up&&upgraded(id)?'':face(up?id+100:id,i,'choose',!up&&!canRemove(s,i),up))+button('back','返回')
     }
-    case 'shop':return title('夜市','夜市商店','购买后可以继续挑选。金币仅在本局有效。')+
-      '<div class="choices">'+s.stock.map(({kind,id,price,sold},i)=>{
-        const [name,text]=kind==='relic'?[relics[id][0]+' · '+relicTier(id),relics[id][1]]:kind==='card'?[card(id).name+' · '+card(id).cost+' 费',(card(id).owner?roleOf(s).name+'专属 · ':'')+card(id).school+' · '+card(id).rarity+'　'+card(id).text]:
-          kind==='heal'?['热汤','恢复 18 点生命。']:['剪刀','移除一张牌。']
-        const buy=button('buy','<b>'+name+'</b><p>'+text+'</p><strong>'+(sold?'售罄':goldLabel(price+' 金币'))+'</strong>',i,'choice',sold||price>s.cash||kind==='heal'&&s.hp===s.max||kind==='remove'&&s.deck.length<=3)
-        const hp=Math.ceil(price/4)
-        return s.items.includes(25)&&!sold&&['card','relic'].includes(kind)?'<div class="barter">'+buy+button('barter','改付 '+hp+' 生命',i,'',s.hp<=hp)+'</div>':buy
-      }).join('')+'</div>'+button('leave','离开夜市 →')
+    case 'shop':return shop(s)
     case 'won':case 'lost':{
       const win=s.phase==='won'
       return title(win?'通关 · 第 '+s.floor+' 层':'止步于第 '+s.floor+' 层',win?(s.floor===31?'最后的庄家':'高塔之巅'):'桌上又空了一个位置',

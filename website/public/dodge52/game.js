@@ -21,6 +21,8 @@ let pending=null,animated=!matchMedia('(prefers-reduced-motion: reduce)').matche
 const url=new URL(location.href)
 if(url.searchParams.has('mode'))animated=url.searchParams.get('mode')==='animated'
 else try{animated=localStorage.getItem('tide:mode')==='animated'}catch{}
+const saveKey=`dodge52:board:1:${url.searchParams.get('viewer')||'local'}:${gid}`
+let first=null,seed=null
 const result=document.querySelector('dialog')
 function face(sad=false){
  return '<div class="face '+(sad?'sad':'')+'"><i></i><strong>'+(sad?'T ︵ T':'● ᴗ ●')+'</strong></div>'
@@ -62,13 +64,68 @@ function clickCell(i){
  }
  pending={i,timer:setTimeout(()=>{pending=null;mark(i)},320)}
 }
-function reset(next=false){
+function clearBoard(){
+ try{sessionStorage.removeItem(saveKey)}catch{}
+}
+function saveBoard(){
+ if(done)return
+ const state=cells.map(c=>c.flag?'F':c.open?'O':c.el.classList.contains('hit')?'!':'.').join('')
+ const since=start===null?null:Date.now()-Math.floor(performance.now()-start)
+ const viewport=$('grid').parentElement
+ const data={rule,level:$('level').selectedIndex,stage,seed,first,state,since,run,
+   room:$('room').value,x:viewport.scrollLeft,y:viewport.scrollTop}
+ try{sessionStorage.setItem(saveKey,JSON.stringify(data))}catch{}
+}
+function reveal(c){
+ c.open=true;left--;c.el.className='open'
+ c.el.textContent=c.num||''
+ c.el.style.color=['','#214fc5','#007459','#c82e44','#6334af','#884607','#146885','#932463','#222'][c.num]
+}
+function resumeBoard(){
+ const saved=JSON.parse(sessionStorage.getItem(saveKey))
+ if(!saved)return false
+ $('rule').value=saved.rule
+ $('level').selectedIndex=saved.level
+ if(!$('rule').value||$('level').selectedIndex<0||!Number.isSafeInteger(saved.stage)||saved.stage<1)return false
+ stage=saved.stage
+ reset(false,true)
+ if(saved.state.length!==cells.length||!/^[.FO!]+$/.test(saved.state))return false
+ if(online()&&!saved.run)return false
+ if(saved.since!==null){
+  if(!Number.isFinite(saved.since)||!Number.isInteger(saved.first)||!cells[saved.first]||!Number.isInteger(saved.seed))return false
+  first=saved.first;seed=saved.seed
+  const board=layout(n,rows,total,first,seed)
+  if(board.some((c,i)=>c.mine&&saved.state[i]==='O'||!c.mine&&saved.state[i]==='!'))return false
+  cells.forEach((c,i)=>Object.assign(c,board[i]))
+  start=performance.now()-Math.max(0,Date.now()-saved.since)
+ }
+ cells.forEach((c,i)=>{
+  if(saved.state[i]==='O')reveal(c)
+  if(saved.state[i]==='F'){c.flag=true;c.el.className='flag';flags++}
+  if(saved.state[i]==='!')c.el.className='hit'
+ })
+ renderMode();stats()
+ $('grid').parentElement.scrollTo(saved.x,saved.y)
+ if(start!==null){$('msg').textContent='还有 '+left+' 个安全格';sendState(true)}
+ if(online()){
+  run=saved.run
+  $('room').value=saved.room
+  $('room').disabled=$('start').disabled=true
+  waiting=true
+  $('network').textContent='正在恢复挑战…'
+  void poll()
+ }
+ clock()
+ return true
+}
+function reset(next=false,restoring=false){
+ if(!restoring){clearBoard();first=seed=null}
  if(run&&rule==='race'&&!done)void request('leave',run).catch(()=>{})
  run=null
  version++
  rule=$('rule').value
  waiting=online()
- if(next!==true)stage=1
+ if(!restoring&&next!==true)stage=1
  $('room').hidden=rule!=='race'
  $('room').disabled=false
  $('start').hidden=!online()
@@ -114,7 +171,7 @@ function mark(i){
  const c=cells[i]
  if(done||c.open||rule==='blind')return
  c.flag=!c.flag;flags+=c.flag?1:-1
- c.el.className=c.flag?'flag':'';c.el.textContent=c.flag?(animated?'⚑':'F'):(animated?'':'·');stats()
+ c.el.className=c.flag?'flag':'';c.el.textContent=c.flag?(animated?'⚑':'F'):(animated?'':'·');stats();saveBoard()
 }
 function openCell(i){
  if(rule==='speed'&&start!==null&&remaining()<=0&&!done)return finish(false,'时间耗尽')
@@ -123,10 +180,12 @@ function openCell(i){
  if(start===null){
   let board
   for(let attempt=0;attempt<200;attempt++){
-   board=layout(n,rows,total,i,run?.seed??crypto.getRandomValues(new Uint32Array(1))[0])
+   seed=run?.seed??crypto.getRandomValues(new Uint32Array(1))[0]
+   board=layout(n,rows,total,i,seed)
    if(rule!=='logic'||solvable(board,i,total))break
    if(attempt===199){$('msg').textContent='生成超时，请重新双击';return}
   }
+  first=i
   cells.forEach((c,j)=>Object.assign(c,board[j]))
   start=performance.now()-(run?Math.max(0,Date.now()+offset-run.start):0)
   sendState(true)
@@ -137,13 +196,12 @@ function openCell(i){
   const a=cells[queue.pop()]
   if(a.open||a.flag)continue
   if(a.mine){a.el.className='hit';return finish(false)}
-  a.open=true;left--;a.el.className='open'
-  a.el.textContent=a.num||''
-  a.el.style.color=['','#214fc5','#007459','#c82e44','#6334af','#884607','#146885','#932463','#222'][a.num]
+  reveal(a)
   if(!a.num)queue.push(...a.around)
  }
  $('msg').textContent='还有 '+left+' 个安全格'
  if(!left)finish(true)
+ else saveBoard()
 }
 function finish(win,reason){
  if(done)return
@@ -151,12 +209,13 @@ function finish(win,reason){
  pending=null
  if(online()&&!reason){
   waiting=true
+  saveBoard()
   $('msg').textContent='正在确认结果…'
   void sync('move')
   return
  }
  sendState(false)
- won=win;done=true;clock()
+ won=win;done=true;clearBoard();clock()
  const t=elapsed()
  for(const c of cells){
   if(c.flag){
@@ -191,13 +250,16 @@ $('mode').onclick=()=>{animated=!animated
  renderMode()}
 $('level').onchange=$('rule').onchange=()=>reset()
 $('again').onclick=$('reset').onclick=()=>reset(rule==='endless'&&done&&!left)
-reset()
-
 function sendState(playing){
  if(parent!==window)parent.postMessage({type:'dodge52',playing},location.origin)
 }
+$('mini').hidden=parent===window
+$('mini').onclick=()=>parent.postMessage({type:'dodge52',minimize:true},location.origin)
 $('exit').onclick=()=>{
- if(run&&rule==='race'&&!done)void request('leave',run).catch(()=>{})
+ if(run&&rule==='race'&&!done){
+  void request('leave',run).catch(()=>{})
+  done=true;clearBoard()
+ }else saveBoard()
  if(parent===window)location.assign('/chat')
  else parent.postMessage({type:'dodge52',close:true},location.origin)
 }
@@ -215,7 +277,11 @@ async function sync(action){
  try{
   const data=await request(action,run)
   if(current!==version||!run||data.now<(run.now||0))return
-  if(data.state==='playing'&&action==='move'&&waiting&&start!==null)return
+  if(start!==null&&data.state==='playing'&&data.seed!==seed){
+   clearBoard();done=true;run=null;sendState(false)
+   $('network').textContent='挑战已更换，请重新开始'
+   return
+  }
   run=data
   offset=data.now-Date.now()
   let line=''
@@ -223,6 +289,10 @@ async function sync(action){
   else if(data.state==='playing'){
    if(data.start>data.now)line='还有 '+Math.ceil((data.start-data.now)/1000)+' 秒开局'
    else if(waiting&&start===null){waiting=false;openCell(65)}
+   else if(start!==null){
+    if(waiting)start=performance.now()-Math.max(0,data.now-data.start)
+    waiting=!left||cells.some(c=>c.el.classList.contains('hit'))
+   }
    if(rule==='race'&&data.paired&&data.rival){
     const r=data.rival
     line+=' 对手已开 '+r.progress+'/120'
@@ -233,17 +303,18 @@ async function sync(action){
    else if(!done){done=true;$('msg').textContent=data.state==='won'?'挑战已完成':'本次挑战结束';sendState(false)}
    if(data.state==='won')line='用时 '+(Math.max(0,data.finish-data.start)/1000).toFixed(1)+' 秒'
    if(rule==='daily')line+=' 今日榜 '+data.ranks.map((r,i)=>`${i+1}. ${r.mine?'我':'玩家'+r.alias} ${(r.ms/1000).toFixed(1)}s`).join(' · ')
-   run=null
+   run=null;clearBoard()
   }
+  if(run&&start===null)saveBoard()
   $('network').textContent=line
  }catch(e){
   if(current!==version)return
   $('network').textContent=e.message
-  if(action==='start'||[401,403,404,409].includes(e.status)){
+  if([400,401,403,404,409].includes(e.status)){
    $('start').disabled=false
    $('room').disabled=false
    waiting=true
-   run=null
+   run=null;clearBoard()
    sendState(false)
    if(start!==null){done=true;$('start').disabled=true}
   }
@@ -254,11 +325,23 @@ $('start').onclick=()=>{
  $('start').disabled=true
  $('room').disabled=true
  run={id:crypto.randomUUID(),room:rule==='race'?$('room').value.trim().toUpperCase():''}
- void sync('start')
+ saveBoard()
+ void poll()
 }
-setInterval(async()=>{
- if(reading||!run?.now)return
+async function poll(){
+ if(reading||!run)return
  reading=true
- try{await sync(start===null?'poll':'move')}finally{reading=false}
-},1000)
-window.addEventListener('pagehide',()=>{if(run&&rule==='race'&&!done)void request('leave',run).catch(()=>{})})
+ try{await sync(!run.now?'start':start===null?'poll':'move')}finally{reading=false}
+}
+setInterval(poll,1000)
+function suspend(){
+ if(pending){clearTimeout(pending.timer);mark(pending.i);pending=null}
+ saveBoard()
+}
+window.addEventListener('pagehide',suspend)
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)suspend()
+ else if(run)void poll()
+ else if(!done)clock()
+})
+try{if(!resumeBoard())reset()}catch{clearBoard();reset()}

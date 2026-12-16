@@ -54,6 +54,7 @@ import {abyssApplication,abyssBadge,abyssInviteCard,abyssLevelTable,abyssShareDi
 import {exileVoteCard} from '/chat-exile.js?v=1'
 import {mountRoulette} from '/abyss-roulette.js?v=1'
 import {rouletteNickname,updateRouletteNickname} from '/abyss-roulette-nickname.js?v=1'
+import {gameWindows,rememberGame} from '/game-window.js'
 import {createRouletteWindow} from '/abyss-roulette-window.js?v=1'
 import {presentRouletteCrowns} from '/abyss-roulette-crown.js?v=1'
 import {presentRouletteInvitations,watchRouletteInvitations,requestRouletteInvitation} from '/abyss-roulette-invitations.js?v=1'
@@ -6669,11 +6670,30 @@ function presentRouletteProbation(groups,userId) {
     h('span',null,'未能翻盘将在「'+group.name+'」禁言 '+p.penalty_seconds/60+' 分钟。'),
     h('button',{type:'button',class:'btn abyss-primary',onclick:()=>{if(S.me?.id===userId) openRoulette(group.id)}},'去翻盘'))
 }
-function openRoulette(groupId,tableId,replace=false) {
+function resumeGames(uid){
+  const windows=gameWindows(window,uid)
+  for(const kind of ['dodge52','ascent','roulette']){
+    const saved=windows[kind]
+    if(!Number.isSafeInteger(saved?.gid)||saved.gid<=0)continue
+    if(kind==='roulette'){
+      if(!rouletteWindow&&/^[a-f0-9]{32}$/.test(saved.table))openRoulette(saved.gid,saved.table,false,saved)
+      continue
+    }
+    const report=gameReporter(api,saved.gid,uid,()=>S.me?.id===uid,window,kind)
+    report.resume=saved
+    if(kind==='dodge52')openDodge52(document,saved.gid,report)
+    else import('/ascent/ui.js').then(({openAscent})=>{
+      if(S.me?.id===uid)openAscent(document,uid,report)
+    }).catch(()=>toast('高塔窗口恢复失败，可从群工具继续游戏','err'))
+  }
+}
+function openRoulette(groupId,tableId,replace=false,resume=null) {
   if(rouletteWindow) {if(replace) rouletteWindow.close();else {rouletteWindow.restore();return}}
   closePop()
   const userId=S.me?.id
-  const session=createRouletteWindow({h,onClose:()=>{if(rouletteWindow===session) rouletteWindow=null},
+  const session=createRouletteWindow({h,resume,
+    onChange:state=>rememberGame(window,userId,'roulette',state),
+    onClose:()=>{if(rouletteWindow===session){rouletteWindow=null;rememberGame(window,userId,'roulette',null)}},
     onCancel:async data=>{try {await api('/chat/groups/'+data.group_id+'/roulette/tables/'+data.id+'/cancel',{method:'POST'})}catch(e){toast(e.message,'err')}},
     onAccepted:()=>toast('有人接下了你的赌局，开战！','ok')})
   rouletteWindow=session
@@ -16719,6 +16739,7 @@ async function bootApplication() {
   route()
   loadNotices()
   if (fishPrefs().open && FISH_OK() && !S.skin) fishResume()
+  resumeGames(S.me.id)
   window.dispatchEvent(new Event('appready'))
   if (S.me) setTimeout(() => import('/account-login-prompt.js?v=472f7fbf').then((m) => m.maybePromptLoginPassword()).catch(() => {}), 2500)
   // b13: 庄园已经下线，不再加载遗留悬浮入口。

@@ -3,16 +3,17 @@ import {keepers,keeperOf,chapter,chapters} from './keepers.js'
 import {upgraded,eventText,schools,relicTier} from './expansion.js'
 import {forecast,paths,canExchange,eventCard,drainGain,limits,healRoom,endPreview,cardIds,furyPower,odds,raiseOdds,hexCount,fatigueDamage,fatigueStart,roles,roleOf,canRemove,actualCost,cards,activeKeeper,restore,practice,create,act,preview,roomName,card,relics,intent,playable,restGain,events,eventAllowed} from './game.js'
 
+import {gameWindow} from '../game-window.js'
 export function openAscent(doc,uid,onPlaying,challenge) {
-  const dialog=doc.createElement('dialog')
-  dialog.setAttribute('aria-label','草饲高塔')
-  dialog.style.cssText='box-sizing:border-box;width:min(1120px,96%);height:min(870px,96dvh);max-width:100vw;max-height:100dvh;border:1px solid #6a5a40;padding:0;background:#101416;color:#efe6d4;border-radius:10px;box-shadow:0 0 0 100vmax #000b'
-  const host=doc.createElement('div')
-  dialog.append(host)
-  doc.body.append(dialog)
-  dialog.addEventListener('close',()=>{onPlaying?.(false);dialog.remove()},{once:true})
-  mount(host,uid,()=>dialog.close(),onPlaying,challenge)
-  dialog.showModal()
+  gameWindow(doc,'ascent','草饲高塔',onPlaying,(dialog,minimize)=>{
+    dialog.style.cssText='box-sizing:border-box;width:min(1120px,96%);height:min(870px,96dvh);max-width:100vw;max-height:100dvh;border:1px solid #6a5a40;padding:0;background:#101416;color:#efe6d4;box-shadow:0 0 0 100vmax #000b'
+    const host=doc.createElement('div')
+    dialog.append(host)
+    const close=()=>dialog.close()
+    close.minimize=minimize
+    mount(host,uid,close,onPlaying,challenge)
+    if(onPlaying?.resume?.playing)host.shadowRoot.querySelector('[data-act=resume]')?.click()
+  })
 }
 const kinds={fight:'遭遇',elite:'精英',boss:'关主',shop:'商店',event:'奇遇',rest:'休息'}
 const goldLabel=label=>`<b class="chips" title="金币用于夜市购物和奇遇。新局重新计算。">${label}</b>`
@@ -281,13 +282,17 @@ function chooseRole(r,active,home){
       <p><b>炼毒师 · 恶魔</b>调制毒剂，积累毒素后引爆。</p></div>
     </section></main>`
 }
+function windowButtons(close){
+  if(!close)return ''
+  return (close.minimize?button('minimize','小窗'):'')+button('close','退出')
+}
 function homePage(s,started,saved,close){
   const finished=['won','lost'].includes(s.phase)
   const active=started&&!finished
   const status=active?chapters[chapter(s.floor)]+'　·　第 '+s.floor+' 层　·　生命 '+s.hp+' / '+s.max:
     finished?(s.phase==='won'?'上局通关':'上局止步')+'　·　第 '+s.floor+' 层':'双职业　◆　三章旅程　◆　四十八位守关者'
   return `<section class="cover">
-    <div class="cover-top"><small>52D MEME　 /　文字版</small>${close?button('close','退出'):''}</div>
+    <div class="cover-top"><small>52D MEME　 /　文字版</small>${windowButtons(close)}</div>
     ${coverArt()}
     <div class="home-body">
       <div class="arcana-title" aria-hidden="true">XVI　✦　THE TOWER</div>
@@ -371,7 +376,7 @@ export function mount(host,uid,close,onPlaying,challenge) {
     const main=view==='codex'?codex(s):deck?title('本局牌组','全部 '+s.deck.length+' 张','按获得顺序排列，⁺ 表示已经强化。')+list(s.deck,(id,i)=>face(id,i)):
       help?rules:scene(s)
     panel.innerHTML=`<header><div><small>52D MEME　 /　文字试玩版</small><h1>草饲高塔 <em>${s.practice?'图鉴试战':chapters[chapter(s.floor)]}</em></h1></div>
-      <nav>${button('deck','牌组 '+s.deck.length)}${button('help','规则')}${s.practice?button('return','结束试战'):button('codex','名录')+button('home','主菜单')}${close?button('close','退出'):''}</nav></header>
+      <nav>${button('deck','牌组 '+s.deck.length)}${button('help','规则')}${s.practice?button('return','结束试战'):button('codex','名录')+button('home','主菜单')}${windowButtons(close)}</nav></header>
       <section class="status">${Number.isInteger(s.initialSeed)?`<span>种子 ${s.initialSeed}</span>`:''}<b>${role.name}</b><b class="red">生命 ${s.hp} / ${s.max}</b>${goldLabel('金币 '+s.cash)}${s.practice?'试战 · 不存档':'<b>封印 '+s.seals+'/2</b>'}<span class="${saved?'':'warning'}">${s.practice?'':saved?'已保存至本机':'无法保存，退出会丢失进度'}</span></section>
       ${s.practice?'':'<div class="track">'+s.route.slice(start,start+10).map((rooms,i)=>{
         const floor=start+i+1
@@ -426,6 +431,7 @@ export function mount(host,uid,close,onPlaying,challenge) {
       doc.defaultView.navigator.clipboard?.writeText(text).then(()=>{note.textContent='已复制 · '+text}).catch(()=>{})
       return
     }
+    if(a==='minimize')return close?.minimize()
     if(a==='close')return close?.()
     if(a==='home'){home=true;view=''}
     else if(a==='resume'){home=false;view=''}

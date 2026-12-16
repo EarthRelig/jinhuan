@@ -1,8 +1,11 @@
+import {gameWindow} from './game-window.js'
 const endpoint=gid=>'/chat/groups/'+gid+'/game-board'
 const changed='chat-game-board-change'
 
 // 每个游戏窗口独立续期，避免一个标签页退出时清掉另一个。
 export function gameReporter(api,gid,viewer,current,win,game='ascent'){
+  update.viewer=viewer
+  update.gid=gid
   const tab=crypto.randomUUID()
   let playing=false,revision=0,timer,summary,last=0
   function report(on){
@@ -21,6 +24,8 @@ export function gameReporter(api,gid,viewer,current,win,game='ascent'){
     if(on&&playing&&Date.now()-last>2000){last=Date.now();report(true)}
     if(playing===on)return
     playing=on
+    update.playing=on
+    update.saveWindow?.()
     if(on){
       win.addEventListener('pagehide',hide)
       win.addEventListener('pageshow',start)
@@ -152,26 +157,21 @@ export function mountGameBoard({stage,h,api,gid,viewer,active,openTable,doc,sync
 
 export function openDodge52(doc,gid,report){
   const win=doc.defaultView
-  const dialog=doc.createElement('dialog')
-  dialog.className='dodge52-window'
-  dialog.setAttribute('aria-label','躲避52D')
-  const frame=doc.createElement('iframe')
-  frame.title='躲避52D'
-  frame.src='/dodge52/index.html?gid='+gid
-  dialog.append(frame)
-  function receive(e){
-    if(e.source!==frame.contentWindow||e.origin!==win.location.origin||e.data?.type!=='dodge52')return
-    if(typeof e.data.animated==='boolean')dialog.classList.toggle('animated',e.data.animated)
-    if(e.data.close)dialog.close()
-    else if(typeof e.data.playing==='boolean')report(e.data.playing)
-  }
-  win.addEventListener('message',receive)
-  dialog.onclose=()=>{
-    win.removeEventListener('message',receive)
-    report(false)
-    dialog.remove()
-  }
-  dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
-  doc.body.append(dialog)
-  dialog.showModal()
+  gameWindow(doc,'dodge52','躲避52D',report,(dialog,minimize)=>{
+    dialog.className='dodge52-window'
+    const frame=doc.createElement('iframe')
+    frame.title='躲避52D'
+    frame.src='/dodge52/index.html?'+new URLSearchParams({gid,viewer:report.viewer})
+    dialog.append(frame)
+    function receive(e){
+      if(e.source!==frame.contentWindow||e.origin!==win.location.origin||e.data?.type!=='dodge52')return
+      if(typeof e.data.animated==='boolean')dialog.classList.toggle('animated',e.data.animated)
+      if(e.data.minimize)minimize()
+      else if(e.data.close)dialog.close()
+      else if(typeof e.data.playing==='boolean')report(e.data.playing)
+    }
+    win.addEventListener('message',receive)
+    dialog.onclick=e=>{if(e.target===dialog)minimize()}
+    return ()=>win.removeEventListener('message',receive)
+  })
 }

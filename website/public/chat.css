@@ -2746,3 +2746,7 @@ html[data-jh-embed="room"] body.chat-mode #main { padding-top: 0; padding-bottom
 .cm-game-player:has(button){flex-wrap:wrap;white-space:normal;line-height:1.4}
 .cm-game-player button{display:block;margin-left:auto;text-decoration:underline}
 .cm-tower-watch{white-space:pre-line;width:min(320px,92vw);border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text);line-height:1.8}
+.game-window-dock{position:fixed;left:10px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:45;display:grid;gap:6px}
+.game-restore{background:var(--surface,#fff);color:var(--text,#222);border:1px solid var(--line,#aaa);border-radius:18px;padding:8px 14px;cursor:pointer;box-shadow:0 3px 12px #0002}
+.game-restore[hidden]{display:none}
+body:has(.roulette-mini:not([hidden])) .game-window-dock{bottom:calc(240px + env(safe-area-inset-bottom))}

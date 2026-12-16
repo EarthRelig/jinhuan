@@ -320,7 +320,7 @@ try {
   const originalNotices=(await api(anon+'/game-board',other,200)).body.notices
   await post(anon+'/game-board',member,200,pinball)
   const pinballBoard=(await api(anon+'/game-board',other,200)).body
-  assert.deepEqual(pinballBoard.playing.sort((a,b)=>a.game.localeCompare(b.game)),[
+  assert.deepEqual(pinballBoard.playing.sort((a,b)=>a.game.localeCompare(b.game,'en')),[
     {name:masked.name,game:'SHIP IT! 弹球'},...visible])
   assert.deepEqual(pinballBoard.notices,originalNotices)
   await post(anon+'/game-board',member,200,{...pinball,revision:2,playing:false})

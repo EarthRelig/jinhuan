@@ -15,6 +15,7 @@ function collectScripts(key){
   for(const child of [...imports,...dynamicImports])collectScripts(child)
 }
 collectScripts('app.html')
+for(const file of jsFiles)assert.match(file,/^assets\/app-[\w-]+\.js$/,'登录页依赖了未放行的脚本 '+file)
 const bytes=[...jsFiles].reduce((sum,file)=>sum+gzipSync(readFileSync(join(client,file))).length,0)
 assert.ok(bytes<=130*1024,`首屏脚本超过预算：${bytes}`)
 assert.match(html,/\/assets\/app-[\w-]+\.js/)

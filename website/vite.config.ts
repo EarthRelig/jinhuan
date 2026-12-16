@@ -24,6 +24,8 @@ export default defineConfig({
     client: {
       build: {
         manifest: true,
+        // Keep the signed-out login entry independent of authenticated game assets.
+        modulePreload: { polyfill: false },
         rollupOptions: { input: [`${root}/web/app.html`, `${root}/web/ship-it/index.html`] },
       },
     },

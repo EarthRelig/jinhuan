@@ -152,7 +152,7 @@ export function mountGameBoard({stage,h,api,gid,viewer,active,openTable,doc,sync
 
 export function openShipIt(doc,report){
   const win=doc.defaultView
-  const title='SHIP IT! Pinball'
+  const title='SHIP IT! 弹球'
   const dialog=doc.createElement('dialog')
   dialog.className='ship-it-window'
   dialog.setAttribute('aria-label',title)

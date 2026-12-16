@@ -11635,9 +11635,9 @@ function chatPane(g, { onHead, onDestroy, targetDocument = document, topBarsTogg
   const dodgeOpen=S.me&&h('button',{type:'button',class:'cm-bag-open',title:'躲避52D',onclick:()=>{
     if(active())openDodge52(targetDocument,g.id,gameReporter(api,g.id,userId,()=>S.me?.id===userId,targetDocument.defaultView,'dodge52'))
   }},h('b',{'aria-hidden':'true'},'⚑'),h('span',null,'躲避52D'))
-  const pinballOpen=S.me&&h('button',{type:'button',class:'cm-bag-open',title:'SHIP IT! Pinball',onclick:()=>{
+  const pinballOpen=S.me&&h('button',{type:'button',class:'cm-bag-open',title:'SHIP IT! 弹球',onclick:()=>{
     if(active())openShipIt(targetDocument,gameReporter(api,g.id,userId,()=>S.me?.id===userId,targetDocument.defaultView,'ship-it'))
-  }},h('b',{'aria-hidden':'true'},'●'),h('span',null,'SHIP IT! Pinball'))
+  }},h('b',{'aria-hidden':'true'},'●'),h('span',null,'SHIP IT! 弹球'))
   const toolItems = (g.abyss ? [rouletteOpen,ascentOpen,dodgeOpen,pinballOpen] : [bagOpen, botOpen, S.me && rollcallsOpen, S.me && pollsOpen, rouletteOpen, ascentOpen,dodgeOpen,pinballOpen]).filter(Boolean)
   const toolsBtn = h('button', { type: 'button', class: 'cm-tools-btn', title: '工具', 'aria-label': '工具', 'aria-expanded': 'false', onclick: () => setToolsOpen(!toolsOpen) },
     icon('apps', 'i tiny'), h('span', null, '工具'), icon('chevD', 'i tiny cm-tools-chev'))
@@ -13319,17 +13319,22 @@ async function renderChat(gid, {dmPath='', mountDm} = {}) {
   }
   const fit = () => { if (!fitFrame) fitFrame = requestAnimationFrame(fitNow) }
   function makeTopBarsToggle() {
+    const key = 'chat:top-bars:' + S.me.id
     const button = h('button', { type: 'button', class: 'cm-ibtn chat-bars-toggle', onclick: () => {
-      setExpanded(button.getAttribute('aria-expanded') === 'false')
+      const expanded = button.getAttribute('aria-expanded') === 'false'
+      try { localStorage.setItem(key, expanded ? 'open' : 'closed') } catch {}
+      setExpanded(expanded)
       fit()
     } })
     function setExpanded(expanded) {
       button.title = expanded ? '收起顶部栏' : '展开顶部栏'
       button.setAttribute('aria-label', button.title)
       button.setAttribute('aria-expanded', String(expanded))
-      button.replaceChildren(icon(expanded ? 'chevU' : 'chevD'))
+      button.replaceChildren(icon(expanded ? 'chevU' : 'chevD'), h('span', null, expanded ? '收起顶部' : '展开顶部'))
     }
-    setExpanded(true)
+    let expanded = true
+    try { expanded = localStorage.getItem(key) !== 'closed' } catch {}
+    setExpanded(expanded)
     return button
   }
   const ro = new ResizeObserver(fit)

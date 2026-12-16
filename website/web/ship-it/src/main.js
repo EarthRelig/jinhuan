@@ -5,6 +5,7 @@ import { createView } from './view.js';
 import { createAudio } from './audio.js';
 import { createDmd } from './dmd.js';
 import { createOnline } from './online.js';
+import { tableStatus, translate } from './zh-cn.js';
 
 await RAPIER.init();
 const sim = createSim(RAPIER);
@@ -12,6 +13,7 @@ const audio = createAudio();
 const el = (id) => document.getElementById(id);
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
 const dmd = createDmd(el('dmd-canvas'));
+const help = el('help');
 
 const HS_KEY = 'shipit.highscore';
 let highScore = 0;
@@ -69,72 +71,11 @@ const game = createGame(sim, {
 });
 const S = game.state;
 view = createView(sim, game);
+view.canvas.tabIndex = -1;
+help.addEventListener('close', () => view.canvas.focus({ preventScroll: true }));
 
-// The page (index.html) is drawn by someone else and may still show the older
-// layout. Everything below finds its element by id and skips what is not there,
-// and adds the rows the rules need (rank, apps shipped, users) when the page has none.
-function hudRow(id, label, afterEl) {
-  if (el(id) || !afterEl) return el(id)?.parentElement;
-  const row = document.createElement('div');
-  row.innerHTML = `${label} <b id="${id}"></b>`;
-  afterEl.after(row);
-  return row;
-}
-{
-  const ballRow = el('ball')?.parentElement;
-  hudRow('users', 'Users', hudRow('apps', 'Apps shipped', hudRow('level', 'Rank', ballRow)));
-  // one line per mode, named after the modes the rules actually have
-  const modes = el('modes');
-  MODES.forEach((mo, i) => {
-    let span = el(`mode-${i}`);
-    if (!span && modes) {
-      span = document.createElement('span');
-      span.id = `mode-${i}`;
-      modes.append(' ', span);
-    }
-    if (span) span.textContent = mo.name;
-  });
-  // the meter under the session numbers fills towards bedtime (it used to be about coffee)
-  const meterTitle = el('coffee')?.previousElementSibling;
-  if (meterTitle && /caffeine/i.test(meterTitle.textContent)) meterTitle.textContent = 'BEDTIME';
-  // the how-to text: replaced only while the page still explains the older rules
-  const help = el('help');
-  const howTo = help && [...help.querySelectorAll('h4')].at(-1);
-  if (howTo && /rubber duck|caffeine/i.test(help.textContent)) {
-    while (howTo.nextSibling) howTo.nextSibling.remove();
-    howTo.after(...[
-      'Every shot ships an app. Nothing brings a user.',
-      'When somebody clicks your link, shoot either orbit (the sign-up page), then hit the REAL USER target before they leave. Hit it again to keep them.',
-      'Spell SHIP IT, then shoot the Prompt Box and type something. Three modes and the AI does something big.',
-      'PUBLISH ramp three times and you go ULTRA (multiball). Every agent burns tokens. LAUNCH ramp up the middle for hype.',
-      'Spin the spinners until bedtime, shoot the hammock, and let the agents work overnight.',
-      'F-I-X and Y-E-S on the walls: "fix it" and "yes to all".',
-    ].flatMap((text) => [text, document.createElement('br')]));
-  }
-}
-// Round 3: TODAY'S LAUNCH (three small goals per ball) and the shot chain get a place in the side panel.
-// The page may bring its own elements with these ids (launch-list, chain); otherwise they are added under Agents.
-{
-  const anchor = el('agents')?.parentElement || el('ball')?.parentElement;
-  if (!el('chain')) hudRow('chain', 'Chain', anchor);
-  // round 6: the reviews of the anti-AI crowd, as one more plain row (the page may bring its own #reviews;
-  // the label 'MOSTLY NEGATIVE (NOBODY HAS PLAYED IT)' is S.reviewsLabel, shown as the row's tooltip here)
-  if (!el('reviews')) hudRow('reviews', 'Reviews', el('chain')?.parentElement || anchor);
-  if (!el('launch-list') && anchor) {
-    const box = document.createElement('div');
-    box.style.display = 'block';
-    box.innerHTML = '<div id="launch-title" style="display:block;margin-top:8px;opacity:.7;letter-spacing:.08em">TODAY\'S LAUNCH</div><div id="launch-list" style="display:block"></div><div id="launch-hint" style="display:block;opacity:.75;font-size:.85em;min-height:2.6em"></div>';
-    (el('chain')?.parentElement || anchor).after(box);
-  }
-}
-// Round 5: what an app is worth (it falls while nobody uses them) sits right under the apps-per-user line,
-// and the one headline objective replaces the launch hint. The page may bring its own #app-value and #headline.
-if (!el('app-value') && el('ratio')) {
-  const row = document.createElement('div');
-  row.id = 'app-value-row';
-  row.innerHTML = 'APP VALUE <b id="app-value">100%</b>';
-  (el('rush-bar') || el('ratio').parentElement).after(row);
-}
+MODES.forEach((mode, i) => { el(`mode-${i}`).textContent = translate(mode.name); });
+
 // writes only when the text changed, so the page is not touched every frame for nothing
 const shown = new Map();
 const set = (id, text) => {
@@ -145,21 +86,19 @@ const set = (id, text) => {
 let launchKey = '';
 function updateLaunch() {
   const list = S.launchList;
-  const key = S.phase === 'attract' ? '' : list.items.map((it) => `${it.done ? 'x' : ' '}${it.text}`).join('|');
+  const key = S.phase === 'attract' ? '' : list.items.map((it) => `${it.done ? 'x' : ' '}${translate(it.text)}`).join('|');
   if (key !== launchKey && el('launch-list')) {
     launchKey = key;
     el('launch-list').replaceChildren(...list.items.filter(() => key).map((it) => {
       const row = document.createElement('div');
       row.className = it.done ? 'done' : '';
-      row.textContent = `${it.done ? '[x]' : '[ ]'} ${it.text}`;
+      row.textContent = `${it.done ? '[x]' : '[ ]'} ${translate(it.text)}`;
       row.style.cssText = `display:block;font-size:.85em;${it.done ? 'opacity:.55;text-decoration:line-through' : ''}`;
       return row;
     }));
   }
   // ONE objective: the headline of the rules (S.guide), whatever kind it is
-  const head = S.paused ? 'PAUSED: P OR ESC TO GO ON' : S.phase === 'play' && S.guide ? (S.guide.kind === 'list' ? `NEXT: ${S.guide.hint}` : `NOW: ${S.headline}`) : '';
-  set(el('headline') ? 'headline' : 'launch-hint', head);
-  if (el('headline')) set('launch-hint', '');
+  set('launch-hint', S.guide?.kind === 'list' ? translate(S.guide.hint) : '');
   const sat = S.saturation;
   set('app-value', S.phase === 'attract' ? '100%' : sat.text);
   const valueRow = el('app-value')?.parentElement;
@@ -173,16 +112,14 @@ function updateLaunch() {
       if (el('ratio')) el('ratio').style.color = cls ? '#ff5a6e' : '';
     }
   }
-  // the score multiplier chip says so when it is as high as it goes (the picture writes X5.25 there otherwise)
-  if (S.multMax && el('mult')) el('mult').textContent = `MAX X${S.multCap}`;
   const ch = S.chain;
-  set('chain', S.again > 0 && ch.left <= 0 ? `DOUBLE PAY: ${S.again} SHOTS` : ch.left > 0 ? `X${ch.count}  ${'#'.repeat(Math.ceil((ch.left / ch.time) * 8)).padEnd(8, '.')}` : '-');
+  set('chain', S.again > 0 && ch.left <= 0 ? `双倍得分：还剩 ${S.again} 击` : ch.left > 0 ? `X${ch.count}  ${'#'.repeat(Math.ceil((ch.left / ch.time) * 8)).padEnd(8, '.')}` : '-');
 }
 
 function updateHud(dt) {
   const sleeping = S.overnight > 0;
   dmd.update(dt, {
-    phase: S.phase, score: S.score, ball: Math.min(S.ball, 3), bonusX: S.bonusX, status: game.status(), highScore,
+    phase: S.phase, score: S.score, ball: Math.min(S.ball, 3), bonusX: S.bonusX, status: game.status(), displayStatus: tableStatus(S), highScore,
     progress: S.choosing ? Math.min(1, S.choosing.left / S.choosing.time) : S.mode ? Math.max(0, S.mode.left / S.mode.time) : S.takeover ? Math.max(0, Math.min(1, S.takeover.left / S.takeover.time)) : S.rush ? S.ratio.rush : sleeping ? S.overnight / game.NIGHT : S.userLit ? S.userLeft / S.userWindow : 0,
     level: S.level, levelName: S.levelName, levelNext: S.levelNext, levelProgress: S.levelProgress,
     apps: S.apps, users: S.users, usersLabel: game.usersLabel(), lastApp: S.lastApp, userLit: S.userLit,
@@ -200,17 +137,17 @@ function updateHud(dt) {
   });
   updateLaunch();
   updateTouch();
-  set('level', S.levelName);
+  set('level', translate(S.levelName));
   set('apps', fmt(S.apps));
-  set('users', S.users ? game.usersLabel().replace('USERS: ', '') : '0');
-  set('reviews', S.phase === 'attract' || !S.reviews ? '-' : `${fmt(S.reviews)} (0 PLAYED IT)`.replace('(0 ', S.users ? `(${S.users} ` : '(0 '));
-  if (el('reviews') && el('reviews').title !== S.reviewsLabel) el('reviews').title = S.reviewsLabel;
+  set('users', String(S.users));
+  set('reviews', S.phase === 'attract' || !S.reviews ? '-' : `${fmt(S.reviews)}（${S.users} 人玩过）`);
+  if (el('reviews') && el('reviews').title !== translate(S.reviewsLabel)) el('reviews').title = translate(S.reviewsLabel);
   set('score', fmt(S.score));
   set('ball', S.phase === 'attract' ? '-' : `${Math.min(S.ball, 3)} / 3`);
   set('bonusx', `X${S.bonusX}`);
   set('high', fmt(highScore));
-  set('agents', S.ultra ? `ULTRA: TOKENS ${Math.max(0, Math.ceil(S.tokens))}%` : S.multiball ? 'RUNNING' : `${S.locks} / 3`);
-  set('undo', S.undo ? 'READY' : 'USED');
+  set('agents', S.ultra ? `多球 · 令牌 ${Math.max(0, Math.ceil(S.tokens))}%` : S.multiball ? '运行中' : `${S.locks} / 3`);
+  set('undo', S.undo ? '可用' : '已用');
   if (el('undo')) el('undo').className = S.undo ? 'on' : '';
   const meter = el('sleep') || el('coffee');
   if (meter) {
@@ -260,6 +197,11 @@ function setPaused(on) {
 // automated runs (the bot, the screenshot tool) never pause by themselves
 const autoPause = !new URLSearchParams(location.search).has('bot') && !navigator.webdriver;
 const midGame = () => S.phase === 'play' || S.phase === 'bonus';
+function openHelp() {
+  if (midGame()) setPaused(true);
+  help.showModal();
+}
+el('help-open').addEventListener('click', openHelp);
 let hiddenPause = false; // paused only because the tab was hidden outside a ball: comes back by itself
 document.addEventListener('visibilitychange', () => {
   if (!autoPause) return;
@@ -312,6 +254,13 @@ const GAME_KEYS = new Set([...LEFT, ...RIGHT, ...ACTION, 'ArrowUp', 'KeyN', 'Key
 window.addEventListener('keydown', (e) => {
   // browser and system shortcuts (reload, new tab, zoom...) are not ours
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (help.open) return;
+  if (e.target === el('help-open') && ['Space', 'Enter'].includes(e.code)) return;
+  if (e.code === 'KeyH' && !e.repeat) {
+    e.preventDefault();
+    openHelp();
+    return;
+  }
   // which keys are physically down is remembered through repeats and pauses (see syncHeld)
   if (LEFT.has(e.code) || RIGHT.has(e.code)) down.add(e.code);
   if (e.repeat && !paused && down.has(e.code)) syncHeld(); // still held after the window came back
@@ -332,7 +281,6 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'ArrowUp' || e.code === 'KeyN') game.nudge(Math.random() < 0.5 ? -1 : 1);
   else if (e.code === 'KeyS') {
     muted = audio.toggleMute();
-    if (el('sound')) el('sound').textContent = muted ? 'off' : 'on';
   }
   else return;
   e.preventDefault();
@@ -393,8 +341,8 @@ function updateTouch() {
   if (key === touchShown) return;
   touchShown = key;
   for (const [id, show] of Object.entries(on)) el(id)?.classList.toggle('on', show);
-  set('t-launch-main', full ? 'FULL POWER. LET GO.' : charging ? 'LET GO TO LAUNCH' : 'HOLD ANYWHERE');
-  set('t-launch-sub', full ? 'NOBODY KNOWS WHERE IT GOES. SHIP IT ANYWAY.' : charging ? 'KEEP HOLDING FOR MORE POWER.' : 'LET GO TO LAUNCH. HOLD LONGER, SHOOT HARDER.');
+  set('t-launch-main', full ? '已满蓄力，松手发球' : charging ? '松手发球' : '按住球桌蓄力');
+  set('t-launch-sub', full ? '谁也不知道它会飞哪儿。发出去就对了。' : charging ? '继续按住可加大发球力度。' : '松手发球，按得越久越有力。');
 }
 function syncTouch() {
   const sides = [...touches.values()];

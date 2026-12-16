@@ -3,11 +3,12 @@
 // The dots are drawn as brightness; a second small canvas says which colour each
 // region glows in (amber by default, green for apps, red for users, one colour per speaker).
 import { readSeconds } from './reading.js';
+import { translate } from './zh-cn.js';
 
 const W = 192;
 const H = 48;
 const SCALE = 4;
-const FONT = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+const FONT = 'ui-monospace, "SF Mono", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", monospace';
 const GLYPHS = '0123456789#$%&@?!<>/{}[]';
 const AMBER = '#ffab3d';
 const GREEN = '#58f08c';
@@ -16,15 +17,15 @@ const MINT = '#7df9e3';
 const GOLD = '#ffe14a';
 // who is talking: the line is dressed in that voice's colour and gets a name plate
 const VOICES = {
-  ci: { name: 'REPORT BOT', col: '#62dcff' },
-  pm: { name: 'PM', col: '#ff78f2' },
-  reviewer: { name: 'THE ONE WHO READS CODE', col: '#8dffae' },
+  ci: { name: '报告机器人', col: '#62dcff' },
+  pm: { name: '产品经理', col: '#ff78f2' },
+  reviewer: { name: '读代码的人', col: '#8dffae' },
   ai: { name: 'YESBOT', col: '#7df9e3' },
-  mum: { name: 'MUM', col: '#ffc0d4' },
+  mum: { name: '妈妈', col: '#ffc0d4' },
   // the rival who placed every pixel by hand: warm paper white, the colour of a sketchbook
-  handmade: { name: 'THE HANDMADE DEV', col: '#ffe9c4' },
+  handmade: { name: '手工开发者', col: '#ffe9c4' },
   // not a voice: the weekly model news gets a plate of its own
-  news: { name: 'THIS WEEK', col: '#62dcff' },
+  news: { name: '本周上新', col: '#62dcff' },
 };
 
 // options (all optional): title, the big line between games; attract(info), the lines that take turns
@@ -95,8 +96,10 @@ export function createDmd(canvas, options = {}) {
   // cut off comes back afterwards if it was barely seen. A lighter one is dropped, as before.
   function say(main, sub, seconds, pri, fx = '', who = '') {
     const dress = VOICES[who] ? who : main === 'WHAT SHIPPED THIS WEEK' ? 'news' : '';
+    main = translate(main);
+    sub = translate(sub);
     const standing = seconds > 1e6; // PAUSED: up until taken down, and nothing queues behind it
-    const need = standing ? 0 : readSeconds(main, sub);
+    const need = standing ? 0 : readSeconds(main.replace(/(\p{Script=Han})/gu, '$1 '), sub.replace(/(\p{Script=Han})/gu, '$1 '));
     const m = { main, sub, seconds: standing ? seconds : Math.max(seconds, need), pri, fx, who: dress, need, at: time, asked: seconds };
     if (msg.left > 0) {
       if (pri < msg.pri) { note('drop', m); return; }
@@ -150,11 +153,15 @@ export function createDmd(canvas, options = {}) {
     g.font = `700 ${size}px ${FONT}`;
     const rows = [];
     let row = '';
-    for (const word of text.split(/\s+/)) {
-      const next = row ? `${row} ${word}` : word;
-      if (row && g.measureText(next).width > width) { rows.push(row); row = word; } else row = next;
+    const pieces = text.match(/[\p{Script=Han}，。、：；？！…（）「」·]|[^\s\p{Script=Han}，。、：；？！…（）「」·]+|\s+/gu) || [];
+    for (const piece of pieces) {
+      const next = row + piece;
+      if (row && g.measureText(next).width > width) {
+        rows.push(row.trimEnd());
+        row = piece.trimStart();
+      } else row = row ? next : piece.trimStart();
     }
-    if (row) rows.push(row);
+    if (row.trim()) rows.push(row.trimEnd());
     return rows;
   }
 
@@ -302,9 +309,9 @@ export function createDmd(canvas, options = {}) {
       }
     };
     const grow = info.apps ? Math.min(1, 0.3 + info.apps / 40) * (0.94 + 0.06 * Math.abs(Math.sin(time * 2.5))) : 0;
-    row('APPS', info.apps, 33, grow, GREEN, true);
+    row('应用', info.apps, 33, grow, GREEN, true);
     const u = info.users ? Math.max(3 / span, Math.min(0.2, info.users / Math.max(1, info.apps))) : 0;
-    row('USERS', info.users, 43, u, RED, false);
+    row('用户', info.users, 43, u, RED, false);
     if (!info.users && Math.sin(time * 5) > 0) { g.fillStyle = '#fff'; g.fillRect(x0 + 1, 42, 1, 2); }
   }
 
@@ -321,9 +328,9 @@ export function createDmd(canvas, options = {}) {
     g.textAlign = 'left';
     const model = ch.kind === 'model';
     if (model) paint(0, 0, W, 9, '#62dcff');
-    g.fillText(model ? 'PICK A MODEL' : 'PROMPT BOX', 3, 4.5);
+    g.fillText(model ? '选模型' : '提示词箱', 3, 4.5);
     g.textAlign = 'right';
-    g.fillText(model ? (ch.touched ? 'BOTH FLIPPERS: ASK IT' : 'DO NOTHING: THE CHEAPEST') : ch.touched ? 'BOTH FLIPPERS: SEND' : 'DO NOTHING: ACCEPT ALL', W - 3, 4.5);
+    g.fillText(model ? (ch.touched ? '双挡板确认' : '默认选最便宜的') : ch.touched ? '双挡板发送' : '默认全部接受', W - 3, 4.5);
     for (let i = 0; i < ch.prompts.length; i++) {
       const y = 15.5 + i * 10;
       const on = i === ch.index;
@@ -342,7 +349,7 @@ export function createDmd(canvas, options = {}) {
         g.fillText(`${on ? '>' : ' '} ${m[1]}`, 3, y + 0.5);
         g.textAlign = 'right';
         g.fillText(m[2], W - 4, y + 0.5);
-      } else g.fillText(`${on ? '>' : ' '} ${ch.prompts[i]}${cursor}`, 3, y + 0.5);
+      } else g.fillText(`${on ? '>' : ' '} ${translate(ch.prompts[i])}${cursor}`, 3, y + 0.5);
     }
     const frac = Math.max(0, Math.min(1, ch.left / (ch.time || 5)));
     paint(0, H - 4, W, 4, frac < 0.3 ? RED : AMBER);
@@ -359,7 +366,7 @@ export function createDmd(canvas, options = {}) {
       if (Math.abs(info.score - shownScore) < 10) shownScore = info.score;
       const text = Math.round(shownScore).toLocaleString('en-US');
       line(text, 17, fit(text, 26, 12, W - 40));
-      line(`B${info.ball}`, 7, 9, { align: 'left', weight: 700, alpha: 0.7 });
+      line(`第 ${info.ball} 球`, 7, 9, { align: 'left', weight: 700, alpha: 0.7 });
       if (info.takeover) {
         // YESBOT has the table: its colour, its multiplier where the bonus was, and the pot it is holding
         paint(0, 0, W, H, MINT);
@@ -368,7 +375,7 @@ export function createDmd(canvas, options = {}) {
         line(`+${fmtN(tk.pot)}`, 28, 8, { weight: 800, alpha: 0.85 });
       } else if (info.rush) {
         paint(0, 0, W, 30, GOLD);
-        line('ALL X3', 7, 9, { align: 'right', weight: 800, alpha: Math.sin(time * 10) > -0.4 ? 1 : 0.4 });
+        line('全桌 ×3', 7, 9, { align: 'right', weight: 800, alpha: Math.sin(time * 10) > -0.4 ? 1 : 0.4 });
       } else line(`X${info.bonusX}`, 7, 9, { align: 'right', weight: 700, alpha: 0.7 });
       // a countdown never shows more than two digits, whatever the rules hand over
       const status = (info.status || '').replace(/\d{3,}s$/, '99s');
@@ -376,16 +383,16 @@ export function createDmd(canvas, options = {}) {
       if (key !== statusKey) { statusKey = key; statusAge = 0; }
       if (info.ratio?.balanced && !info.takeover && !info.rush) {
         paint(0, 28, W, 17, GREEN);
-        line('APPS PER USER', 31.5, 8, { weight: 800, alpha: 0.75 });
-        if (Math.sin(time * 14) > -0.5) line(info.ratio.text, 41, 10, { weight: 800 });
+        line('人均应用', 31.5, 8, { weight: 800, alpha: 0.75 });
+        if (Math.sin(time * 14) > -0.5) line(translate(info.ratio.text), 41, 10, { weight: 800 });
       } else if (status.startsWith('APPS SHIPPED') && info.apps !== undefined) {
         // the chart, and every few seconds the same thing said as one number
         if (statusAge % 9 < 6.2) versus(info);
         else {
           const nan = !info.users && !info.apps;
           paint(0, 28, W, 17, info.ratio?.balanced ? GREEN : nan ? '#62dcff' : info.users ? AMBER : '#ff78f2');
-          line('APPS PER USER', 31.5, 8, { weight: 800, alpha: 0.75 });
-          if (!nan || Math.sin(time * 16) > -0.3) line(ratioText(info), 41, 10, { weight: 800 });
+          line('人均应用', 31.5, 8, { weight: 800, alpha: 0.75 });
+          if (!nan || Math.sin(time * 16) > -0.3) line(translate(ratioText(info)), 41, 10, { weight: 800 });
         }
       }
       else {
@@ -395,7 +402,8 @@ export function createDmd(canvas, options = {}) {
         else if (status === 'TILT') paint(0, 0, W, H, RED);
         // squeeze a little before scrolling: most hints then fit whole
         g.font = `700 9px ${FONT}`;
-        line(status, 37, g.measureText(status).width > W - 4 ? 8 : 9, { weight: 700, alpha: 0.9, age: statusAge - 0.4 });
+        const shown = info.displayStatus || translate(status);
+        line(shown, 37, g.measureText(shown).width > W - 4 ? 8 : 9, { weight: 700, alpha: 0.9, age: statusAge - 0.4 });
       }
       if (info.userLit && Math.sin(time * 14) > 0) {
         // a visitor is looking at the app: the whole frame knocks
@@ -460,7 +468,7 @@ export function createDmd(canvas, options = {}) {
           g.fillRect((i * 53 + 11) % W, (i * 29 + 5) % H, 1, 1);
         }
       }
-      const title = options.title || 'SHIP IT! PINBALL';
+      const title = options.title || 'SHIP IT! 弹球';
       line(title, 17, fit(title, 22, 12, W - 8));
       if (options.attract) {
         const lines = options.attract(info);
@@ -471,11 +479,11 @@ export function createDmd(canvas, options = {}) {
       const beat = Math.floor(time / 4) % (over ? 5 : 3);
       if (over && beat >= 3) {
         // the last word on the session, once the receipt has been read
-        if (beat === 3) { paint(0, 31, W, 15, RED); line(`BUILDERS: 1  USERS: ${info.users}${info.users ? ' (COUNTING YOU)' : ''}  APPS PER USER: ${ratioText(info)}`, 38, 10, { weight: 700, alpha: 0.9, age: time % 4 + 0.6 }); }
-        else line(info.users ? `A TOTAL OF ${info.users} ${info.users === 1 ? 'PERSON HAS' : 'PEOPLE HAVE'} USED WHAT YOU MADE. THEY SAID IT WAS GREAT.` : 'A TOTAL OF 0 PEOPLE HAVE USED WHAT YOU MADE. THEY ALL SAID IT WAS GREAT.', 38, 10, { weight: 700, alpha: 0.9, age: time % 4 + 0.9 });
-      } else if (beat === 0) line(`HIGH SCORE ${info.highScore.toLocaleString('en-US')}`, 38, 10, { weight: 700, alpha: 0.85 });
-      else if (beat === 1) { paint(0, 31, W, 15, GREEN); line('APPS SHIPPED THIS WEEK: 14', 38, 10, { weight: 700, alpha: 0.9 }); }
-      else { paint(0, 31, W, 15, RED); line('USERS: 3 (2 ARE ME)', 38, 10, { weight: 700, alpha: 0.9 }); }
+        if (beat === 3) { paint(0, 31, W, 15, RED); line(`开发者：1　用户：${info.users}　人均应用：${translate(ratioText(info))}`, 38, 10, { weight: 700, alpha: 0.9, age: time % 4 + 0.6 }); }
+        else line(info.users ? `一共有 ${info.users} 个用户。他们说做得不错。` : '一个用户都没有。所有人都说做得不错。', 38, 10, { weight: 700, alpha: 0.9, age: time % 4 + 0.9 });
+      } else if (beat === 0) line(`最高分 ${info.highScore.toLocaleString('en-US')}`, 38, 10, { weight: 700, alpha: 0.85 });
+      else if (beat === 1) { paint(0, 31, W, 15, GREEN); line('按空格或点击球桌开始', 38, 10, { weight: 700, alpha: 0.9 }); }
+      else { paint(0, 31, W, 15, RED); line('本周发布 14 个应用，3 个用户', 38, 10, { weight: 700, alpha: 0.9 }); }
     }
   }
 

@@ -47,7 +47,7 @@ gameBoard.get(path,async c=>{
       ORDER BY created_at,id`).bind(gid),
     db.prepare(`SELECT DISTINCT
       CASE WHEN p.tab LIKE 'dodge52:%' OR p.tab LIKE 'ship-it:%' THEN NULL ELSE p.summary END AS summary,
-      CASE WHEN p.tab LIKE 'dodge52:%' THEN '躲避52D' WHEN p.tab LIKE 'ship-it:%' THEN 'SHIP IT! Pinball' ELSE '草饲高塔' END AS game,
+      CASE WHEN p.tab LIKE 'dodge52:%' THEN '躲避52D' WHEN p.tab LIKE 'ship-it:%' THEN 'SHIP IT! 弹球' ELSE '草饲高塔' END AS game,
       u.id,u.username,coalesce(nullif(u.nick,''),u.name) AS name
       FROM chat_ascent_presence p JOIN users u ON u.id=p.user_id
       JOIN chat_members cm ON cm.group_id=p.group_id AND cm.user_id=p.user_id

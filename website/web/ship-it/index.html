@@ -1,12 +1,13 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-    <title>SHIP IT! Pinball</title>
+    <title>SHIP IT! 弹球</title>
     <style>
       :root { --amber: #ffb454; --cyan: #22d3ee; --magenta: #ff3df2; --green: #4ade80; --red: #ff4d6d; --dim: #7c86a0; }
-      html, body { margin: 0; height: 100%; background: #05040c; overflow: hidden; touch-action: none; }
+      html, body { margin: 0; height: 100%; background: #05040c; overflow: hidden; }
+      body > canvas { touch-action: none; }
       canvas { display: block; }
       #hud { position: fixed; inset: 0; pointer-events: none; color: #c9d2e6; user-select: none;
         font: 13px/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
@@ -27,7 +28,6 @@
           radial-gradient(120% 90% at 50% 50%, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.45) 100%); }
       /* in play: big, top centre, growing with the window (view.js keeps the table clear of it) */
       body:not(.hero):not(.dmdflat) #dmd { left: 50%; width: clamp(320px, min(34vw, 58vh), 760px); padding: 8px; transform: translate(-50%, 10px); }
-      body.dmdshort:not(.hero) #help { display: none; }
       /* the one goal: what matters most right now, and nothing else next to it */
       #goal { position: absolute; right: 14px; top: 14px; width: var(--dw); box-sizing: border-box; padding: 9px 12px 10px 13px;
         background: linear-gradient(180deg, rgba(12, 10, 24, 0.82), rgba(8, 7, 16, 0.64)); border: 1px solid rgba(120, 110, 180, 0.28); border-left: 3px solid var(--k, var(--amber));
@@ -89,7 +89,6 @@
       #goal-tokens.low .bar i { background: var(--red); box-shadow: 0 0 12px var(--red); }
       #also-tag { color: #ffb3fb !important; }
       #also-retry { color: #ffd166 !important; font-weight: 700; }
-      body.paused #help { z-index: 6; }
       @keyframes flick { 0%, 100% { opacity: 1; } 8% { opacity: 0.35; } 12% { opacity: 1; } 55% { opacity: 0.5; } 58% { opacity: 1; } }
       #revenue.paid { color: var(--green) !important; text-shadow: 0 0 10px var(--green); animation: knock 0.5s steps(2) 8; }
       #ratio.ok { color: var(--green) !important; text-shadow: 0 0 10px var(--green); }
@@ -158,29 +157,23 @@
       .bar i { display: block; height: 100%; width: 0; background: #8b5cf6; box-shadow: 0 0 10px #8b5cf6; }
       .bar.hot i { background: var(--magenta); box-shadow: 0 0 14px var(--magenta); }
       #extra { color: var(--green); visibility: hidden; font-size: 10px; height: 0; overflow: visible; }
-      #help { top: 12px; right: 14px; width: 244px; font-size: 11px; line-height: 1.38; transition: opacity 0.3s; z-index: 3; max-height: calc(100vh - 50px); overflow: hidden; }
-      body:not(.hero) #help:not(.min) { background: rgba(8, 7, 16, 0.94); }
-      #help p { margin: 0 0 4px; }
-      #help .how { margin-top: 8px; }
-      #help em { color: #fff; font-style: normal; }
-      #help .tab { display: none; }
-      /* a ball is in play: the card folds down to a tab */
-      /* the link to the code: between games and while paused, never in the way of a ball */
-      #source { position: absolute; left: 16px; bottom: 14px; z-index: 4; pointer-events: auto; color: var(--dim); text-decoration: none;
-        font-size: 11px; letter-spacing: 0.08em; padding: 4px 8px; border: 1px solid rgba(120, 110, 180, 0.25); border-radius: 6px;
-        background: rgba(8, 7, 16, 0.6); transition: opacity 0.3s, color 0.2s; }
-      #source:hover { color: #fff; border-color: rgba(200, 190, 255, 0.5); }
-      body:not(.hero):not(.paused) #source { opacity: 0; pointer-events: none; }
-      #help.min { width: auto; padding: 5px 11px; opacity: 0.7; top: auto; bottom: 18px; right: 52px; }
-      #help.min .card { display: none; }
-      #help.min .tab { display: block; }
+      #help, #help-open { color: #e4e9f8; font: 14px/1.55 system-ui, sans-serif; }
+      #help-open { position: absolute; left: 12px; bottom: 12px; z-index: 6; pointer-events: auto; cursor: pointer;
+        border: 1px solid #625d78; border-radius: 6px; background: #201a35; padding: 5px 10px; }
+      #help { width: min(520px, calc(100vw - 24px)); box-sizing: border-box; max-height: 86dvh; overflow: auto; pointer-events: auto;
+        border: 1px solid #625d78; border-radius: 12px; padding: 16px 20px; background: #100d1f; }
+      #help::backdrop { background: #030208aa; }
+      #help header { display: flex; align-items: center; justify-content: space-between; }
+      #help h2, #help h3, #help p { margin: 0 0 8px; }
+      #help h3, #help a { color: var(--amber); }
+      #help button { background: #201a35; border: 1px solid #625d78; border-radius: 6px; color: inherit; padding: 4px 10px; cursor: pointer; }
+      #help section + section { margin-top: 14px; }
+      body.touch #help { touch-action: pan-y; }
       kbd { border: 1px solid #3b455e; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; color: #fff; font: inherit; }
       #power { position: absolute; right: 26px; bottom: 22px; width: 12px; height: 150px; border: 1px solid #262338;
         border-radius: 4px; background: rgba(8, 7, 16, 0.84); overflow: hidden; }
       #power i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--amber); box-shadow: 0 0 12px var(--amber); }
       /* narrow or short windows: the table comes first, the panels shrink and then go */
-      @media (max-width: 1250px) { #help .card { display: none; } #help .tab { display: block; } #help { width: auto; padding: 6px 12px; } }
-      @media (max-width: 1060px) { #help { display: none; } }
       /* under 1100 px there is no room beside the table for the whole column: the two numbers, the score and the goal card stay */
       @media (max-width: 1100px) {
         #stats { width: 150px; left: 8px; top: 8px; }
@@ -194,9 +187,8 @@
         #goal-hint { font-size: 10px; }
       }
       @media (max-width: 900px) { #stats { display: none; } }
-      @media (max-height: 1040px) { #help .how .extra { display: none; } }
-      @media (max-height: 760px) { #stats .long { display: none !important; } #tiles b { font-size: 20px; } #help .how { display: none; } }
-      @media (max-height: 560px) { #help { display: none; } #stats .more { display: none !important; } }
+      @media (max-height: 760px) { #stats .long { display: none !important; } #tiles b { font-size: 20px; } }
+      @media (max-height: 560px) { #stats .more { display: none !important; } }
       /* touch screens (body.touch, set by main.js): a held thumb is a held flipper, never a text selection, a callout
          or a pull-to-refresh. The hints below say where the thumbs go; main.js switches each one on and off. */
       body.touch { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
@@ -232,95 +224,88 @@
       <div id="stats" class="panel">
         <div class="card">
           <div id="tiles">
-            <span class="tile apps"><small>APPS SHIPPED</small><b id="apps">0</b></span>
-            <span class="tile users"><small>USERS</small><b id="users">0</b></span>
+            <span class="tile apps"><small>已发布应用</small><b id="apps">0</b></span>
+            <span class="tile users"><small>用户</small><b id="users">0</b></span>
           </div>
-          <div id="ratio-row">APPS/USER <b id="ratio">NOT A NUMBER</b></div>
+          <div id="ratio-row">人均应用 <b id="ratio">暂无数据</b></div>
           <div id="rush-bar" class="bar"><i id="rush-fill"></i></div>
-          <div id="app-value-row">APP VALUE <b id="app-value">100%</b></div>
+          <div id="app-value-row">应用价值 <b id="app-value">100%</b></div>
           <div id="value-bar" class="bar"><i id="value-fill" style="width:100%"></i></div>
-          <div id="score-row">Score <b id="score">0</b></div>
-          <div>Ball <b id="ball">-</b></div>
-          <div class="side">Rank <b id="level">IDEA GUY</b></div>
-          <div class="side">Revenue <b id="revenue">$0</b></div>
-          <div class="side">Visitors <b id="visitor">-</b></div>
-          <div class="side">Reviews <b id="reviews">-</b></div>
+          <div id="score-row">得分 <b id="score">0</b></div>
+          <div>球数 <b id="ball">-</b></div>
+          <div class="side">段位 <b id="level">点子王</b></div>
+          <div class="side">收入 <b id="revenue">$0</b></div>
+          <div class="side">访客 <b id="visitor">-</b></div>
+          <div class="side">评价 <b id="reviews">-</b></div>
           <div id="reviews-label" class="side"></div>
-          <div class="side">Chain <b id="chain">-</b></div>
+          <div class="side">连击 <b id="chain">-</b></div>
           <div id="chain-bar" class="bar"><i id="chain-fill"></i></div>
           <div id="chips" class="more">
-            <span>BONUS <b id="bonusx">X1</b></span><span>SCORE <b id="mult">X1</b></span>
-            <span class="wide">AGENTS <b id="agents">0 / 3</b></span>
-            <span class="wide">UNDO <b id="undo">READY</b></span>
+            <span>奖励 <b id="bonusx">X1</b></span><span>得分 <b id="mult">X1</b></span>
+            <span class="wide">代理 <b id="agents">0 / 3</b></span>
+            <span class="wide">撤销 <b id="undo">可用</b></span>
           </div>
           <div id="quirk-row"><span id="quirk"></span></div>
         </div>
         <div id="launch-card" class="card quiet more">
-          <h4 id="launch-title">TODAY'S LAUNCH</h4>
+          <h4 id="launch-title">今日任务</h4>
           <div id="launch-list"></div>
           <div id="launch-hint"></div>
         </div>
         <div id="meters" class="card quiet">
-          <div class="meter"><span>CREDITS</span><div id="credits" class="bar"><i id="credits-fill" style="width:100%"></i></div><b><span id="plan" style="color:var(--dim);font-weight:400">FREE</span> <span id="credits-n">100%</span></b></div>
-          <div class="meter more"><span>BEDTIME</span><div id="sleep" class="bar" style="grid-column:2/4"><i></i></div></div>
-          <div class="meter long"><span>PROMPTS</span><div id="modes">
+          <div class="meter"><span>额度</span><div id="credits" class="bar"><i id="credits-fill" style="width:100%"></i></div><b><span id="plan" style="color:var(--dim);font-weight:400">免费</span> <span id="credits-n">100%</span></b></div>
+          <div class="meter more"><span>就寝</span><div id="sleep" class="bar" style="grid-column:2/4"><i></i></div></div>
+          <div class="meter long"><span>提示词</span><div id="modes">
             <span id="mode-0"></span><span id="mode-1"></span><span id="mode-2"></span><span id="mode-3"></span><span id="mode-4"></span><span id="mode-5"></span>
           </div></div>
-          <div id="finale" class="long">3 MORE UNTIL SOMETHING BIG</div>
-          <div id="extra" class="long">Extra ball ready</div>
+          <div id="finale" class="long">还差 3 个模式开启压轴挑战</div>
+          <div id="extra" class="long">额外球已就绪</div>
         </div>
       </div>
       <div id="goal" class="card off">
-        <small id="goal-kind">NOW</small>
+        <small id="goal-kind">当前目标</small>
         <b id="goal-text"></b>
         <span id="goal-hint"></span>
         <span id="goal-pay"></span>
         <div id="goal-tokens">
-          <div class="row"><span>TOKENS</span><span id="goal-tokens-n">100%</span></div>
+          <div class="row"><span>令牌</span><span id="goal-tokens-n">100%</span></div>
           <div class="bar"><i id="goal-tokens-fill" style="width:100%"></i></div>
           <span id="goal-tokens-sub"></span>
         </div>
         <div id="also"><div id="also-retry"></div><div id="also-tag"></div><div id="also-friday"></div><div id="also-help"></div><div id="also-broken"></div><div id="also-rewrites"></div></div>
       </div>
       <div id="headline" hidden></div>
-      <div id="help" class="panel">
-        <div class="tab"><kbd>H</kbd> how to vibe</div>
-        <div class="card">
-        <h4>CONTROLS</h4>
-        <kbd>Shift</kbd> or <kbd>&larr;</kbd> <kbd>&rarr;</kbd> flippers<br />
-        <kbd>Space</kbd> or click: start, hold to launch<br />
-        <kbd>&uarr;</kbd> nudge (careful) &nbsp; <kbd>P</kbd> or <kbd>Esc</kbd> pause<br /><kbd>S</kbd> sound <span id="sound">on</span> &nbsp; <kbd>H</kbd> hide this
-        <div class="how">
-        <h4>HOW TO VIBE</h4>
-        <p>Every shot <em>ships an app</em>. Nothing brings a user.</p>
-        <p>Somebody clicked your link? Shoot <em>either orbit</em> (the sign-up page), then <em>REAL USER</em> before they leave. Hit it <em>again</em> to keep them.</p>
-        <p><em>APP VALUE:</em> every app nobody uses makes the next one worth less, down to 40%. A user puts it back to 100%.</p>
-        <p>Shoot the lit <em>Prompt Box</em> and type something vague, or touch nothing and <em>Accept All</em>. Three different results and YESBOT does something big. Sometimes it asks you to <em>pick a model</em>: the good ones cost credits, the cheap ones cost the app.</p>
-        <p><em>Chain:</em> a <em>different</em> shot within 4 seconds pays more. The same shot again does not count: you said make it better, not the same.</p>
-        <p>In play, the card on the right names <em>the one thing</em> that matters now. <em>Today's Launch</em> on the left: three small goals per ball.</p>
-        <p><em>PUBLISH</em> ramp three times adds three agents: <em>ULTRA MODE</em> multiball. Every ball burns <em>tokens</em>, every jackpot costs some, the Prompt Box sells more. At zero it is over. <em>LAUNCH</em> ramp: hype.</p>
-        <p class="extra">Bumpers are <em>downloads</em>. Every tenth looks like a user. The <em>reviews</em> come by themselves; at the right inlane you may hide the <em>"made with AI"</em> tag for double pay, until somebody zooms in.</p>
-        <p class="extra"><em>SHIP ON FRIDAY</em> (from ball 2): hold <em>both flippers</em> while the ball sits in the Prompt Box. Ramps and orbits pay double. No ball save, no safety net.</p>
-        <p class="extra"><em>THE SAFETY NET</em> post between the flippers saves one ball per ball. It never says what it saved.</p>
-        <p class="extra">Once a ball the last real developer <em>offers to help</em>: left inlane. He fixes one thing, quietly.</p>
-        <p class="extra">Spin until bedtime, shoot the <em>hammock</em>, let the agents work overnight.</p>
-        <p class="extra">Before you launch, hold <em>both flippers</em>: "do it again but good". Three shots pay double; it costs your ball save.</p>
-        <p class="extra">Everything burns <em>credits</em>. At zero the plan upgrades itself. You were not asked.</p>
-        </div>
-        </div>
-      </div>
-      <div id="paused"><div><b>PAUSED</b><span>THE AI IS WAITING. IT HAS NOTHING ELSE TO DO.</span><small class="keys"><kbd>P</kbd> <kbd>Esc</kbd> <kbd>Space</kbd> or a click: go on</small><small class="tap">TAP ANYWHERE TO GO ON</small></div></div>
+      <button type="button" id="help-open" aria-haspopup="dialog">玩法 <kbd>H</kbd></button>
+      <dialog id="help" aria-labelledby="help-title">
+        <header><h2 id="help-title">弹球玩法</h2><form method="dialog"><button type="submit">关闭</button></form></header>
+        <section>
+          <h3>怎么操作</h3>
+          <p><strong>电脑：</strong>按 <kbd>空格</kbd> 或点击球桌开始。按住空格蓄力，松开发球。按左右 <kbd>Shift</kbd> 或方向键操控对应挡板。</p>
+          <p><strong>手机：</strong>轻触开始，按住球桌蓄力，松手发球。球在场上时，按屏幕左半或右半操控对应挡板。</p>
+          <p><kbd>↑</kbd> 轻推球桌，连续推会犯规。<kbd>P</kbd> 或 <kbd>Esc</kbd> 暂停，<kbd>S</kbd> 开关声音。</p>
+        </section>
+        <section>
+          <h3>怎么得分</h3>
+          <p>每局有三颗球。把球打上斜坡或打进两侧环道，就会发布应用。四秒内依次命中不同路线可叠加连击。</p>
+          <p>有人点开链接后，打任一环道让对方看到注册页，再打亮起的「真实用户」靶。访客在线时再打一次，可以留住他。</p>
+          <p>击倒所有 <b>SHIP IT</b> 字母靶，点亮「提示词箱」。打进去后用左右挡板选择、同时按两个挡板确认。什么也不按会默认全接受。开启三个不同模式后，提示词箱会解锁压轴挑战。</p>
+          <p>三次打上「发布」斜坡可开启多球模式。斜坡赢大奖，提示词箱补令牌。令牌耗尽时，多球模式会结束。</p>
+          <p>转动转轮会积累困意，点亮吊床后打进去，代理会工作一晚。左右墙上的 <b>F・I・X</b> 和 <b>Y・E・S</b> 分别触发修复和全部同意。</p>
+          <p>发球前同时按住两块挡板，可把接下来三次击球的得分翻倍，代价是这颗球失去救球。第二球起，球停在提示词箱里时同样操作，可开启「周五上线」。</p>
+        </section>
+        <p><a href="https://github.com/interesting-labs/pinball" target="_blank" rel="noopener">查看原版源码</a></p>
+      </dialog>
+      <div id="paused"><div><b>已暂停</b><span>AI 正等你继续。没别的活可干。</span><small class="keys"><kbd>P</kbd> <kbd>Esc</kbd> <kbd>Space</kbd>，或点击球桌继续</small><small class="tap">轻触球桌继续</small></div></div>
       <!-- touch screens only (body.touch): there is no keyboard, so the table says where to put your thumbs -->
       <div id="touch">
-        <div id="t-start"><b>TAP TO START VIBING</b><span>NO KEYBOARD NEEDED. NO CODE EITHER.</span></div>
-        <div id="t-launch"><b id="t-launch-main">HOLD ANYWHERE</b><span id="t-launch-sub">LET GO TO LAUNCH. HOLD LONGER, SHOOT HARDER.</span></div>
+        <div id="t-start"><b>轻触开始</b><span>无需键盘，代码也不用写。</span></div>
+        <div id="t-launch"><b id="t-launch-main">按住球桌蓄力</b><span id="t-launch-sub">松手发球，按得越久越有力。</span></div>
         <div id="t-split"></div>
-        <div id="t-left" class="t-side"><b>&#9664; LEFT FLIPPER</b><span>TAP THIS HALF</span></div>
-        <div id="t-right" class="t-side"><b>RIGHT FLIPPER &#9654;</b><span>TAP THIS HALF</span></div>
+        <div id="t-left" class="t-side"><b>&#9664; 左挡板</b><span>按住这一侧</span></div>
+        <div id="t-right" class="t-side"><b>右挡板 &#9654;</b><span>按住这一侧</span></div>
       </div>
       <div id="toast"></div>
       <div id="power"><i></i></div>
-      <a id="source" href="https://github.com/interesting-labs/pinball" target="_blank" rel="noopener">OPEN SOURCE ON GITHUB &rarr;</a>
     </div>
     <script type="module" src="./src/main.js"></script>
   </body>

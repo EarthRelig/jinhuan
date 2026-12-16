@@ -1,3 +1,5 @@
+import { translate } from './zh-cn.js';
+
 // Printed artwork for the machine, drawn into canvases: the playfield sheet, the
 // backbox translite, the speaker panel, cabinet side art, the coin-door front,
 // the apron cards, inserts, bumper caps and slingshot plastics. No three.js here.
@@ -18,6 +20,7 @@ const ICONS = [['✓', C.green], ['$', C.gold], ['?', C.cyan], ['!', C.red], ['�
 
 // ---------- small drawing kit, in canvas pixels ----------
 function label(g, str, x, y, px, fill, { rot = 0, align = 'center', stroke = INK, sw = 0.24, italic = true, font } = {}) {
+  str = translate(str);
   g.save();
   g.translate(x, y);
   g.rotate(rot);
@@ -201,15 +204,15 @@ export function drawPlayfield(g, w, h, { X0, Y1, PX, T, modeArc, dial }) {
   for (let i = 0; i < 40; i++) { const a = rnd() * 7; const r = rnd() * 0.95; g.beginPath(); g.arc(ax(T.hammock.x + Math.cos(a) * r), ay(T.hammock.y + Math.sin(a) * r), 1.5 + rnd() * 3, 0, 7); g.fill(); }
   g.beginPath(); g.arc(ax(-0.92), ay(8.2), 0.17 * U, 0, 7); g.fillStyle = '#fff3b8'; g.fill(); g.lineWidth = 4; g.strokeStyle = INK; g.stroke();
   g.beginPath(); g.arc(ax(-0.85), ay(8.25), 0.14 * U, 0, 7); g.fillStyle = '#0b1140'; g.fill();
-  txt('WAKE ME WHEN', T.hammock.x, 7.3, 0.085, '#ffe14a');
-  txt("IT'S DONE", T.hammock.x, 7.18, 0.085, '#ffe14a');
-  txt('BEDTIME', T.hammock.x, 6.8, 0.06, '#c4b5fd', { italic: false });
+  txt('弄完了', T.hammock.x, 7.3, 0.085, '#ffe14a');
+  txt("再叫我", T.hammock.x, 7.18, 0.085, '#ffe14a');
+  txt('吊床', T.hammock.x, 6.8, 0.06, '#c4b5fd', { italic: false });
 
   // top arch
   const sky = g.createLinearGradient(0, 0, 0, ay(10.9));
   sky.addColorStop(0, '#12062e'); sky.addColorStop(1, 'rgba(18,6,46,0)');
   g.fillStyle = sky; g.fillRect(0, 0, w, ay(10.9));
-  txt('MORE BUILDERS THAN USERS', 0.25, 11.2, 0.15, '#ffd166');
+  txt('开发者比用户多', 0.25, 11.2, 0.15, '#ffd166');
   for (let i = 0; i < 9; i++) appIcon(g, ax(-1.9 + i * 0.54), ay(11.95 - Math.abs(i - 4) * 0.13), 0.3 * U, i, (i - 4) * 0.07);
   for (const l of T.topLanes) { g.beginPath(); g.roundRect(ax(l.x) - 0.2 * U, ay(l.y + 0.32), 0.4 * U, 0.72 * U, 0.2 * U); g.fillStyle = 'rgba(10,6,18,0.6)'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#ffd166'; g.stroke(); }
   txt("YOU'RE ABSOLUTELY RIGHT!", 0.25, 9.75, 0.13, '#fff');
@@ -265,13 +268,13 @@ export function drawPlayfield(g, w, h, { X0, Y1, PX, T, modeArc, dial }) {
   tail(1.22, 5.55, -0.33, C.green); tail(0.07, 5.9, 0, C.orange, 1.3, 0.16); tail(0.66, 5.8, -0.05, C.magenta, 1.2, 0.18);
   tail(-1.5, 5.62, 0.2, C.gold, 1.0, 0.15);
   glow(T.scoop.x, 5.7, 0.8, C.magenta, 0.35); glow(1.35, 5.8, 0.8, C.green, 0.3); glow(0.07, 5.9, 0.6, C.orange, 0.3);
-  txt('DO IT AGAIN', -2.31, 8.0, 0.15, '#7fe9ff', { rot: Math.PI / 2 });
-  txt('UBER FOR X', 2.31, 8.0, 0.15, '#7fe9ff', { rot: -Math.PI / 2 });
+  txt('再来一次', -2.31, 8.0, 0.15, '#7fe9ff', { rot: Math.PI / 2 });
+  txt('万物皆可叫车', 2.31, 8.0, 0.15, '#7fe9ff', { rot: -Math.PI / 2 });
   txt('PUBLISH', 1.5, 5.92, 0.15, '#b6ffcf', { rot: -1.24 });
   txt('LAUNCH', 0.07, 5.36, 0.09, '#ffc78f');
   txt('PROMPT BOX', 0.72, 4.98, 0.09, '#ffb3fb');
   txt('REAL USER', -1.5, 5.2, 0.085, '#ffe14a');
-  txt('0 SO FAR', -1.5, 5.09, 0.06, '#fff', { italic: false });
+  txt('目前为零', -1.5, 5.09, 0.06, '#fff', { italic: false });
   txt('FIX IT', -2.42, 6.12, 0.085, '#ffb454', { rot: Math.PI / 2 });
   txt('YES TO ALL', 2.42, 6.2, 0.075, '#4ade80', { rot: -Math.PI / 2 });
   // slot under the drop target bank
@@ -288,7 +291,7 @@ export function drawPlayfield(g, w, h, { X0, Y1, PX, T, modeArc, dial }) {
   g.translate(ax(0), ay(4.07));
   g.fillStyle = INK; g.beginPath(); g.roundRect(-1.02 * U, -0.1 * U, 2.04 * U, 0.2 * U, 0.1 * U); g.fill();
   g.restore();
-  txt('V I B E   C O D I N G   P I N B A L L', 0, 4.07, 0.085, '#3fe0f5', { stroke: null, italic: false });
+  txt('氛围编程弹球', 0, 4.07, 0.085, '#3fe0f5', { stroke: null, italic: false });
   for (let i = 0; i < 4; i++) appIcon(g, ax(-1.9 + (i % 2) * 0.07 - i * 0.02), ay(4.02 + i * 0.3), 0.3 * U, i + 3, (i % 2 ? 0.1 : -0.12));
   // rocket
   g.save();
@@ -319,9 +322,9 @@ export function drawPlayfield(g, w, h, { X0, Y1, PX, T, modeArc, dial }) {
     for (let i = 0; i <= 10; i++) { const a = Math.PI * (1 - i / 10); g.beginPath(); g.moveTo(Math.cos(a) * r * 0.97 * U, -Math.sin(a) * r * 0.97 * U); g.lineTo(Math.cos(a) * r * (i % 5 ? 0.86 : 0.76) * U, -Math.sin(a) * r * (i % 5 ? 0.86 : 0.76) * U); g.stroke(); }
     g.restore();
     txt('0', x - r * 0.56, y + 0.09, 0.11, INK, { stroke: null });
-    txt('MUM', x - r * 0.3, y + r * 0.5, 0.062, INK, { stroke: null, italic: false });
+    txt('妈妈', x - r * 0.3, y + r * 0.5, 0.062, INK, { stroke: null, italic: false });
     txt('1M', x + r * 0.56, y + 0.09, 0.085, INK, { stroke: null });
-    txt('USERS', x, y - 0.22, 0.13, '#ff4d6d', { stroke: '#fff8e2', sw: 0.2 });
+    txt('用户', x, y - 0.22, 0.13, '#ff4d6d', { stroke: '#fff8e2', sw: 0.2 });
   }
   // the arc of mode lights around the dial
   for (const p of modeArc) { g.beginPath(); g.arc(ax(p.x), ay(p.y), 0.21 * U, 0, 7); g.fillStyle = INK; g.fill(); }
@@ -408,9 +411,9 @@ export function drawTranslite(g, w, h) {
   bubble(g, w * 0.76, h * 0.27, h * 0.05, 'bot', "You're absolutely right!", 0.03);
   bubble(g, w * 0.25, h * 0.86, h * 0.042, 'me', 'make it better', -0.04);
   logo(g, w * 0.5, h * 0.19, h * 0.25, -0.03);
-  label(g, 'P  I  N  B  A  L  L', w * 0.5, h * 0.36, h * 0.07, '#3fe0f5');
+  label(g, '弹 球', w * 0.5, h * 0.36, h * 0.07, '#3fe0f5');
   g.fillStyle = 'rgba(8,4,20,0.88)'; g.fillRect(0, h * 0.925, w, h * 0.075);
-  label(g, 'APPS SHIPPED THIS WEEK: 14      USERS: 3 (2 ARE ME)', w * 0.5, h * 0.965, h * 0.043, '#ffd166', { stroke: null });
+  label(g, '本周发布 14 个应用　用户 3 人（2 个是我）', w * 0.5, h * 0.965, h * 0.043, '#ffd166', { stroke: null });
   g.strokeStyle = INK; g.lineWidth = 10; g.strokeRect(0, 0, w, h);
 }
 
@@ -444,7 +447,7 @@ export function drawSideArt(g, w, h) {
   halftone(g, w, h, 16, 0.06);
   for (let i = 0; i < 12; i++) appIcon(g, w * (0.08 + i * 0.08), h * (0.78 - Math.sin(i * 0.9) * 0.1 - i * 0.02), h * (0.1 + (i % 3) * 0.03), i, (i % 2 ? 0.2 : -0.15));
   logo(g, w * 0.5, h * 0.36, h * 0.3, -0.06);
-  label(g, 'ZERO USERS WERE HARMED', w * 0.5, h * 0.62, h * 0.06, '#3fe0f5');
+  label(g, '没有用户因此受伤', w * 0.5, h * 0.62, h * 0.06, '#3fe0f5');
 }
 
 // ---------- cabinet front with the coin door ----------
@@ -460,11 +463,11 @@ export function drawFront(g, w, h) {
   for (const sx of [0.3, 0.7]) {
     const x = dx + dw * sx;
     g.beginPath(); g.roundRect(x - dw * 0.11, h * 0.24, dw * 0.22, h * 0.22, 8); g.fillStyle = '#ff4d6d'; g.fill(); g.strokeStyle = INK; g.lineWidth = 4; g.stroke();
-    label(g, '1 CREDIT', x, h * 0.31, h * 0.035, '#fff', { stroke: null });
+    label(g, '1 点额度', x, h * 0.31, h * 0.035, '#fff', { stroke: null });
     g.fillStyle = INK; g.fillRect(x - 3, h * 0.36, 6, h * 0.07);
   }
   g.beginPath(); g.arc(dx + dw / 2, h * 0.62, h * 0.04, 0, 7); g.fillStyle = '#c9ceda'; g.fill(); g.strokeStyle = INK; g.lineWidth = 3; g.stroke();
-  label(g, 'OUT OF CREDITS? UPGRADE AGAIN', dx + dw / 2, h * 0.78, h * 0.034, '#ffd166', { stroke: null });
+  label(g, '额度用完？再升级一次', dx + dw / 2, h * 0.78, h * 0.034, '#ffd166', { stroke: null });
   label(g, 'START', w * 0.12, h * 0.405, h * 0.05, '#fff');
 }
 
@@ -506,8 +509,8 @@ export function drawApron(g, w, h) {
     });
     g.restore();
   };
-  card(w * 0.025, w * 0.325, 'HOW TO BUILD AN APP', ['1. TYPE "MAKE IT BETTER"', '2. CLICK ACCEPT ALL', '3. DO NOT READ ANYTHING', '4. SHIP IT.  5. REPEAT'], C.magenta);
-  card(w * 0.65, w * 0.325, 'PRICE LIST', ['1 PLAY ......... 1 CREDIT', 'USERS ........ NOT INCLUDED', 'UNDO ...... WORKS ONCE', 'WHO IS JASON? . NOBODY KNOWS'], C.cyan);
+  card(w * 0.025, w * 0.325, '怎样开发应用', ['1. 输入「再优化一下」', '2. 点击全部接受', '3. 一行代码也不用读', '4. 发布  5. 重复'], C.magenta);
+  card(w * 0.65, w * 0.325, '价目表', ['一局……1 点额度', '用户……概不附送', '撤销……限用一次', '杰森是谁？……没人知道'], C.cyan);
 }
 
 // ---------- small printed parts ----------
@@ -567,6 +570,7 @@ export function drawSlingPlastic(c, w, h, side, lines) {
 export function drawSign(c, w, h, text, col) {
   c.fillStyle = '#07060c'; c.beginPath(); c.roundRect(0, 0, w, h, h * 0.2); c.fill();
   c.strokeStyle = css(col); c.lineWidth = h * 0.09; c.beginPath(); c.roundRect(h * 0.07, h * 0.07, w - h * 0.14, h - h * 0.14, h * 0.16); c.stroke();
+  text = translate(text);
   let px = h * 0.56;
   c.font = F(px);
   const tw = c.measureText(text).width;
@@ -585,8 +589,8 @@ export function drawCounter(c, w, h, apps, users) {
       sx: 0.86, sy: 1.52, maxW: cw - 34, stroke: null, italic: false, font: `900 ${Math.round(valPx)}px ui-monospace, Menlo, Consolas, monospace`,
     });
   };
-  cell(0, w * 0.58, 'APPS SHIPPED', String(apps).padStart(4, '0'), '#4ade80');
-  cell(w * 0.58, w * 0.42, 'USERS', String(users).padStart(2, '0'), '#ff4d6d');
+  cell(0, w * 0.58, '已发布应用', String(apps).padStart(4, '0'), '#4ade80');
+  cell(w * 0.58, w * 0.42, '用户', String(users).padStart(2, '0'), '#ff4d6d');
 }
 export function drawSpinnerFace(c, w, h) {
   c.fillStyle = '#e9ecf5'; c.fillRect(0, 0, w, h);

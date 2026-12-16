@@ -10,6 +10,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { TUNE, TABLE, rampPoint } from './sim.js';
 import { MODES } from './game.js';
+import { translate } from './zh-cn.js';
 import {
   C, F, drawPlayfield, drawTranslite, drawSpeakerPanel, drawSideArt, drawFront, drawApron, drawInsert,
   drawBumperCap, drawSlingPlastic, drawSign, drawCounter, drawSpinnerFace, drawTargetFace, drawGlass,
@@ -1162,9 +1163,9 @@ export function createView(sim, game) {
     c.fillStyle = 'rgba(12,6,4,0.92)'; c.fill();
     c.lineWidth = 6; c.strokeStyle = '#ff9a4a'; c.stroke();
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffd9b0'; c.font = F(30);
-    c.fillText(step ? 'KEEP HOLDING...' : 'SHIP ON FRIDAY?', 192, 36);
+    c.fillText(step ? '继续按住……' : '周五上线？', 192, 36);
     c.font = F(17); c.fillStyle = '#ff9a4a';
-    if (!step) c.fillText('HOLD BOTH FLIPPERS', 192, 80);
+    if (!step) c.fillText('同时按住两块挡板', 192, 80);
     else {
       c.fillStyle = '#3a1c08'; c.fillRect(28, 66, 328, 24);
       c.fillStyle = '#ff9a4a'; c.fillRect(28, 66, 328 * (step / FRI_N), 24);
@@ -1239,7 +1240,7 @@ export function createView(sim, game) {
   let hammockFlash = 0;
 
   // what YESBOT says, in a speech bubble next to its eye
-  const SAYS = ["You're absolutely right!", 'Done!', 'Great idea!', 'Shipped it!', 'Fixed! (probably)', 'Accepted!', 'It works on my end!'];
+  const SAYS = ['你说得太对了！', '做完了！', '好主意！', '上线了！', '修好了！（大概）', '已接受！', '我这边能跑！'];
   const sayCv = document.createElement('canvas');
   sayCv.width = 512;
   sayCv.height = 128;
@@ -1552,7 +1553,7 @@ export function createView(sim, game) {
     c.fillText(sym, 68, 76);
     c.textAlign = 'left';
     c.font = F(19, false); c.fillStyle = '#4ade80';
-    c.fillText(`APP #${S.apps} SHIPPED`, 134, 32);
+    c.fillText(`第 ${S.apps} 个应用发布`, 134, 32);
     let px = 40;
     c.font = F(px);
     const tw = c.measureText(name).width;
@@ -1560,7 +1561,7 @@ export function createView(sim, game) {
     c.font = F(px); c.fillStyle = '#fff';
     c.fillText(name, 134, 74);
     c.font = F(19, false); c.fillStyle = S.users ? '#ffd166' : '#ff6b84';
-    c.fillText(S.users ? `USERS: ${S.users}. NOT OF THIS ONE.` : 'USERS: 0     RATING: NONE YET', 134, 114);
+    c.fillText(S.users ? `用户：${S.users}，但不是这个应用的` : '零用户 · 暂无评分', 134, 114);
     appTex.needsUpdate = true;
     appCard.position.set(x, y, 0.9);
     appCard.visible = true;
@@ -1595,7 +1596,7 @@ export function createView(sim, game) {
         spark(b.x, b.y, 0.35, C.red, 14, 3.5, 0.45);
         shock(b.x, b.y, C.red, 0.9);
         // every tenth download looks like a user for a moment
-        if (S.phase === 'play' && S.downloads > 0 && S.downloads % 10 === 0) { popup('A USER?!', b.x, b.y + 0.5, '#ffe14a'); needleKick = 0.6; }
+        if (S.phase === 'play' && S.downloads > 0 && S.downloads % 10 === 0) { popup('有用户？！', b.x, b.y + 0.5, '#ffe14a'); needleKick = 0.6; }
         else pop(b.x, b.y + 0.35, '#ff9aa9');
         break;
       }
@@ -1690,7 +1691,7 @@ export function createView(sim, game) {
         shake = Math.min(1, shake + 0.2);
         spark(cp.x, cp.y, 0.25, C.green, 18, 3, 0.5);
         shock(cp.x, cp.y, C.green, 0.8);
-        popup('SAFETY NET!', cp.x, cp.y + 0.7, '#b6ffcf');
+        popup('安全网救球！', cp.x, cp.y + 0.7, '#b6ffcf');
         break;
       }
       case 'eject': spark(TABLE.scoop.x, TABLE.scoop.y - 0.3, 0.1, C.white, 10, 2.5, 0.3); break;
@@ -1856,47 +1857,32 @@ export function createView(sim, game) {
     if (prop === 'width') e.style.width = text; else e[prop] = text;
   }
   const SHOT_LABEL = { ramp: 'PUBLISH RAMP', center: 'LAUNCH RAMP', orbitL: 'LEFT ORBIT', orbitR: 'RIGHT ORBIT', scoop: 'PROMPT BOX', hammock: 'HAMMOCK' };
-  let helpWanted = null; // null = decide for the player, true = folded, false = open
-  const toastSay = (text) => {
-    const toast = document.getElementById('toast');
-    if (!toast) return;
-    toast.textContent = text;
-    toast.classList.remove('on');
-    void toast.offsetWidth;
-    toast.classList.add('on');
-  };
-  window.addEventListener('keydown', (e) => {
-    if (e.code !== 'KeyH' || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-    // with a ball in play the card stays folded (it would cover the display and the goal): say where it went
-    if (S.phase === 'play' && !heroClass && !S.paused) { toastSay('HOW TO VIBE: PAUSE (P) TO READ IT'); return; }
-    helpWanted = !document.getElementById('help')?.classList.contains('min');
-  });
   // the sound switch says what it did
   window.addEventListener('pin-sound', (e) => {
     const toast = document.getElementById('toast');
     if (!toast) return;
-    toast.textContent = e.detail?.muted ? 'SOUND OFF' : 'SOUND ON';
+    toast.textContent = e.detail?.muted ? '声音已关闭' : '声音已开启';
     toast.classList.remove('on');
     void toast.offsetWidth;
     toast.classList.add('on');
   });
   function hud() {
     hudSet('revenue', S.revenue ?? '$0');
-    hudSet('mult', S.multMax ? `MAX X${S.multCap}` : `X${S.mult ?? 1}`);
+    hudSet('mult', S.multMax ? `上限 ×${S.multCap}` : `×${S.mult ?? 1}`);
     hudSet('mult', S.multMax ? 'max' : '', 'className');
-    hudSet('plan', S.planName ?? 'FREE');
+    hudSet('plan', translate(S.planName ?? 'FREE'));
     const cr = Math.max(0, Math.min(100, Math.round(S.credits ?? 100)));
     hudSet('credits-fill', `${cr}%`, 'width');
     hudSet('credits', cr < 25 ? 'bar low' : 'bar', 'className');
     hudSet('credits-n', `${cr}%`);
     const left = S.wizardLeft ?? 0;
-    hudSet('finale', S.mode?.wizard ? 'IT DID SOMETHING BIG' : game.wizardReady() ? 'SOMETHING BIG IS READY' : `${left} MORE UNTIL SOMETHING BIG`);
+    hudSet('finale', S.mode?.wizard ? '压轴挑战进行中' : game.wizardReady() ? '压轴挑战已就绪' : `还差 ${left} 个模式开启压轴挑战`);
     hudSet('finale', game.wizardReady() ? 'ready' : '', 'className');
-    hudSet('visitor', S.userLit ? (S.userBack ? 'KEEP THEM!' : 'VISITOR!') : S.signupLit ? 'LINK CLICKED' : '-');
+    hudSet('visitor', S.userLit ? (S.userBack ? '留住访客！' : '有访客！') : S.signupLit ? '有人点击链接' : '-');
     hudSet('visitor', S.userLit || S.signupLit ? 'hot' : '', 'className');
     // the running joke as one number that only gets sillier
     const rt = S.ratio || {};
-    hudSet('ratio', rt.text ?? (S.apps > 0 ? 'INFINITE' : 'NOT A NUMBER'));
+    hudSet('ratio', translate(rt.text ?? (S.apps > 0 ? 'INFINITE' : 'NOT A NUMBER')));
     hudSet('ratio', rt.balanced ? 'ok' : S.users > 0 ? '' : S.apps > 0 ? 'inf' : 'nan', 'className');
     hudSet('rush-fill', `${Math.round(Math.max(0, Math.min(1, rt.rush || 0)) * 100)}%`, 'width');
     hudSet('rush-bar', rt.rush > 0 ? 'bar on' : 'bar', 'className');
@@ -1907,36 +1893,30 @@ export function createView(sim, game) {
     const gd = live ? S.guide : null;
     const kind = gd ? gd.kind : '';
     hudSet('goal', gd ? `card k-${kind}` : 'card off', 'className');
-    hudSet('goal-kind', kind === 'list' ? "NEXT · TODAY'S LAUNCH" : 'NOW');
-    hudSet('goal-text', gd ? (kind === 'list' ? gd.hint : gd.text) : '');
-    hudSet('goal-hint', gd ? (kind === 'list' ? gd.text : gd.hint) : '');
-    hudSet('goal-pay', live && tk ? `X${tk.mult} · WAITING TO BE PAID: ${Math.round(tk.pot).toLocaleString('en-US')} · ${Math.ceil(tk.left)}s` : live && S.rush ? `${S.rush.users > 1 ? `${S.rush.users} USERS AT ONCE` : 'ONE USER, ONLINE, RIGHT NOW'}: SCORE X${S.mult} · ${Math.ceil(Math.min(S.rush.left, S.rush.time))}s` : '');
-    hudSet('also-friday', live && S.fridayLit ? 'HOLD BOTH FLIPPERS: SHIP ON FRIDAY' : live && S.friday ? 'IT IS FRIDAY: RAMPS AND ORBITS X2. NO BALL SAVE. NO SAFETY NET.' : '');
+    hudSet('goal-kind', kind === 'list' ? "下一步 · 今日任务" : '当前目标');
+    hudSet('goal-text', gd ? translate(kind === 'list' ? gd.hint : gd.text) : '');
+    hudSet('goal-hint', gd ? translate(kind === 'list' ? gd.text : gd.hint) : '');
+    hudSet('goal-pay', live && tk ? `×${tk.mult} · 待领取 ${Math.round(tk.pot).toLocaleString('en-US')} 分 · ${Math.ceil(tk.left)} 秒` : live && S.rush ? `${S.rush.users} 位用户在线 · 得分 ×${S.mult} · ${Math.ceil(Math.min(S.rush.left, S.rush.time))} 秒` : '');
+    hudSet('also-friday', live && S.fridayLit ? '按住双挡板：周五上线' : live && S.friday ? '周五上线中：斜坡和环道得分翻倍，无救球、无安全网。' : '');
     hudSet('also-friday', S.fridayLit ? 'offer' : '', 'className');
-    hudSet('also-help', live && S.help?.lit ? `HE OFFERS TO HELP: LEFT INLANE · ${Math.ceil(S.help.left)}s` : '');
+    hudSet('also-help', live && S.help?.lit ? `有人愿意帮忙：走左内侧球道 · ${Math.ceil(S.help.left)} 秒` : '');
     const brk = live && S.broken?.length && kind !== 'broken' ? S.broken : null;
-    hudSet('also-broken', brk ? `BROKEN (IT SAYS FIXED): ${brk.map((k) => SHOT_LABEL[k] || k).join(', ')}` : '');
+    hudSet('also-broken', brk ? `故障：${brk.map((k) => translate(SHOT_LABEL[k] || k)).join('、')}` : '');
     const rw = live && S.rewrites?.length ? S.rewrites : null;
     let found = 0;
     if (rw) for (let i = 0; i < rw.length; i++) if (rw[i].found) found++;
-    hudSet('also-rewrites', rw ? `YESBOT CHANGED ${rw.length} ${rw.length === 1 ? 'RULE' : 'RULES'}. YOU FOUND ${found}.` : '');
+    hudSet('also-rewrites', rw ? `YESBOT 改了 ${rw.length} 条规则，已发现 ${found} 条。` : '');
     // what an app is worth, as a bar that sags while nobody uses them
     const sat = S.saturation;
     const worth = S.phase === 'attract' || !sat ? 1 : sat.value;
     hudSet('value-fill', `${Math.round(Math.max(0, Math.min(1, worth)) * 100)}%`, 'width');
     hudSet('value-bar', S.phase !== 'attract' && sat?.low ? 'bar low' : 'bar', 'className');
     if (!!S.paused !== was.paused) { was.paused = !!S.paused; document.body.classList.toggle('paused', was.paused); }
-    hudSet('quirk', S.phase !== 'attract' && S.quirk?.text ? S.quirk.text : '');
+    hudSet('quirk', S.phase !== 'attract' && S.quirk?.text ? translate(S.quirk.text) : '');
     hudSet('quirk-row', S.phase !== 'attract' && S.quirk?.text ? 'on' : '', 'className');
     const chn = S.chain;
     hudSet('chain-fill', `${chn && chn.left > 0 ? Math.round((chn.left / chn.time) * 100) : 0}%`, 'width');
     hudSet('chain-bar', chn && chn.left > 0 ? (chn.left < 1.5 ? 'bar low' : 'bar on') : 'bar', 'className');
-    // the how-to card is for reading before the ball is launched; once a ball is in play it folds to a tab (H brings it back)
-    // (a ball in play always folds it: the card would cover the display and the goal. It is there again at the plunger and in a pause.)
-    const busy = S.phase === 'play' && !heroClass && !S.paused;
-    if (busy && helpWanted === false) helpWanted = null;
-    const fold = busy || (helpWanted ?? (S.phase !== 'attract' && (S.ball > 1 || !heroClass)));
-    hudSet('help', fold ? 'panel min' : 'panel', 'className');
     // ULTRA MODE: the token meter on the goal card
     const ul = live ? S.ultra : null;
     const tok = ul ? Math.max(0, Math.min(100, Math.ceil(S.tokens))) : 0;
@@ -1944,13 +1924,13 @@ export function createView(sim, game) {
     if (ul) {
       hudSet('goal-tokens-fill', `${tok}%`, 'width');
       hudSet('goal-tokens-n', `${tok}%`);
-      hudSet('goal-tokens-sub', `${ul.agents} ${ul.agents === 1 ? 'AGENT' : 'AGENTS'} · BURNING ${ul.burn.toFixed(1)}/s${ul.bought ? ` · TOPPED UP ${ul.bought}X` : ''}`);
+      hudSet('goal-tokens-sub', `${ul.agents} 个代理 · 每秒消耗 ${ul.burn.toFixed(1)}${ul.bought ? ` · 已补充 ${ul.bought} 次` : ''}`);
     }
     // the anti-AI crowd, beside the users
-    hudSet('reviews-label', S.phase !== 'attract' && S.reviews ? (S.reviewsLabel || '') : '');
+    hudSet('reviews-label', S.phase !== 'attract' && S.reviews ? translate(S.reviewsLabel) : '');
     const tg = live ? S.tag : null;
-    hudSet('also-tag', tg?.lit ? `HIDE THE "MADE WITH AI" TAG: RIGHT INLANE · ${Math.ceil(tg.left)}s` : tg && tg.hidden > 0 ? `AI TAG HIDDEN: RAMPS AND ORBITS X2 · ${Math.ceil(tg.hidden)}s · DO NOT GET ZOOMED IN ON` : '');
-    hudSet('also-retry', live && S.retry ? `TRY AGAIN, SAME PROMPT: PROMPT BOX · ${Math.ceil(S.retry.left)}s` : '');
+    hudSet('also-tag', tg?.lit ? `走右内侧球道隐藏 AI 标签 · ${Math.ceil(tg.left)} 秒` : tg && tg.hidden > 0 ? `标签已隐藏，斜坡与环道得分翻倍 · ${Math.ceil(tg.hidden)} 秒` : '');
+    hudSet('also-retry', live && S.retry ? `打提示词箱重试 · ${Math.ceil(S.retry.left)} 秒` : '');
     // an app shipped: the big green number jumps
     if ((S.apps || 0) > was.apps && S.phase === 'play') {
       const e = (hudEl.apps ??= document.getElementById('apps'));
@@ -2000,12 +1980,12 @@ export function createView(sim, game) {
     signupMat.color.setScalar(S.signupLit ? 0.7 + 0.9 * blink(4) : 0.3);
     if (S.signupLit) L.orbitL.level = L.orbitR.level = 0.4 + 0.8 * blink(4);
     if (playing) {
-      if (S.signupLit && !was.signup) { popup('SIGN-UP PAGE!', -1.9, 5.6, '#ffd166'); popup('SIGN-UP PAGE!', 1.9, 5.6, '#ffd166'); }
-      if (S.userLit && !was.user) popup(S.userBack ? 'KEEP THE USER!' : 'A VISITOR!', userT.x + 0.3, userT.y + 0.5, '#ffe14a');
-      if (S.promptLit && !was.prompt) popup('PROMPT BOX IS LIT', TABLE.scoop.x, TABLE.scoop.y + 0.5, '#ffb3fb');
-      if (finale && !was.finale) { popup('SOMETHING BIG...', DIAL.x, DIAL.y + 1.3, '#ff9aa9'); kick = Math.max(kick, 0.5); }
-      if (S.plan > was.plan && was.plan >= 0) botSays('Plan upgraded! You are welcome!');
-      if (S.apology.n > was.sorry) botSays(['Sorry!', 'So sorry!', 'Deeply sorry!', 'I apologise!', 'Sorry again!'][S.apology.n % 5]);
+      if (S.signupLit && !was.signup) { popup('注册页！', -1.9, 5.6, '#ffd166'); popup('注册页！', 1.9, 5.6, '#ffd166'); }
+      if (S.userLit && !was.user) popup(S.userBack ? '留住用户！' : '有访客！', userT.x + 0.3, userT.y + 0.5, '#ffe14a');
+      if (S.promptLit && !was.prompt) popup('提示词箱亮了', TABLE.scoop.x, TABLE.scoop.y + 0.5, '#ffb3fb');
+      if (finale && !was.finale) { popup('有大事要发生……', DIAL.x, DIAL.y + 1.3, '#ff9aa9'); kick = Math.max(kick, 0.5); }
+      if (S.plan > was.plan && was.plan >= 0) botSays('套餐升级了，不用谢！');
+      if (S.apology.n > was.sorry) botSays(['对不起！', '真的对不起！', '非常抱歉！', '我道歉！', '再道一次歉！'][S.apology.n % 5]);
     }
     was.signup = S.signupLit; was.user = S.userLit; was.prompt = S.promptLit; was.finale = finale; was.plan = S.plan ?? 0; was.sorry = S.apology?.n ?? 0;
     L.wizard.level = mode?.wizard ? blink(6) : finale ? 0.5 + 0.9 * blink(3) : 0.06;
@@ -2026,9 +2006,9 @@ export function createView(sim, game) {
     }
     if (playing) {
       const ll = S.launchList;
-      if (ll && ll.done > was.list && was.list >= 0) { popup(ll.done >= ll.total ? 'LAUNCH LIST DONE!' : `LAUNCH LIST ${ll.done}/${ll.total}`, CX, focusY + 1.6, '#9dffbf'); kick = Math.max(kick, 0.3); }
-      if ((S.again || 0) > 0 && was.again === 0) { popup('DOUBLE PAY!', CX, 3.2, '#ffd166'); kick = Math.max(kick, 0.4); }
-      if (ch && ch.count > was.chain && ch.count >= 2) popup(`CHAIN X${ch.count}`, CX, focusY + 0.9, '#7fe9ff');
+      if (ll && ll.done > was.list && was.list >= 0) { popup(ll.done >= ll.total ? '今日任务完成！' : `今日任务 ${ll.done}/${ll.total}`, CX, focusY + 1.6, '#9dffbf'); kick = Math.max(kick, 0.3); }
+      if ((S.again || 0) > 0 && was.again === 0) { popup('双倍得分！', CX, 3.2, '#ffd166'); kick = Math.max(kick, 0.4); }
+      if (ch && ch.count > was.chain && ch.count >= 2) popup(`连击 ×${ch.count}`, CX, focusY + 0.9, '#7fe9ff');
     }
     was.list = S.launchList?.done ?? 0; was.again = S.again || 0; was.chain = ch?.count ?? 0;
 
@@ -2048,40 +2028,40 @@ export function createView(sim, game) {
         it.level = Math.sin(t * 37 + i * 2) * Math.sin(t * 23.3 + i) > 0.55 ? 0.7 : 0.015;
         if (Math.random() < dt * 1.4) spark(it.x, it.y, 0.08, C.amber, 5, 1.6, 0.35, 5, 1.2);
       }
-      if (broken.length > was.broken) { const it = SHOT_INS[broken[broken.length - 1]]; if (it) { popup('BROKEN! (IT SAYS FIXED)', it.x * 0.7, it.y + 0.5, '#ff9aa9'); shock(it.x, it.y, C.red, 0.9); } }
+      if (broken.length > was.broken) { const it = SHOT_INS[broken[broken.length - 1]]; if (it) { popup('故障！（AI 说修好了）', it.x * 0.7, it.y + 0.5, '#ff9aa9'); shock(it.x, it.y, C.red, 0.9); } }
     }
-    if (playing && was.broken > 0 && !(broken && broken.length)) popup('OFF AND ON AGAIN: REPAIRED', CX, 6.2, '#9dffbf');
+    if (playing && was.broken > 0 && !(broken && broken.length)) popup('重启之后，修好了', CX, 6.2, '#9dffbf');
     was.broken = broken ? broken.length : 0;
-    if (tk && !was.tk) { popup('YESBOT HAS THE TABLE!', CX, 6.4, '#9af7ff'); botSays('Let me drive!'); }
-    if (tk && tk.last && tk.last !== was.tkN) { botSays(`I improved it! X${tk.mult}`); kick = Math.max(kick, 0.35); shock(core.position.x, core.position.y - 0.4, C.cyan, 1.6); }
-    if (!tk && was.tk && playing) botSays('All tidy! You are welcome!');
+    if (tk && !was.tk) { popup('YESBOT 接管球桌！', CX, 6.4, '#9af7ff'); botSays('让我来！'); }
+    if (tk && tk.last && tk.last !== was.tkN) { botSays(`我优化了！×${tk.mult}`); kick = Math.max(kick, 0.35); shock(core.position.x, core.position.y - 0.4, C.cyan, 1.6); }
+    if (!tk && was.tk && playing) botSays('收拾好了，不用谢！');
     was.tk = !!tk; was.tkN = tk ? tk.last : '';
-    if (rush && !was.rush) { popup(`SCORE X${S.mult}!`, CX, 5.2, '#ffe14a'); kick = Math.max(kick, 0.5); confetti(60); }
+    if (rush && !was.rush) { popup(`得分 ×${S.mult}！`, CX, 5.2, '#ffe14a'); kick = Math.max(kick, 0.5); confetti(60); }
     was.rush = !!rush;
     // ----- round 6: ULTRA MODE and its tokens, a second go at a failed mode, the "made with AI" tag, the laptop -----
     {
       const ul = playing ? S.ultra : null;
-      if (ul && !was.ultra) popup('GOING ULTRA!', CX, 6.6, '#9dffbf');
+      if (ul && !was.ultra) popup('开启多球模式！', CX, 6.6, '#9dffbf');
       if (ul && was.ultra) {
-        if (ul.bought > was.bought) { popup('TOKENS TOPPED UP', TABLE.scoop.x, TABLE.scoop.y + 0.6, '#9dffbf'); shock(TABLE.scoop.x, TABLE.scoop.y, C.green, 1.4); }
-        if (ul.agents < was.agents && ul.agents > 0) popup('AGENT LAID OFF', lastLow.x * 0.5, 1.9, '#ff9aa9');
-        if (S.tokens < 25 && was.tokens >= 25) { popup('TOKENS LOW!', CX, focusY + 1.4, '#ff6b84'); kick = Math.max(kick, 0.3); }
+        if (ul.bought > was.bought) { popup('令牌已补充', TABLE.scoop.x, TABLE.scoop.y + 0.6, '#9dffbf'); shock(TABLE.scoop.x, TABLE.scoop.y, C.green, 1.4); }
+        if (ul.agents < was.agents && ul.agents > 0) popup('一个代理下岗了', lastLow.x * 0.5, 1.9, '#ff9aa9');
+        if (S.tokens < 25 && was.tokens >= 25) { popup('令牌告急！', CX, focusY + 1.4, '#ff6b84'); kick = Math.max(kick, 0.3); }
       }
-      if (!ul && was.ultra && playing && was.tokens <= 1.5) { popup('OUT OF TOKENS', CX, focusY + 1.2, '#ff6b84'); kick = Math.max(kick, 0.6); shake = 1; }
+      if (!ul && was.ultra && playing && was.tokens <= 1.5) { popup('令牌耗尽', CX, focusY + 1.2, '#ff6b84'); kick = Math.max(kick, 0.6); shake = 1; }
       was.ultra = !!ul; was.bought = ul ? ul.bought : 0; was.agents = ul ? ul.agents : 0; was.tokens = ul ? S.tokens : 100;
       const retry = playing ? S.retry : null;
-      if (retry && !was.retry) { popup('TRY AGAIN, SAME PROMPT', TABLE.scoop.x, TABLE.scoop.y + 0.6, '#ffd166'); shock(TABLE.scoop.x, TABLE.scoop.y, C.gold, 1.1); }
+      if (retry && !was.retry) { popup('同一句提示词，再试一次', TABLE.scoop.x, TABLE.scoop.y + 0.6, '#ffd166'); shock(TABLE.scoop.x, TABLE.scoop.y, C.gold, 1.1); }
       was.retry = !!retry;
       const tag = playing ? S.tag : null;
       L.inR.tint = null;
       if (tag?.lit) {
         L.inR.tint = C.magenta;
         L.inR.level = 0.5 + 0.9 * blink(tag.left < 4 ? 9 : 4);
-        if (!was.tagLit) { popup('HIDE THE AI TAG?', 1.5, 3.5, '#ffb3fb'); shock(L.inR.x, L.inR.y, C.magenta, 0.9); }
+        if (!was.tagLit) { popup('隐藏 AI 标签？', 1.5, 3.5, '#ffb3fb'); shock(L.inR.x, L.inR.y, C.magenta, 0.9); }
       }
       const hid = !!(tag && tag.hidden > 0);
-      if (hid && !was.tagHid) popup('TAG HIDDEN: X2', 1.4, 3.7, '#ffb3fb');
-      if (!hid && was.tagHid && playing) popup(tag && tag.hidden <= 0 && S.reviews > was.reviews + 20 ? 'THEY ZOOMED IN ON THE HANDS' : 'THE TAG IS BACK', 1.3, 3.7, '#ff9aa9');
+      if (hid && !was.tagHid) popup('标签已隐藏 · 分数翻倍', 1.4, 3.7, '#ffb3fb');
+      if (!hid && was.tagHid && playing) popup(tag && tag.hidden <= 0 && S.reviews > was.reviews + 20 ? '有人放大了那双手' : '标签又回来了', 1.3, 3.7, '#ff9aa9');
       was.tagLit = !!tag?.lit; was.tagHid = hid; was.reviews = S.reviews || 0;
       for (const key in SHOT_INS) if (lit[key] === 'TAG HIDDEN X2') { const it = SHOT_INS[key]; it.tint = C.magenta; it.level = 0.6 + 0.7 * blink(6); }
     }
@@ -2104,8 +2084,8 @@ export function createView(sim, game) {
       friCard.position.z = 0.9 + 0.04 * Math.sin(vt * 5);
     }
     if (friday && !was.friday) {
-      popup('SHIPPED ON A FRIDAY!', CX, 6.2, '#ffb46a');
-      botSays('What could go wrong?');
+      popup('周五上线！', CX, 6.2, '#ffb46a');
+      botSays('还能出什么事？');
       shock(TABLE.scoop.x, TABLE.scoop.y, C.orange, 2.2);
       spark(TABLE.scoop.x, TABLE.scoop.y, 0.2, C.orange, 50, 4.5, 0.9, 3, 3);
       kick = Math.max(kick, 0.7);
@@ -2119,10 +2099,10 @@ export function createView(sim, game) {
       // the urgency grows as his patience runs out
       L.inL.tint = C.white;
       L.inL.level = 0.5 + 0.9 * blink(S.help.left < 4 ? 9 : 4);
-      if (!was.help) { popup('HE OFFERS TO HELP', -1.55, 3.5, '#ffffff'); shock(L.inL.x, L.inL.y, C.white, 0.9); }
+      if (!was.help) { popup('有人愿意帮忙', -1.55, 3.5, '#ffffff'); shock(L.inL.x, L.inL.y, C.white, 0.9); }
     } else if (was.help && playing) {
-      if ((S.stats?.helped || 0) > was.helped) { popup('HE FIXED SOMETHING. QUIETLY.', -1.3, 3.6, '#b6ffcf'); spark(L.inL.x, L.inL.y, 0.15, C.white, 24, 3, 0.7); }
-      else if (S.help.left <= 0) popup('HE SIGHS AND SITS BACK DOWN', -1.3, 3.6, '#c9d2e6');
+      if ((S.stats?.helped || 0) > was.helped) { popup('他悄悄修好了一处', -1.3, 3.6, '#b6ffcf'); spark(L.inL.x, L.inL.y, 0.15, C.white, 24, 3, 0.7); }
+      else if (S.help.left <= 0) popup('他叹了口气，又坐下了', -1.3, 3.6, '#c9d2e6');
     }
     was.help = helping; was.helped = S.stats?.helped || 0;
     if (playing && S.multMax && !was.max) { popup(`MAX X${S.multCap}!`, CX, focusY + 1.2, '#ffe14a'); kick = Math.max(kick, 0.4); }

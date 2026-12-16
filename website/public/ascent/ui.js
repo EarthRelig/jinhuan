@@ -1,6 +1,7 @@
+import {colors,awakenings,materials,stanceNames,spirits,gifts} from './careers.js'
 import {die,diceFace,badge,prediction,effects,workshop,suitList} from './tactics.js'
 import {keepers,keeperOf,chapter,chapters} from './keepers.js'
-import {upgraded,eventText,schools,relicTier} from './expansion.js'
+import {upgraded,eventText,relicTier} from './expansion.js'
 import {forecast,paths,canExchange,eventCard,drainGain,limits,healRoom,endPreview,cardIds,furyPower,odds,raiseOdds,hexCount,fatigueDamage,fatigueStart,roles,roleOf,canRemove,actualCost,cards,activeKeeper,restore,practice,create,act,preview,roomName,card,relics,intent,playable,restGain,events,eventAllowed} from './game.js'
 
 export function openAscent(doc,uid,onPlaying,challenge) {
@@ -14,10 +15,10 @@ export function openAscent(doc,uid,onPlaying,challenge) {
   mount(host,uid,()=>dialog.close(),onPlaying,challenge)
   dialog.showModal()
 }
-const kinds={fight:'遭遇',elite:'精英',boss:'关主',shop:'商店',event:'奇遇',rest:'休息'}
+const kinds={thief:'奇遇',fight:'遭遇',elite:'精英',boss:'关主',shop:'商店',event:'奇遇',rest:'休息'}
 const goldLabel=label=>`<b class="chips" title="金币用于夜市购物和奇遇。新局重新计算。">${label}</b>`
-const hints={fight:'赢得 '+goldLabel('22 枚金币')+'，三选一收牌',elite:'高危战斗 · 额外获得一件遗物',shop:'购买卡牌、遗物或精简牌组',rest:'恢复生命或永久强化一张牌',event:'两种选择，代价各不相同',boss:'击败守桥人，夺取遗物并恢复 15 点生命'}
-const icons={fight:'♠',elite:'♣',boss:'♛',shop:'♦',rest:'♥',event:'?'}
+const hints={thief:'以最大生命换取异职稀有牌，或用诅咒换取天赋',fight:'赢得 '+goldLabel('22 枚金币')+'，三选一收牌',elite:'高危战斗 · 额外获得一件遗物',shop:'购买卡牌、遗物或精简牌组',rest:'恢复生命或永久强化一张牌',event:'两种选择，代价各不相同',boss:'击败守桥人，夺取遗物并恢复 15 点生命'}
+const icons={thief:'✧',fight:'♠',elite:'♣',boss:'♛',shop:'♦',rest:'♥',event:'?'}
 const button=(a,name,i=0,cls='',disabled=false)=>`<button class="${cls}" data-act="${a}" data-i="${i}" ${disabled?'disabled':''}>${name}</button>`
 const title=(tag,name,line)=>`<div class="title"><small>${tag}</small><h2>${name}</h2><p>${line}</p></div>`
 function rankMark(tier){
@@ -28,7 +29,9 @@ function face(id,i,action,disabled=false,compare=false,cost,state) {
   const c=card(id)
   const value=compare?`<em class="upgrade-diff">${c.base} → <strong>${c.v}</strong></em>`:`<strong>${c.v}</strong>`
   const effect=upgraded(id)?c.template.replace('#',value):c.text
-  const label=[c.owner?roleOf({role:c.owner}).name+'专属':'',c.penalty?'诅咒 · 入手附身':c.school==='诅咒'?'咒术配合':c.school,c.penalty?'':c.tag].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · ')
+  const job=c.owner?roleOf({role:c.owner}).name:''
+  const origin=c.partner?job+' × '+roleOf({role:c.partner}).name:job?job+'专属':c.penalty?'':'公共'
+  const label=[origin,c.penalty?'诅咒 · 入手附身':c.school==='诅咒'?'咒术配合':c.school,c.penalty?'':c.tag].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · ')
   const f=state?.fight
   const detail=action==='play'&&c.type==='exorcise'?(!f.haunts.length?'护甲 +5':f.triggered.transfer?'本回合已转嫁':'转嫁「'+card(f.haunts[0]).name+'」 · +9 伤害'):
     action==='play'&&c.type==='hex'?'当前额外伤害 +'+Math.min(12,hexCount(state)*4):
@@ -46,7 +49,8 @@ function face(id,i,action,disabled=false,compare=false,cost,state) {
   const stake=c.type==='chipAll'&&inHand?`<small>押全部 ${f.chips} 枚筹码</small>`:''
   const body=compact?`<span class="roll-body" title="${dice.details}">${dice.damage}${stake}${dice.strip}${dice.caption}</span>`:
     `${quick}${dice?.strip||''}<small data-tier="${c.rarity}">${label}</small>${detail?'<strong>'+detail+'</strong>':''}<span class="description">${effect}</span>${dice?.caption||''}`
-  const copy=head+body+rankMark(c.rarity)
+  const edge=`<i class="origin" style="--left:${colors[c.owner]||'#a5acb4'};--right:${colors[c.partner]||colors[c.owner]||'#a5acb4'}" aria-hidden="true"></i>`
+  const copy=head+body+rankMark(c.rarity)+edge
   const cls='card tier-'+c.rarity+(c.penalty?' cursed':c.checks?' fate':'')
   return action?button(action,copy,i,cls,disabled):`<span class="${cls}">${copy}</span>`
 }
@@ -62,18 +66,12 @@ function hallmark(k){
 }
 function collection(){
   const cardsBy=(name,ids,tip='')=>`<details><summary>${name} · ${ids.length} 张</summary>${tip?'<p>'+tip+'</p>':''}${list(ids,id=>face(id+100,0,null,false,true))}</details>`
-  const shared=cardIds.filter(id=>!card(id).owner)
-  const tips={
-    中毒:'毒在敌人身上。敌人行动前按层数扣血，无视护甲，随后减 1 层。用「淬毒」叠层，留着持续掉血，或用「引爆毒素」清空层数打爆发。',
-    诅咒:'紫色诅咒牌费用低、效果强，入手就附身。出牌、弃牌或净化都躲不开本次反噬。先拿「厄运转嫁」解除一道咒，再用「黑契」和「厄运之刃」把牌组里的诅咒变成护甲和伤害。'
-  }
+  const categories={基础攻击:[0,5,6,12,19,39,64],基础防御:[1,7,8,13,33,207],过牌辅助:[4,61,62,206],战术干扰:[9,10,23,34],通用强化:[11,35,65],特殊救场:[18,27,28,52,90]}
   return title(cards.length+' 张卡牌　/　'+relics.length+' 件遗物','构筑图鉴','◇ 基础　★ 普通　★★ 罕见　★★★ 稀有　✧ 诅咒。箭头右侧是强化后的数值。守关信物收录在守关者名录。')+
-    '<h3>公共牌 · '+schools.length+' 个流派</h3>'+
-    [...schools,'通用'].map(school=>cardsBy(school,shared.filter(id=>card(id).school===school),tips[school])).join('')+
-    '<h3>职业专属牌</h3>'+
-    cardsBy('赌徒 · 筹码',cardIds.filter(id=>card(id).school==='筹码'),'每场起手 3 枚，判定赢筹码，花筹码买必胜或能量。与夜市金币分开计算。')+
-    cardsBy('赌徒 · 幸运',cardIds.filter(id=>card(id).owner==='gambler'&&card(id).school!=='筹码'))+
-    cardsBy('狂战士 · 血怒',cardIds.filter(id=>card(id).owner==='berserker'))+
+    '<h3>职业专属牌</h3>'+roles.map(r=>cardsBy(r.name,cardIds.filter(id=>card(id).owner===r.id&&!card(id).partner),r.talent.text)).join('')+
+    cardsBy('双职业',cardIds.filter(id=>card(id).partner),'两种职业均可获得。')+
+    '<h3>公共牌</h3>'+Object.entries(categories).map(([name,ids])=>cardsBy(name,ids)).join('')+
+    cardsBy('诅咒',cardIds.filter(id=>card(id).penalty),'所有职业都可能在奇遇中受到诅咒，入手后立即附身。')+
     '<h3>遗物</h3>'+
     ['初始','普通','罕见','稀有'].map(tier=>{
       const group=relics.filter((_,i)=>relicTier(i)===tier)
@@ -107,31 +105,63 @@ function route(s){
 }
 function furyPanel(s){
   const f=s.fight
-  const locked=f.spent||f.fury<4
+  const price=s.awake==='嗜血之王'?3:4
+  const locked=f.spent||f.fury<price
   return `<div class="fury">
     <div><b>血怒　${f.fury} / 12</b>　每段伤害 +${furyPower(s)}
       <div class="rage-meter">${Array.from({length:12},(_,i)=>'<i class="'+(i<f.fury?'lit':'')+'"></i>').join('')}</div>
     </div>
-    <p aria-live="polite">${f.burst?'狂击就绪 · 本回合下次攻击 +7':f.burstUsed?'狂击已结算':f.spent?'饮血已用 · 恢复生命':'花 4 血怒二选一 · 饮血每 3 伤回 1，整场一次。'}</p>
-    <div>${button('burst','狂击 +7',0,'',locked)} ${button('drain',f.drained?'饮血已用':'饮血 +'+drainGain(s),0,'',locked||!drainGain(s))}</div>
+    <p aria-live="polite">${f.burst?'狂击就绪 · 本回合下次攻击 +7':f.burstUsed?'狂击已结算':f.spent?'饮血已用 · 恢复生命':'狂击需 '+price+' 血怒，饮血需 4 · 饮血每 3 伤回 1，整场一次。'}</p>
+    <div>${button('burst','狂击 +7',0,'',locked)} ${button('drain',f.drained?'饮血已用':'饮血 +'+drainGain(s),0,'',locked||f.fury<4||!drainGain(s))}</div>
   </div>`
+}
+function professionPanel(s){
+  const f=s.fight
+  if(s.role==='gambler')return ''
+  if(s.role==='berserker')return furyPanel(s)
+  let line='',controls='',tip=''
+  const blocked=f.used>=24||f.jobUsed
+  if(s.role==='sentinel'){
+    line='架势 · '+stanceNames[f.stance]+(f.thorn?'　额外反伤 '+f.thorn:'')
+    controls=stanceNames.map((name,i)=>button('stance',name,i,i===f.stance?'primary':'',blocked||i===f.stance)).join('')
+    tip='每回合可换一次。坚守保留一半护甲，反击完防反伤 7，破阵消耗至多 4 甲，每甲增伤 2。'
+  }else if(s.role==='alchemist'){
+    line='蒸馏　'+Array.from({length:3},(_,i)=>materials[f.mix[i]]||'◇').join(' · ')
+    controls=materials.map((name,i)=>button('mix','注入'+name,i,'vial v'+i,blocked)).join('')
+    tip='每回合可注入一次，施毒自动注入毒素。满三瓶触发，每毒 +1 毒，每火 3 伤，每霜 2 甲。毒火消耗至多 8 毒造成 1.5 倍伤害（向上取整），每战首次火霜虚弱、首次三霜冻结，三火额外 6 伤。'
+  }else if(s.role==='pact'){
+    line='契约 · '+(f.debts.map(d=>'第 '+d.due+' 回合还 '+(d.n-Number(s.awake==='拒付'))+' 能量').join(' / ')||'无欠款')
+    controls=button('borrow','借 1 能量',0,'',blocked||f.energy+f.paid>=10)+button('redeem','赎契 · 1 费',0,'',blocked||!f.energy||!f.haunts.length)
+    tip=roleOf(s).talent.text
+  }else if(s.role==='magician'){
+    line='袖藏 '+f.sleeve.length+' / 3'
+    controls=f.sleeve.map(({id},i)=>button('retrieve','取回 '+card(id).name,i,'',f.hand.length>=12||blocked)).join('')
+    if(f.stashed<(s.awake==='千面'?2:1)&&f.sleeve.length<3)controls+='<details><summary>选择手牌藏入袖中</summary>'+f.hand.map((id,i)=>button('stashCard',card(id).name,i,'',blocked)).join('')+'</details>'
+    tip=roleOf(s).talent.text
+  }else if(s.role==='reaper'){
+    line='灵魂 '+f.souls+' / 9　亡者 '+f.dead+'　随从 '+f.army.length+' / 3'
+    controls=spirits.map((name,i)=>button('summon','召'+name,i,'',blocked||!f.souls||f.army.length>=3)).join('')
+    controls+=f.army.map(({kind,life},i)=>button('bury','献祭 '+spirits[kind]+' · 余 '+life+' 次',i,'',blocked)).join('')
+    tip='每回合可用 1 魂召唤或免费献祭。回合末骷髅、怨灵各打 1 伤，傀儡加 3 甲。行动两次或献祭后返 1 魂，并依次对应 1 伤、1 毒、3 甲。'
+  }
+  return `<section class="profession" style="--job:${colors[s.role]}"><b>${line}</b><div>${controls}</div><details><summary>${roleOf(s).talent.name} · 规则</summary>${tip}</details></section>`
 }
 function wager(s){
   const f=s.fight
-  if(roleOf(s).id==='berserker')return furyPanel(s)
+  if(s.role!=='gambler'&&!s.items.includes(86))return ''
   const available=f.hand.some(id=>card(id).checks&&playable(s,id))
   const risk=intent(s).attack===undefined?'本回合无进攻惩罚':'本回合敌攻 +3（虚弱前）'
   const result=[...(f.lastCheck||'')].map(die).join('')
   return `<div class="bankroll">
     <b class="tokens" aria-live="polite" title="仅本场使用。自然判定成功 +2，加注成功 +3，必胜和改判不产筹码。">筹码 ${f.chips} / ${limits.chips}</b>
-    <small>${f.exchanged?'本回合已兑换':'每回合二选一'}</small>
+    <small>${f.exchanged?'本回合已兑换':s.awake==='赌场大亨'?'剩余兑换 '+(2-f.exchanges)+' 次':'每回合二选一'}</small>
     <div>${button('buyFix','6 枚换 2 次必胜',0,'',!canExchange(s,'buyFix'))}
     ${button('buyEnergy','8 枚换 1 能量',0,'',!canExchange(s,'buyEnergy'))}</div>
-  </div><div class="wager${f.raising?' raised':''}">
+  </div>`+(s.role!=='gambler'?'':`<div class="wager${f.raising?' raised':''}">
     <div><b class="gold">♠ 赌徒</b>　下次判定 <strong>${odds(s)}</strong>${result?'<span class="dice history-dice" aria-label="上次判定">上次 '+result+'</span>':''}</div>
-    <p aria-live="polite">${f.wagerResult||(f.raising?'只押第一枚，保留必胜和骰盅。':'')+'押中 +3 筹码、1 能量并抽 1 张。押输最多丢 2 枚，下回合少抽 1 张，'+risk+'。'}</p>
+    <p aria-live="polite">${f.wagerResult||(f.raising?'只押第一枚，保留必胜和骰盅。':'')+(s.awake==='命运赌徒'?'押中 +6 筹码、2 能量并抽 2 张。押输最多丢 4 枚，下回合少抽 2 张，敌人进攻 +6。':'押中 +'+(s.awake==='赌场大亨'?4:3)+' 筹码、1 能量并抽 1 张。押输最多丢 2 枚，下回合少抽 1 张，'+risk+'。')}</p>
     ${button('raise',f.wagerResult?'本回合已押':f.raising?'撤销加注':'加注 · '+raiseOdds(s)+'%',0,f.raising?'primary':raiseOdds(s)<50?'raise-low':raiseOdds(s)>=75?'raise-high':'',!!f.wagerResult||(!available&&!f.raising))}
-  </div>`
+  </div>`)
 }
 function energyMeter(f){
   const total=Math.max(3,f.energy+(f.paid||0))
@@ -140,8 +170,8 @@ function energyMeter(f){
     <span class="energy-meter" role="meter" aria-label="剩余能量" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${f.energy}">${segments}</span></div>`
 }
 function battle(s){
-  const f=s.fight,{action,damage,victory,crow,lost,revived}=endPreview(s)
-  const forecast=victory?(crow?(crow>=f.hp?'纸鸦':'纸鸦与中毒'):'中毒')+'将在行动前击败敌人':lost?'若现在结束，本局将落败':revived?'若现在结束，将消耗发卡并剩余 1 点生命':damage?'若现在结束，将损失 '+damage+' 点生命':'本回合预计不会受伤'
+  const f=s.fight,{action,damage,victory,lost,revived}=endPreview(s)
+  const forecast=victory?'结束回合即可赢得战斗':lost?'若现在结束，本局将落败':revived?'若现在结束，将触发保命效果':damage?'若现在结束，将损失 '+damage+' 点生命':'本回合预计不会受伤'
   const curses=f.haunts.map(card)
   const playableNow=f.hand.some(id=>playable(s,id))
   return `<div class="encounter">
@@ -160,7 +190,7 @@ function battle(s){
       ${effects(s,false)}
     </section>
     <details class="ledger"><summary>本回合计数与触发记录</summary>已出 ${f.used} 张 · 攻击 ${f.attacks} 次 · 弃牌 ${f.dropped} 张 · 累计洗牌 ${f.shuffles||0} 次 · 牌组诅咒 ${hexCount(s)} · 被动施毒 ${f.passiveDebt||0}/${limits.passiveDebt} · 幸运毒印 ${f.fortuneProcs||0}/3</details>
-    ${wager(s)}
+    ${professionPanel(s)}${wager(s)}
     ${f.healed||f.block>=limits.block||f.paid>=7?'<p class="gold">本回合还可治疗 '+healRoom(f)+' · 本场剩余治疗 '+(limits.heal-(f.healed||0))+' · 护甲 '+f.block+'/'+limits.block+' · 已耗能量 '+(f.paid||0)+'/'+limits.energy+'</p>':''}
     <p class="sub">牌面 → 实际 · ↑ 增加，↓ 减少 · 点击出牌　抽牌堆 ${f.pile.length} / 弃牌堆 ${f.discard.length}　洗牌 ${f.turnShuffles||0}/2</p>
     ${s.items.includes(21)?'<p class="sub">义眼 · '+(f.pile.slice(-3).reverse().map(id=>card(id).name).join(' → ')||'抽牌堆已空')+'</p>':''}
@@ -197,6 +227,10 @@ function shop(s){
 function scene(s){
   if(s.practice&&s.phase!=='battle')return title('图鉴试战 · '+keeperOf(s.room).name,s.phase==='won'?'试战胜利':'试战落败','主线进度未变。')+button('return','返回名录',0,'primary')
   switch(s.phase){
+    case 'awakening':return title('第五层 · 觉醒',roleOf(s).name+'的抉择','选择一项能力，持续至本局结束。')+
+      '<div class="choices">'+awakenings[s.role].map(([name,text],i)=>button('awaken','<h3>'+name+'</h3><p>'+text+'</p>',i,'choice')).join('')+'</div>'
+    case 'thief':return title('奇遇','命运的窃贼','失去 8 点最大生命带走一张异职稀有牌，或选择下方交易。')+
+      list(s.stolen,(id,i)=>face(id,i,'steal',s.max<=8))+button('gift','接受噩梦，获得 '+roles[s.giftIndex].name+'天赋 · '+gifts[s.giftIndex])+button('leave','收下 15 金币离开')
     case 'route':return route(s)
     case 'battle':return battle(s)
     case 'pass':{
@@ -234,9 +268,9 @@ function scene(s){
 }
 const rules=`<h2>赌桌规矩</h2>
 <p>${goldLabel('金币')} 用于夜市购物和奇遇，整局保留。赌徒的战斗筹码独立结算，不能与金币兑换。</p>
-<p>赌徒每场起始有 3 枚筹码，上限 30。自然判定成功 +2，加注成功改为 +3。必胜、骰盅改判不额外产筹码。每回合只能兑换一次，战斗结束清空。</p>
+<p>赌徒每场起始有 3 枚筹码，上限 30。自然判定成功 +2，加注成功改为 +3。必胜、骰盅改判不额外产筹码。默认每回合兑换一次，战斗结束清空。</p>
 <p>手牌上限 12 张，每回合最多打出 24 张。单场战斗从第 ${fatigueStart} 回合起，回合末因疲劳失去 1 点生命，之后每回合多失去 1 点，无视护甲。能力牌打出后本场持续生效，消耗牌打出后本场移除。主动弃牌不包括回合结束时的自动弃牌。</p><p>诅咒每次入手都会附身，回合末依次反噬。打出、弃掉、净化都不会解咒。每回合可用「厄运转嫁」解除最早的一道附身并增加攻击伤害。转嫁不改变牌组咒数。牌组咒数按永久牌组中的诅咒张数加上本场「代价」生成的噩梦计算。净化只移除本场手牌，不扣咒数。</p>
-<p>首胜及之后每三胜若有选牌，第二张从本职业招牌中抽取。第一张奖励更容易匹配已有的流派，精英与守关者提高稀有牌的出现权重。商店出售普通、罕见和稀有卡牌。选牌前可以在主菜单查看构筑图鉴。</p>
+<p>奖励和夜市前两张为本职业专属，第三张提供公共牌或双职业牌。持有破碎的命运之轮时，第三张也可能是赌徒牌。精英提高稀有牌和双职业牌权重。第五层战后选择觉醒。第六层有机会遇到命运的窃贼，交换异职能力。</p>
 <p>三章共 30 层。第 10 层击败 52D 后，群友守关者登场。击败第 13 和 23 层试炼守关者可开启第 31 层。每回合抽五张牌，每回合基础能量为 3。牌面数字是费用，点击立即使用，目标只有当前对手。</p>
 <p>结束回合后敌人按意图行动。除穿甲外，护甲先抵伤，下回合默认清空。手牌进入弃牌堆，抽牌堆用尽时重新洗牌。减费效果会在打出下一张非 X 费牌时用掉，包括原本就是零费的牌。</p>
 <p>战斗内每回合最多恢复 ${limits.turnHeal} 点生命，整场最多 ${limits.heal} 点，战后奖励另算。护甲上限 ${limits.block}，跨回合最多保留 ${limits.retain}。关主每第三次进攻有四分之一伤害穿甲，向上取整。每回合累计最多支付 10 能量，最多蓄能 3 点，最多洗牌 2 次、出 24 张牌。</p>
@@ -281,30 +315,25 @@ function chooseRole(r,active,home){
       <section class="role-info">
         <h2>选择职业</h2>
         <div class="arcana">${r.arcana}　·　${r.tarot}</div>
-        <div class="role-options">${roles.map((job,i)=>`<button data-act="role" data-i="${i}" aria-pressed="${r===job}">${job.name}${r===job?'　✓':''}</button>`).join('')}</div>
+        <div class="role-options">${roles.map((job,i)=>`<button style="--job:${colors[job.id]}" data-act="role" data-i="${i}" aria-pressed="${r===job}">${job.name}${r===job?'　✓':''}</button>`).join('')}</div>
         <div class="role-stats"><b class="red">♥ 生命 ${r.hp}</b>${goldLabel('金币 '+r.cash)}<b>牌组 ${r.deck.length} 张</b></div>
         ${r.talent?`<h3><small>职业天赋</small>${r.talent.name}</h3><p>${r.talent.text}</p>`:''}
         ${r.items.map(id=>`<h3><small>初始遗物</small>${relics[id][0]}</h3><p>${relics[id][1]}</p>`).join('')}
         <details></details>
-        <p>选择流派后，展开初始牌组查看实际带牌。</p><p class="role-tip">${r.tip}</p>
+        <p>击败第五层守桥人后，从三种觉醒中选择一项。</p><p class="role-tip">${r.tip}</p>
         ${active?'<p class="red">出发后将覆盖第 '+active.floor+' 层的存档。</p>':''}
-        <label>开局流派 <select id="path">${paths.map(({name,tip},i)=>`<option value="${i}">${name} · ${tip}</option>`).join('')}</select></label>
+        <details><summary>查看三种觉醒</summary>${awakenings[r.id].map(([name,line])=>`<p><b>${name}</b>　${line}</p>`).join('')}</details>
         <label>同种子挑战 <input id="seed" type="number" min="0" max="4294967295" placeholder="留空随机"></label>
         ${button('new',active?'确认重开 · '+r.name:'以'+r.name+'身份出发　→',0,'primary')}
       </section>
     </div>
-    <section class="upcoming"><h3>待开放职业</h3>
-      <div><p><b>守墓人 · 死神</b>消耗诅咒与弃牌，收集灵魂。</p>
-      <p><b>圣骑士 · 教皇</b>保留护甲，完全格挡后反击。</p>
-      <p><b>欺诈师 · 魔术师</b>借弃牌循环，操纵抽牌顺序。</p>
-      <p><b>炼毒师 · 恶魔</b>调制毒剂，积累毒素后引爆。</p></div>
-    </section></main>`
+    </main>`
 }
 function homePage(s,started,saved,close){
   const finished=['won','lost'].includes(s.phase)
   const active=started&&!finished
   const status=active?chapters[chapter(s.floor)]+'　·　第 '+s.floor+' 层　·　生命 '+s.hp+' / '+s.max:
-    finished?(s.phase==='won'?'上局通关':'上局止步')+'　·　第 '+s.floor+' 层':'双职业　◆　三章旅程　◆　四十八位守关者'
+    finished?(s.phase==='won'?'上局通关':'上局止步')+'　·　第 '+s.floor+' 层':'七职业　◆　三章旅程　◆　四十八位守关者'
   return `<section class="cover">
     <div class="cover-top"><small>52D MEME　 /　文字版</small>${close?button('close','退出'):''}</div>
     ${coverArt()}
@@ -352,31 +381,19 @@ export function mount(host,uid,close,onPlaying,challenge) {
   }
   function render(){
     const f=s.fight
-    const snapshot=Number.isInteger(s.initialSeed)?[s.floor,s.hp,s.max,f?.hp??0,f?.block??0,f?.turn??0,s.initialSeed,Number(s.role==='berserker'),f?.poison??0,f?.energy??0,s.path??0,...s.deck.slice(0,79)]:null
+    const snapshot=Number.isInteger(s.initialSeed)?[s.floor,s.hp,s.max,f?.hp??0,f?.block??0,f?.turn??0,s.initialSeed,roles.indexOf(roleOf(s)),f?.poison??0,f?.energy??0,s.path??0,...s.deck.slice(0,79)]:null
     onPlaying?.((!home||!!s.practice)&&!['won','lost'].includes(s.phase),snapshot)
     const deck=view==='deck',help=view==='help',role=roleOf(s)
     if(view==='roles'){
       panel.classList.remove('on-cover')
       panel.innerHTML=chooseRole(selected,started&&!['won','lost'].includes(s.phase)?s:null,home)
-      const select=panel.querySelector('#path')
-      const materials=doc.createElement('p')
-      select.parentElement.after(materials)
-      select.onchange=()=>{
-        const run=create(0,selected.id,Number(select.value))
-        panel.querySelector('.role-stats .red').textContent='♥ 生命 '+run.max
-        const counts=new Map()
-        for(const id of run.deck)counts.set(id,(counts.get(id)||0)+1)
-        const deck=panel.querySelector('.role-info details')
-        deck.innerHTML='<summary>初始牌组 · '+run.deck.length+' 张</summary>'+[...counts].map(([id,n])=>`<p><strong>${card(id).name} ×${n}</strong>　${card(id).cost} 费　${card(id).text}</p>`).join('')
-        const ids=paths[Number(select.value)].cards
-        materials.textContent=ids?'换入 '+ids.map(id=>card(id).name).join('、'):''
-      }
-      select.onchange()
-      if(challenge){
-        panel.querySelector('#seed').value=challenge.seed
-        select.value=challenge.path
-        select.onchange()
-      }
+      const run=create(0,selected.id,challenge?.path??0)
+      panel.querySelector('.role-stats .red').textContent='♥ 生命 '+run.max
+      const counts=new Map()
+      for(const id of run.deck)counts.set(id,(counts.get(id)||0)+1)
+      const deck=panel.querySelector('.role-info details')
+      deck.innerHTML='<summary>初始牌组 · '+run.deck.length+' 张</summary>'+[...counts].map(([id,n])=>`<p><strong>${card(id).name} ×${n}</strong>　${card(id).cost} 费　${card(id).text}</p>`).join('')
+      if(challenge)panel.querySelector('#seed').value=challenge.seed
       return
     }
     if(home&&!s.practice){
@@ -391,13 +408,13 @@ export function mount(host,uid,close,onPlaying,challenge) {
       help?rules:scene(s)
     panel.innerHTML=`<header><div><small>52D MEME　 /　文字试玩版</small><h1>草饲高塔 <em>${s.practice?'图鉴试战':chapters[chapter(s.floor)]}</em></h1></div>
       <nav>${button('deck','牌组 '+s.deck.length)}${button('help','规则')}${s.practice?button('return','结束试战'):button('codex','名录')+button('home','主菜单')}${close?button('close','退出'):''}</nav></header>
-      <section class="status">${Number.isInteger(s.initialSeed)?`<span>种子 ${s.initialSeed}</span>`:''}<b>${role.name}</b><b class="red">生命 ${s.hp} / ${s.max}</b>${goldLabel('金币 '+s.cash)}${s.practice?'试战 · 不存档':'<b>封印 '+s.seals+'/2</b>'}<span class="${saved?'':'warning'}">${s.practice?'':saved?'已保存至本机':'无法保存，退出会丢失进度'}</span></section>
+      <section class="status">${Number.isInteger(s.initialSeed)?`<span>种子 ${s.initialSeed}</span>`:''}<b>${role.name}${s.awake?' · '+s.awake:''}</b><b class="red">生命 ${s.hp} / ${s.max}</b>${goldLabel('金币 '+s.cash)}${s.practice?'试战 · 不存档':'<b>封印 '+s.seals+'/2</b>'}<span class="${saved?'':'warning'}">${s.practice?'':saved?'已保存至本机':'无法保存，退出会丢失进度'}</span></section>
       ${s.practice?'':'<div class="track">'+s.route.slice(start,start+10).map((rooms,i)=>{
         const floor=start+i+1
         return '<span title="第 '+floor+' 层" class="'+(floor===s.floor?'current':floor<s.floor?'done':'')+'">'+(floor<s.floor?'✓':rooms[0].trial?'◆':rooms[0].kind==='boss'?'♛':floor)+'</span>'
       }).join('')+'</div>'}
       <div class="layout"><main>${view?button('backView','← 回到本局'):''}${main}</main>
-      <aside>${s.path?`<p>${paths[s.path].name} · ${paths[s.path].tip}</p>`:''}${suitList(s)}${role.talent?`<section><h3>职业天赋 · ${role.talent.name}</h3><p>${role.talent.text}${s.fight&&role.talent.when==='firstFail'&&s.fight.failures?'（首败护甲已触发）':''}</p></section>`:''}${s.trophies.length?'<section><h3>守关信物 · '+s.trophies.length+'</h3>'+s.trophies.map(id=>'<p><strong>'+keepers[id].item+'</strong>　'+keepers[id].boon+'</p>').join('')+'</section>':''}<section><h3>随身遗物 · ${s.items.length}</h3>${s.items.map(id=>'<p><b class="gold">'+relics[id][0]+'</b>　'+relics[id][1]+'</p>').join('')}</section>
+      <aside>${s.awake?`<p><b>${s.awake}</b> · ${awakenings[role.id].find(([name])=>name===s.awake)?.[1]}</p>`:''}${s.gift!=null?`<p>窃取天赋 · ${gifts[s.gift]}</p>`:''}${s.path?`<p>${paths[s.path].name} · ${paths[s.path].tip}</p>`:''}${suitList(s)}${role.talent?`<section><h3>职业天赋 · ${role.talent.name}</h3><p>${role.talent.text}${s.fight&&role.talent.when==='firstFail'&&s.fight.failures?'（首败护甲已触发）':''}</p></section>`:''}${s.trophies.length?'<section><h3>守关信物 · '+s.trophies.length+'</h3>'+s.trophies.map(id=>'<p><strong>'+keepers[id].item+'</strong>　'+keepers[id].boon+'</p>').join('')+'</section>':''}<section><h3>随身遗物 · ${s.items.length}</h3>${s.items.map(id=>'<p><b class="gold">'+relics[id][0]+'</b>　'+relics[id][1]+'</p>').join('')}</section>
       <section><h3>牌桌记录</h3><ol aria-live="polite">${s.log.map(line=>'<li>'+line+'</li>').join('')}</ol></section></aside></div>`
   }
   let hold,inspected=false
@@ -438,7 +455,7 @@ export function mount(host,uid,close,onPlaying,challenge) {
     if(!b||b.disabled)return
     const a=b.dataset.act,old=s.phase,prior=view,wasHome=home
     if(a==='share'){
-      const text='草饲高塔 · '+roleOf(s).name+' / '+paths[s.path??0].name+' · 种子 '+s.initialSeed+'，我打到了第 '+s.floor+' 层，来挑战！'
+      const text='草饲高塔 · '+roleOf(s).name+(s.awake?' / '+s.awake:'')+' · 种子 '+s.initialSeed+'，我打到了第 '+s.floor+' 层，来挑战！'
       const note=doc.createElement('p')
       note.textContent=text
       b.replaceWith(note)
@@ -451,7 +468,11 @@ export function mount(host,uid,close,onPlaying,challenge) {
     else if(a==='practice'){mainRun=s;s=practice(s,Number(b.dataset.i));view=''}
     else if(a==='return'){s=mainRun;mainRun=null;view='codex'}
     else if(a==='roles'){selected=roleOf(s);view='roles'}
-    else if(a==='role')selected=roles[Number(b.dataset.i)]
+    else if(a==='role'){
+      const seed=panel.querySelector('#seed').value
+      selected=roles[Number(b.dataset.i)]
+      challenge=seed?{seed}:null
+    }
     else if(['deck','help','codex','collection'].includes(a))view=view===a?'':a
     else if(a==='backView')view=''
     else {
@@ -459,7 +480,7 @@ export function mount(host,uid,close,onPlaying,challenge) {
         const seed=panel.querySelector('#seed')
         if(!seed.reportValidity())return
         const key=seed.value===''?crypto.getRandomValues(new Uint32Array(1))[0]:Number(seed.value)
-        s=create(key,selected.id,Number(panel.querySelector('#path').value))
+        s=create(key,selected.id,challenge?.path??0)
         challenge=null
         started=true
         home=false

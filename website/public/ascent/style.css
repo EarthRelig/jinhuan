@@ -289,3 +289,13 @@ details+h3{margin-top:20px}
 .die[data-side='反']{background:#ffa3a1;color:#672632}
 .die[data-side='反']::before{box-shadow:none;width:6px;height:6px}
 .math-note{white-space:pre-line;text-align:left}
+.role-options button{color:var(--job);padding:7px 12px;font-size:15px}
+.role-options [aria-pressed=true]{border-color:var(--job);color:var(--job);background:#161e24}
+.origin{position:absolute;inset:12px 0;pointer-events:none;border-left:3px solid var(--left);border-right:3px solid var(--right)}
+.profession{display:flex;gap:9px 18px;align-items:center;flex-wrap:wrap;padding:12px 14px;border-left:3px solid var(--job);background:#171e22;margin:12px 0;border-radius:6px}
+.profession b,.profession summary{color:var(--job)}
+.profession button{padding:6px 10px;margin:3px;font-size:14px}
+.profession details{font-size:13px;line-height:1.65}
+.profession summary{cursor:pointer}
+.v0{color:#9cdd91}.v1{color:#ffac7d}.v2{color:#95d9ff}
+@media(max-width:540px){.role-options button{padding:5px 8px;font-size:14px}.profession{padding:8px}.profession button{padding:6px;margin:2px;font-size:13px}}

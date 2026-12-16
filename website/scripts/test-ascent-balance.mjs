@@ -5,13 +5,14 @@ import {recipes,cardIds,incoming,canRemove,act,create,eventAllowed,playable,card
 import {keepers} from '../public/ascent/keepers.js'
 import {upgraded,builds,schoolOf} from '../public/ascent/expansion.js'
 
+const buildRoles=['gambler','berserker','alchemist','magician','sentinel','magician','gambler','pact']
 const runs=Number(process.env.ASCENT_SAMPLES||16)
 const decks=[
   [2,3,14,15,41,42,43,46],[25,16,21,47,48,49,50,51],[30,31,54,55,56,57,58,60],
   [4,12,13,37,61,62,63,66],[1,20,33,68,69,70,72,74],[26,32,75,76,77,78,79,81],
   [82,83,84,85,86,87,88,19],[89,90,91,92,94,95,96,97],
 ]
-const all=decks.map(d=>[100,0,101,1,1,2,...d])
+const all=decks.map(d=>[100,0,101,1,1,6,...d])
 const neutral=process.env.ASCENT_MIX?[100,5,76,87,82,96,1,101,2,3,4,12,33]:[100,0,0,1,101,1,2,4,10,12,33,37,57]
 const lost=s=>s.phase==='lost'
 function value(s){
@@ -28,7 +29,7 @@ function choose(s){
   for(const [i,id] of s.fight.hand.entries()){
     if(tried.has(id)||!playable(s,id))continue
     tried.add(id)
-    const t={...s,log:[],items:[...s.items],trophies:[...s.trophies],fight:{...s.fight,haunts:[...s.fight.haunts],triggered:{...s.fight.triggered},hand:[...s.fight.hand],pile:[...s.fight.pile],discard:[...s.fight.discard]}}
+    const t={...s,log:[],items:[...s.items],trophies:[...s.trophies],fight:structuredClone(s.fight)}
     act(t,'play',i)
     const cost=actualCost(s,id)
     const score=(value(t)-value(s))/(1+(cost==='X'?s.fight.energy:cost)*.34)
@@ -52,7 +53,7 @@ function fight(s){
 }
 const init=(seed,deck,role='gambler')=>{
   const s=create(Math.imul(seed+577,2654435761)>>>0,role)
-  s.cash=55;s.deck=deck.slice()
+  s.cash=55;s.deck=deck.map(id=>card(id).owner&&card(id).owner!==role&&card(id).partner!==role?0:id)
   return s
 }
 const mean=values=>Math.round(values.reduce((n,m)=>n+m,0)/values.length*10)/10
@@ -69,7 +70,7 @@ if(process.env.ASCENT_FUSIONS){
     for(const added of [[a,b],[out]]){
       const trials=[]
       for(const k of keepers)for(let seed=0;seed<runs;seed++){
-        const s=init(seed+Number(process.env.ASCENT_OFFSET||0),[...(process.env.ASCENT_POISON?all[2]:neutral),...added])
+        const s=init(seed+Number(process.env.ASCENT_OFFSET||0),[...(process.env.ASCENT_POISON?all[2]:neutral),...added],card(out).owner||'alchemist')
         s.max=72
         s.hp=48
         s.floor=20
@@ -89,7 +90,7 @@ if(process.env.ASCENT_CURSES){
     for(const added of candidates){
       const trials=[]
       for(let seed=0;seed<runs;seed++)for(const k of keepers){
-        const s=init(seed+Number(process.env.ASCENT_OFFSET||100),[...deck,...added])
+        const s=init(seed+Number(process.env.ASCENT_OFFSET||100),[...deck,...added],buildRoles[builds.indexOf(name)])
         s.hp=48;s.floor=20
         s.route[19]=[{kind:'boss',keeper:k.id,id:14+k.id}]
         act(s,'enter')
@@ -102,7 +103,7 @@ if(process.env.ASCENT_CURSES){
 }
 const bosses=keepers.map(()=>[]),groups=all.map(()=>[])
 for(const k of keepers)for(const [i,deck] of all.entries())for(let seed=0;seed<runs;seed++){
-  const s=init(seed+Number(process.env.ASCENT_OFFSET||0),deck)
+  const s=init(seed+Number(process.env.ASCENT_OFFSET||0),deck,buildRoles[i])
   s.hp=48
   s.floor=20
   s.route[19]=[{kind:'boss',keeper:k.id,id:14+k.id}]
@@ -117,7 +118,7 @@ if(process.env.ASCENT_MATCHUPS){
   for(const count of [0,1,2,3,4]){
     const trials=[]
     for(const k of keepers)for(let seed=0;seed<runs;seed++){
-      const s=init(seed+Number(process.env.ASCENT_OFFSET||0),[...all[7].slice(0,-2),...[96,97,98,99].slice(0,count)])
+      const s=init(seed+Number(process.env.ASCENT_OFFSET||0),[...all[7].slice(0,-2),...[96,97,98,99].slice(0,count)],'pact')
       s.hp=48;s.floor=20
       s.route[19]=[{kind:'boss',keeper:k.id,id:14+k.id}]
       act(s,'enter')
@@ -155,10 +156,12 @@ report('Gift vs 52D',compare(keepers,'gift'))
 const totals=builds.map((school,idx)=>{
   let passed=0,second=0,win=0,final=0
   for(let seed=0;seed<runs*8;seed++){
-    const s=create(Math.imul(seed+986,2654435761)>>>0)
+    const s=create(Math.imul(seed+986,2654435761)>>>0,buildRoles[idx])
     const weight=id=>Number(schoolOf(id)===school)*6+Number(card(id).rarity==='稀有')*2+Number(card(id).cost===0)
     for(let n=0;n<200&&!['lost','won'].includes(s.phase);n++){
       switch(s.phase){
+        case 'awakening':act(s,'awaken',seed%3);break
+        case 'thief':act(s,'leave');break
         case 'route':act(s,'enter',s.route[s.floor-1][1]?.kind==='event'&&s.floor%10!==3&&seed%2?1:0);break
         case 'battle':fight(s);break
         case 'shop':{

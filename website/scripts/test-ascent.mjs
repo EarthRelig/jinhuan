@@ -1,6 +1,6 @@
 import {schools,upgraded} from '../public/ascent/expansion.js'
 import assert from 'node:assert/strict'
-import {paths,drainGain,raiseOdds,cardIds,hexCount,roles,roleOf,relics,preview,activeKeeper,restore,practice,act,create,playable,card,cards,events,eventAllowed,intent} from '../public/ascent/game.js'
+import {eventCard,paths,drainGain,raiseOdds,cardIds,hexCount,roles,roleOf,relics,preview,activeKeeper,restore,practice,act,create,playable,card,cards,events,eventAllowed,intent} from '../public/ascent/game.js'
 
 const start=(seed,role)=>{
   const s=create(seed,role)
@@ -30,7 +30,7 @@ for(const id of events.keys())for(const i of [0,1]){
   assert.ok(eventAllowed(s,i))
   act(s,'event',i)
   const choice=events[id][2+i]
-  if(choice.card!==undefined)assert.equal(s.deck.at(-1),choice.card)
+  if(choice.card!==undefined)assert.equal(s.deck.at(-1),eventCard(s,choice.card))
   if(s.phase==='remove'||s.phase==='upgrade')act(s,'choose')
   assert.equal(s.floor,2)
 }
@@ -111,12 +111,13 @@ for(const key of ['name','skill','item'])assert.equal(new Set(keepers.map(k=>k[k
   act(old,'play')
   assert.equal(old.phase,'won')
 }
-assert.deepEqual([cards.length,relics.length,events.length],[127,81,40])
+assert.deepEqual([cards.length,relics.length,events.length],[221,87,40])
 for(const list of [cards,relics,events])assert.equal(new Set(list.map(a=>a[0])).size,list.length)
 for(const key of ['rule','boon'])assert.equal(new Set(keepers.map(k=>k[key])).size,48)
 // Exercise each trigger through normal actions. A matching rule in the catalog alone isn't sufficient.
 function probe(name,rule,item,trophy){
   const s=create(37)
+  s.borrowed=[47,75,30]
   if(item!=null)s.items.push(item)
   if(trophy!=null)s.trophies.push(trophy)
   s.floor=10
@@ -161,6 +162,7 @@ for(const k of keepers)probe(k.item,k.effect,null,k.id)
   const s=start(5),f=s.fight
   delete f.triggered
   restore(s)
+  s.borrowed=[31,75]
   f.hand=[31];f.poison=25
   act(s,'play')
   assert.equal(f.poison,36)
@@ -223,7 +225,7 @@ for(const k of keepers)probe(k.item,k.effect,null,k.id)
 }
 {
   const s=start(8)
-  s.hp=1;s.fight.hand=[49]
+  s.borrowed=[49];s.hp=1;s.fight.hand=[49]
   act(s,'play')
   assert.equal(s.phase,'lost')
   assert.equal(s.fight.poison,0)
@@ -235,6 +237,7 @@ for(const k of keepers)probe(k.item,k.effect,null,k.id)
   act(s,'enter')
   const f=s.fight
   assert.equal(f.energy,7)
+  s.borrowed=[30,24]
   f.hand=[30,24,2]
   act(s,'play')
   assert.equal(f.poison,6)
@@ -251,6 +254,7 @@ for(const k of keepers)probe(k.item,k.effect,null,k.id)
 }
 {
   const s=start(7),f=s.fight
+  s.borrowed=[66]
   f.hand=[66,12];f.discard=[12];f.pile=[]
   act(s,'play');act(s,'play')
   assert.deepEqual([f.discount,f.block],[1,5])
@@ -313,6 +317,7 @@ for(const k of keepers)probe(k.item,k.effect,null,k.id)
 {
   const s=start(8),f=s.fight
   f.hp=f.max=100
+  s.borrowed=[93,89]
   f.hand=[93,89,95]
   f.pile=[1,96]
   act(s,'play')
@@ -325,6 +330,7 @@ for(const k of keepers)probe(k.item,k.effect,null,k.id)
 }
 {
   const s=start(3),f=s.fight
+  s.borrowed=[91]
   f.hand=[91]
   act(s,'play')
   assert.equal(f.block,7)
@@ -337,6 +343,7 @@ for(const k of keepers)probe(k.item,k.effect,null,k.id)
 {
   const s=start(9),f=s.fight
   f.hp=f.max=100
+  s.borrowed=[36,66,63]
   f.hand=[12,8,36]
   f.pile=[]
   f.discard=[1]
@@ -352,6 +359,7 @@ for(const k of keepers)probe(k.item,k.effect,null,k.id)
 }
 {
   const s=start(5),f=s.fight
+  s.borrowed=[26,77]
   f.hand=[26,80,81,0,1,2,3]
   f.pile=[1,1,77]
   f.hp=f.max=100
@@ -362,6 +370,7 @@ for(const k of keepers)probe(k.item,k.effect,null,k.id)
 }
 {
   const s=start(5),f=s.fight
+  s.borrowed=[54,56]
   f.hand=[54,54,56]
   f.hp=f.max=100
   act(s,'play')
@@ -372,15 +381,33 @@ for(const k of keepers)probe(k.item,k.effect,null,k.id)
 }
 // 同一批种子与选牌顺序。只读当前手牌和公开状态，不试算下一次随机结果。
 function simulate(role,mode,runs,offset=0,preference=null,path=0){
+  const awakeningWins=[0,0,0]
   let raises=0,opportunities=0,wins=0,first=0,second=0,hidden=0,trueWins=0
   for(let seed=offset+1;seed<=offset+runs;seed++){
-    const s=create(seed,role,path)
+    const choice=mode==='career'?(seed-1)%3:seed%3
+    const trial=mode==='career'?Math.ceil(seed/3):seed
+    const s=create(trial,role,path)
     for(let step=0;step<1800&&!['lost','won'].includes(s.phase);step++){
       if(s.phase==='battle'){
         const f=s.fight
+        if(mode==='career'){
+          if(role==='reaper'&&!f.jobUsed)act(s,'summon',f.army.some(unit=>unit.kind===1)?0:1)
+          if(role==='sentinel'&&!f.jobUsed)act(s,'stance',intent(s).attack?1:2)
+          if(role==='alchemist'&&!f.jobUsed)act(s,'mix',s.awake==='初雪'||intent(s).attack>12?2:f.poison?1:0)
+          if(role==='pact'&&!f.jobUsed){
+            if(f.haunts.length)act(s,'redeem')
+            else if(!f.energy&&f.hand.length&&f.hp<25)act(s,'borrow')
+          }
+          if(role==='magician'){
+            if(f.sleeve[0]?.turn<f.turn)act(s,'retrieve')
+            else if(!f.stashed&&!f.energy&&f.hand.length)act(s,'stashCard')
+          }
+          if(s.phase!=='battle')continue
+        }
         const rank=id=>{
           const c=card(id)
           if(!playable(s,id))return -1
+          if(c.name.startsWith('向死而生')&&s.hp>10)return -1
           if(c.type==='guard')return intent(s).attack>f.block?7:0
           if(c.type==='draw'&&s.hp<=1)return -1
           return c.cost===0?12:c.type==='coin'&&f.fix?10:c.type==='hit'?5:8
@@ -400,7 +427,7 @@ function simulate(role,mode,runs,offset=0,preference=null,path=0){
             const safe=f.fix||s.items.includes(26)&&!f.flipped
             const lethal=safe&&['coin','allIn','redBlack'].includes(c.type)&&c.v+f.str>=f.hp+f.armor
             const shouldRaise=!lethal&&chance>=50&&(chance>=70||!safe||c.type==='hedge'||(c.type==='jackpot'&&f.fix<3))
-            if(mode==='always'||(mode==='threshold'&&chance>=50)||(mode==='selective'&&shouldRaise)){
+            if(mode==='always'||(mode==='threshold'&&chance>=50)||(['selective','career'].includes(mode)&&shouldRaise)){
               act(s,'raise')
               if(f.raising)raises++
             }
@@ -411,12 +438,14 @@ function simulate(role,mode,runs,offset=0,preference=null,path=0){
           }
           act(s,'play',i)
         }
-      }else if(s.phase==='pass'){
+      }else if(s.phase==='awakening')act(s,'awaken',choice)
+      else if(s.phase==='pass'){
         if(s.floor===10)first++
         if(s.floor===20)second++
         if(s.floor===30)hidden++
         act(s,'ascend')
-      }else if(s.phase==='route')act(s,'enter',seed%2&&s.route[s.floor-1][1]?.kind==='event'?1:0)
+      }else if(s.phase==='route')act(s,'enter',trial%2&&s.route[s.floor-1][1]?.kind==='event'?1:0)
+      else if(s.phase==='thief')act(s,'leave')
       else if(s.phase==='event')act(s,'event',eventAllowed(s,1)?1:0)
       else if(s.phase==='reward'){
         if(!preference)act(s,'take')
@@ -445,12 +474,16 @@ function simulate(role,mode,runs,offset=0,preference=null,path=0){
       if(s.fight)assert.ok(s.fight.energy>=0&&s.fight.hp>=0)
     }
     assert.ok(['lost','won'].includes(s.phase))
-    if(s.phase==='won'){wins++;if(s.floor===31)trueWins++}
+    if(s.phase==='won'){wins++;awakeningWins[choice]++;if(s.floor===31)trueWins++}
   }
   if(process.env.ASCENT_PATH_RUNS)return console.log(role,paths[path].name,runs,first,second,wins,trueWins)
-  if(preference)console.log(role,preference,runs,first,second,wins,trueWins)
+  if(preference)console.log(role,preference,runs,first,second,wins,trueWins,awakeningWins)
   else console.log({role,mode,runs,offset,opportunities,raises,first,second,hidden,wins,trueWins})
-  assert.ok(wins>0&&wins<runs)
+  if(mode!=='career'||runs>=100)assert.ok(wins>0&&wins<runs)
+}
+if(process.env.ASCENT_CAREERS){
+  for(const role of roles)simulate(role.id,'career',Number(process.env.ASCENT_CAREERS),0,'职业')
+  process.exit(0)
 }
 if(process.env.ASCENT_PATH_RUNS){
   for(const role of roles)for(const i of paths.keys())simulate(role.id,'selective',Number(process.env.ASCENT_PATH_RUNS),Number(process.env.ASCENT_OFFSET||0),'职业',i)
@@ -471,4 +504,4 @@ if(process.env.ASCENT_ROLE_RUNS){
   for(const role of roles)for(const mode of role.id==='gambler'?['never','selective','always']:['off','selective','burst'])
     simulate(role.id,mode,runs,Number(process.env.ASCENT_OFFSET||0))
 }
-console.log('127 cards + upgrades, 81 relics, 48 keepers and trophies, 40 events, shop, save replay passed.')
+console.log('221 cards + upgrades, 87 relics, 48 keepers and trophies, 40 events, shop, save replay passed.')

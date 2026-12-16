@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {cardIds,eventCard,paths,events,relics,act,create,roles,card,playable,limits,restore,incoming,intent,endPreview,raiseOdds,jackpotOdds,practice,furyPower} from '../public/ascent/game.js'
+import {native,cardIds,eventCard,paths,events,relics,act,create,roles,card,playable,limits,restore,incoming,intent,endPreview,raiseOdds,jackpotOdds,practice,furyPower} from '../public/ascent/game.js'
 import {keepers} from '../public/ascent/keepers.js'
 
 function start(role='gambler',seed=38){
@@ -22,10 +22,12 @@ function bounds(s){
   assert.ok((f.passiveDebt||0)<=limits.passiveDebt)
   assert.ok(f.fury<=12&&f.fury>=0)
 }
-// 旧存档、两职业的首手、奖励与商店隔离。
+// 旧存档、七职业的首手、奖励与商店隔离。
 for(const role of roles)for(let seed=1;seed<=250;seed++){
   const s=start(role.id,seed),f=s.fight
-  assert.ok(role.id==='gambler'?f.hand.some(id=>card(id).checks):f.hand.includes(220))
+  if(role.id==='gambler')assert.ok(f.hand.some(id=>card(id).checks))
+  if(role.id==='berserker')assert.ok(f.hand.includes(220))
+  assert.ok(s.deck.every(id=>native(s,id)))
   f.hp=1;f.hand=[0]
   play(s,0)
   assert.equal(s.phase,'reward')
@@ -36,7 +38,7 @@ for(const role of roles)for(let seed=1;seed<=250;seed++){
   act(s,'enter')
   if(role.id==='berserker')assert.ok(!s.stock.some(item=>item.kind==='relic'&&relics[item.id][2]?.when==='pay'))
   for(const id of [...rewards,...s.stock.filter(x=>x.kind==='card').map(x=>x.id)])
-    assert.ok(!card(id).owner||card(id).owner===role.id)
+    assert.ok(native(s,id))
 }
 {
   const s=start(),f=s.fight
@@ -124,6 +126,7 @@ for(const role of roles)for(let seed=1;seed<=250;seed++){
 }
 {
   const s=start(),f=s.fight
+  s.borrowed=[24]
   f.hp=f.max=999;f.hand=[124,124,124,5,124,5,5,5,5,5]
   for(const id of [124,124,124,5,124,5,5,5,5]){
     play(s,id)
@@ -183,6 +186,7 @@ for(const {k:kind,variant,path=0,enemyHp,poison,turn,hp,haunts,revive,damage,los
 // 抽牌和洗牌不能借助极小牌组无限循环。护甲与能量跨回合也有独立上限。
 {
   const s=start(),f=s.fight
+  s.borrowed=[208]
   f.hand=[308,108,108,108,108,108,135,135,135]
   f.energy=10
   for(const id of f.hand.slice())play(s,id)
@@ -337,8 +341,8 @@ for(const id of events.keys())for(const option of [0,1]){
   delete s.fight.chips
   restore(s)
   assert.equal(s.cash,24)
-  assert.deepEqual(s.deck,[106,21,203,36])
-  assert.deepEqual(s.fight.hand,[12,73])
+  assert.deepEqual(s.deck,[106,21,203,5])
+  assert.deepEqual(s.fight.hand,[12,13])
   assert.deepEqual(s.items,[80,45,75])
   assert.equal(s.fight.chips,0)
   assert.ok(!playable(s,82))
@@ -350,6 +354,7 @@ console.log('Currency separation, chip cap, shop, exchange, cross-fight reset an
 // 真正走入手流程，避免手工塞牌绕过附身。固定下一轮牌堆以隔离重复抽咒。
 function afflicted(ids){
   const s=create(38)
+  s.borrowed=[92,93,75]
   s.deck=ids.slice()
   act(s,'enter')
   const f=s.fight
@@ -412,6 +417,7 @@ console.log('Curse draw, penalties, transfer limit, upgrades and save replay pas
 // 单卡的上限、重复能力和多段触发。模拟值全部为施加易伤等倍率前的基础值。
 {
   const s=start(),f=s.fight
+  s.borrowed=[37,21]
   f.hp=f.max=500;f.last=40;f.hand=[18,37,21]
   play(s,18);assert.equal(f.hp,471)
   f.used=22
@@ -432,6 +438,7 @@ console.log('Curse draw, penalties, transfer limit, upgrades and save replay pas
 }
 {
   const s=start(),f=s.fight
+  s.borrowed=[79,26]
   f.hp=f.max=500;f.hand=[179,79,26,0,0,0,0,0,0]
   play(s,179);play(s,79);play(s,26)
   assert.deepEqual([f.scrap,f.dropped,f.poison],[3,6,9])
@@ -439,6 +446,7 @@ console.log('Curse draw, penalties, transfer limit, upgrades and save replay pas
 {
   const s=start(),f=s.fight
   s.deck.push(96,97,98,99)
+  s.borrowed=[91]
   f.hand=[191,91,191]
   play(s,191);play(s,91);play(s,191)
   act(s,'end')
@@ -467,7 +475,7 @@ console.log('Damage ceilings, repeated powers, chip income and fury combos passe
 
 // 旧存档的跨职业卡须在可选列表和所有牌堆中同步替换。
 for(const {id:role} of roles){
-  const allowed=id=>!card(id).owner||card(id).owner===role
+  const allowed=id=>native({role},id)
   for(const path of paths.keys())assert.ok(create(42,role,path).deck.every(allowed))
   const foreign=cardIds.filter(id=>!allowed(id)).flatMap(id=>[id,id+100])
   const s=start(role)

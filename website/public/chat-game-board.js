@@ -79,7 +79,7 @@ export function mountGameBoard({stage,h,api,gid,viewer,active,openTable,doc,sync
       if(summary){
         const [floor,,,,,,seed,role]=summary
         const watch=h('button',{type:'button',onclick:async()=>{
-          const {card,cardIds}=await import('/ascent/game.js')
+          const {card,cardIds,roles}=await import('/ascent/game.js')
           const {openAscent}=await import('/ascent/ui.js')
           if(disposed||!active())return
           const modal=doc.createElement('dialog')
@@ -90,7 +90,7 @@ export function mountGameBoard({stage,h,api,gid,viewer,active,openTable,doc,sync
             if(!row){details.textContent='已离开本局';return}
             const [level,life,cap,foe,shield,round,,job,toxin,mana]=row.summary
             deck.textContent=row.summary.slice(11).filter(id=>cardIds.includes(id)||cardIds.includes(id-100)).map(id=>card(id).name).join(' / ')
-            details.textContent='第 '+level+' 层 · '+(job?'狂战士':'赌徒')+' · 生命 '+life+'/'+cap+(round?' · 护甲 '+shield+' · 能量 '+mana+'\n第 '+round+' 回合 · 敌方生命 '+foe+' · 中毒 '+toxin:' · 探索中')
+            details.textContent='第 '+level+' 层 · '+(roles[job]?.name??'冒险者')+' · 生命 '+life+'/'+cap+(round?' · 护甲 '+shield+' · 能量 '+mana+'\n第 '+round+' 回合 · 敌方生命 '+foe+' · 中毒 '+toxin:' · 探索中')
           }
           modal.append(h('b',null,name+' · 高塔观战'),details,h('details',null,h('summary',null,'查看牌组'),deck),h('button',{type:'button',onclick:()=>{
             modal.close()

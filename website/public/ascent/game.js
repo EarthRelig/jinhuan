@@ -1,3 +1,5 @@
+import {owners,partner,careers,awakenings} from './careers.js'
+import {professionState,jobAction,careerEffect,followers,infuse,borrow} from './profession.js'
 import {baseId,cardIndex,upgraded,extraCards,additions,extraRelics,encounters,eventText,schoolOf,rarity,relicTier} from './expansion.js'
 import {keepers,keeperOf,chapter,bonus,adjustDamage,guard,recover} from './keepers.js'
 
@@ -59,9 +61,8 @@ export const cards=[
   ...additions,
   ...extraCards,
 ]
-// 筹码是赌徒独享的战斗资源，旧牌也由同一规则过滤。
-const cardOwner=id=>schoolOf(id)==='筹码'?'gambler':cards[cardIndex(id)][9]
-export const cardIds=cards.map((_,i)=>i<100?i:i+100)
+const cardOwner=id=>owners.get(baseId(id))??cards[cardIndex(id)][9]
+export const cardIds=cards.map((_,i)=>i+100*Math.floor(i/100))
 const checks={chipAll:1,doubleBet:1,redBlack:1,grandPrize:2,coin:1,allIn:1,bet:1,safe:1,hedge:1,jackpot:3,luckDraw:1}
 const penalties={96:'失去 5 点生命，无视护甲',97:'下回合少抽 2 张',98:'下回合能量 −1',99:'下回合少抽 1 张，抵消前 8 点护甲（含留甲）'}
 export function card(id){
@@ -69,7 +70,7 @@ export function card(id){
   const exhaust=tag==='消耗'||tag==='能力'||['fix','power','double','bet','debt','stun','lucky','reserve'].includes(type)
   const penalty=penalties[baseId(id)]
   const template=desc+'。'+(penalty?'入手即附身，回合末反噬 · '+penalty+'。':'')+(exhaust?'打出后本场移除。':'')
-  return {penalty,owner:cardOwner(id),checks:checks[type]||0,school:schoolOf(id),rarity:rarity(id),tag:tag||(exhaust?'消耗':''),name:name+(upgraded(id)?'⁺':''),cost,type,v,exhaust,base:a,template,text:template.replace('#',v)}
+  return {penalty,owner:cardOwner(id),partner:partner[baseId(id)],checks:checks[type]||0,school:schoolOf(id),rarity:rarity(id),tag:tag||(exhaust?'消耗':''),name:name+(upgraded(id)?'⁺':''),cost,type,v,exhaust,base:a,template,text:template.replace('#',v)}
 }
 export const relics=[
   ['磨平的硬币','开战获得 1 次必胜。加注时保留必胜。'],
@@ -94,6 +95,12 @@ export const relics=[
   ['Earthcat 的软枕','休息时额外恢复 12 点生命。'],
   ...extraRelics,
   ['断裂的獠牙','每场首次以半血或更低开始回合时，获得 1 能量并抽 1 张。'],
+  ['旧王印','每场开战获得 5 护甲。'],
+  ['琥珀瓶','每场开战预装一瓶火焰。'],
+  ['铅封','每场首道附身获得 5 甲。'],
+  ['假底礼帽','每回合首次袖藏获得 1 甲。'],
+  ['摆渡钱','开战多得 1 魂。'],
+  ['破碎的命运之轮','获得筹码与兑换能力。奖励有机会出现赌徒牌。'],
 ]
 // 数值依次为初始生命和循环意图，负数防守，零蓄力。
 const foes=[
@@ -121,7 +128,7 @@ export const events=[
 export const roles=[{
   // Pamela Colman Smith, Rider–Waite–Smith, public domain. Resized from
   // https://commons.wikimedia.org/wiki/File:RWS_Tarot_10_Wheel_of_Fortune.jpg
-  id:'gambler',name:'赌徒',arcana:'X',tarot:'命运之轮',art:'wheel-of-fortune.webp',hp:72,cash:36,deck:[0,0,1,1,1,2,3,4,40,43],signature:[14,17,42,43,216,217,218,219,224,225,226,82,83],items:[0],
+  id:'gambler',name:'赌徒',arcana:'X',tarot:'命运之轮',art:'wheel-of-fortune.webp',hp:78,cash:36,deck:[0,0,1,1,1,2,3,4,40,43],signature:[14,17,42,43,216,217,218,219,224,225,226,82,83],items:[0],
   motto:'骰子落地之前，我还有一手。',
   tip:'先出「出老千」攒到两次必胜，再加注打「满堂彩」。押中第一枚，后两枚就稳了。',
   talent:{name:'留一手',when:'firstFail',stat:'block',n:4,text:'每战 3 枚筹码起手，上限 30。自然判定成功得 2 枚，加注成功得 3 枚。每回合可用 6 枚换 2 次必胜，或 8 枚换 1 能量。首手优先摸到判定牌。每回合可加注一次，下一次判定跳过必胜和骰盅。赢则获得 1 能量并抽 1 张，输则失去至多 2 枚筹码，下回合少抽 1 张，敌人本回合若进攻则攻击 +3。每场首败获得 4 护甲。'},
@@ -133,37 +140,54 @@ export const roles=[{
   motto:'你听见的不是鼓声。是我的心跳。',
   tip:'打出「撕裂」攒够 4 血怒。先狂击再打「血性反扑」，或饮血后用「浴血奋战」补牌。',
   talent:{name:'沸腾之血',text:'不超过半血时每段攻击 +1，不超过四分之一时改为 +2。首手优先摸到「撕裂」。主动失去 1 生命积 1 血怒，上限 12。每回合可花 4 点让本回合下次攻击 +7，或按本回合实际攻击伤害的三分之一饮血（每场一次，最多 3 点且不超过主动失血量）。'},
-}]
+},...careers]
+const byName=name=>cardIds.find(id=>cards[cardIndex(id)][0]===name)
+for(const job of roles){
+  if(job.id==='reaper')job.deck=[...job.deck,...['白骨哨','招魂幡','守墓','送终'].map(byName)]
+  job.signature??=cardIds.filter(id=>cardOwner(id)===job.id&&!partner[id])
+}
 export const roleOf=s=>roles.find(r=>r.id===s.role)??roles[0]
 // 两个职业的旧档按原牌用途换成公共牌，保留强化等级。奇遇展示和入牌用同一映射。
 const replacements={82:6,83:12,84:5,85:21,86:73,87:57,88:72,212:203,213:36,
   216:40,217:42,218:43,219:41,220:25,221:13,222:51,223:21,224:19,225:17,226:5}
-function allowed(s,id){
+const banker=s=>s.role==='gambler'||s.items.includes(86)
+export function native(s,id){
   const owner=cardOwner(id)
-  return !owner||owner===s.role
+  return !owner||owner===s.role||partner[baseId(id)]===s.role
 }
+export function allowed(s,id){
+  return native(s,id)||s.borrowed?.includes(baseId(id))||cardOwner(id)==='gambler'&&banker(s)
+}
+const alternatives={3:62,14:5,25:6,30:10,68:13,70:19,72:11,74:34,58:35,60:10,86:13,88:11}
 export function eventCard(s,id){
-  if(allowed(s,id))return id
-  return (replacements[baseId(id)]??0)+(upgraded(id)?100:0)
+  if(native(s,id))return id
+  const replacement=replacements[baseId(id)]
+  const fallback=alternatives[baseId(id)]??(card(id).text.includes('护甲')?13:5)
+  return (replacement!=null&&native(s,replacement)?replacement:fallback)+(upgraded(id)?100:0)
 }
 function restoreCurrency(s){
   // cash 沿用原存档金额；筹码仅属于当场战斗。读档不能重置零余额。
   const f=s.fight
   if(f){
-    f.chips??=s.role==='gambler'&&s.phase==='battle'?limits.startChips:0
+    f.chips??=banker(s)&&s.phase==='battle'?limits.startChips:0
     f.dividends??=0
   }
-  const swap=ids=>ids.map(id=>eventCard(s,id))
+  const swap=ids=>ids.map(id=>allowed(s,id)?id:eventCard(s,id))
+  if(f){
+    for(const [key,value] of Object.entries(professionState()))f[key]??=value
+    f.stashed??=0;f.redPower??=0;f.bonusDraw??=0
+    for(const slot of f.sleeve)if(!allowed(s,slot.id))slot.id=eventCard(s,slot.id)
+  }
   s.deck=swap(s.deck)
   if(s.offer)s.offer=swap(s.offer)
   if(f){
     for(const key of ['hand','pile','discard'])f[key]=swap(f[key])
-    if(s.role!=='gambler'&&f.profit){f.forge+=f.profit;f.profit=0}
+    if(!banker(s)&&f.profit){f.forge+=f.profit;f.profit=0}
   }
-  const replaceRelic=id=>s.role!=='gambler'&&relics[id][2]?.when==='pay'?(id===46?45:75):id
+  const replaceRelic=id=>!banker(s)&&relics[id][2]?.when==='pay'?(id===46?45:75):id
   s.items=s.items.map(replaceRelic)
   for(const item of s.stock||[]){
-    if(item.kind==='card')item.id=eventCard(s,item.id)
+    if(item.kind==='card'&&!allowed(s,item.id))item.id=eventCard(s,item.id)
     if(item.kind==='relic')item.id=replaceRelic(item.id)
   }
 }
@@ -174,6 +198,7 @@ export function restore(s){
   if(s.fight&&!s.fight.triggered)initFight(s.fight)
   restoreCurrency(s)
   if(s.fight){
+    s.fight.exchanges??=Number(!!s.fight.exchanged)
     // 兼容旧版多张同名能力叠加后的战斗存档。
     s.fight.pact=Math.min(s.fight.pact||0,card(191).v)
     s.fight.fortune=Math.min(s.fight.fortune||0,card(146).v)
@@ -245,6 +270,7 @@ export function create(seed,role='gambler',path=0){
     if(i===3||i===8)return [{kind:'rest'},{kind:'shop'}]
     if(i===0)return sample(s,[0,1,2,3],2).map(id=>({kind:'fight',id}))
     if(i===2||i===7)return [{kind:'elite',id:8+roll(s,3)},event,{kind:'shop'}]
+    if(i===5&&seed%4===0)return [fight,{kind:'thief'}]
     return [fight,event]
   })
   log(s,'门票已撕开。你带着 '+s.cash+' 枚金币走入地狱赌城。')
@@ -285,6 +311,7 @@ export function preview(s,id){
   return '生命 '+copy.fight.hp+' · 首回合'+intent(copy).text
 }
 export function roomName(r){
+  if(r.kind==='thief')return '命运的窃贼'
   return r.kind==='event'?events[r.id][0]:r.kind==='shop'?'夜市摊位':r.kind==='rest'?'麦麦的炉边客栈':foes[r.id][0]
 }
 const has=(s,i)=>s.items.includes(i)
@@ -303,28 +330,34 @@ function restoreHp(s,n){
 }
 function chooseRelic(s){
   const pool=relics.flatMap((_,id)=>{
-    if(has(s,id)||relicTier(id)==='初始'||s.role!=='gambler'&&relics[id][2]?.when==='pay')return []
+    if(id===86&&(banker(s)||roll(s,4)!==0))return []
+    if(!banker(s)&&([5,11,12,14,26].includes(id)||['fail','success','firstFail'].includes(relics[id][2]?.when)))return []
+    if(has(s,id)||relicTier(id)==='初始'||!banker(s)&&relics[id][2]?.when==='pay')return []
     const weight={稀有:2,罕见:4,普通:6}[relicTier(id)]
     return Array(weight).fill(id)
   })
   return pool[roll(s,pool.length)]
 }
-// 每次给一张与已有构筑相关的候选，另两张从全池挑选。只有构筑位可以出现诅咒，始终保留两个无咒选项。
+// 前两格限本职业，第三格给公共或双职业牌。破碎轮盘只能替换第三格。
 function offer(s,elite=false){
-  const themes=s.deck.filter(id=>baseId(id)>=5).map(schoolOf).filter(name=>name!=='通用')
+  const themes=s.deck.map(schoolOf).filter(name=>name!=='通用')
   const focus=themes.length?themes[roll(s,themes.length)]:null
-  const seekingCurse=themes.includes('诅咒')&&!hexCount(s)
   const result=[]
-  const signature=roleOf(s).signature
+  const job=roleOf(s)
+  const wheel=has(s,86)&&roll(s,3)===0
   for(let i=0;i<3;i++){
-    const weights={诅咒:seekingCurse?18:4,普通:6,罕见:4,稀有:elite?5:2}
     const pool=[]
     for(const id of cardIds){
-      if(id<2||(i!==0&&rarity(id)==='诅咒')||!allowed(s,id)||result.includes(id))continue
-      // 首胜提供一次职业牌选择，后续每三胜再出现一次，另两格不受限。
-      if(i===1&&signature&&s.phase==='battle'&&s.wins%3===1&&!signature.includes(id))continue
-      const count=weights[rarity(id)]*(i===0&&schoolOf(id)===focus?12:1)
-      for(let j=0;j<count;j++)pool.push(id)
+      if(id<2||result.includes(id)||rarity(id)==='诅咒')continue
+      const owner=cardOwner(id)
+      if(i<2){
+        if(owner!==s.role||partner[id])continue
+        if(i===1&&s.wins%3===1&&!job.signature.includes(id))continue
+      }else if(wheel?owner!=='gambler':owner&&(!partner[id]||!native(s,id)))continue
+      let weight={普通:6,罕见:4,稀有:elite?6:2}[rarity(id)]
+      if(i===0&&schoolOf(id)===focus)weight*=3
+      if(i===2&&partner[id])weight*=elite?8:4
+      for(let j=0;j<weight;j++)pool.push(id)
     }
     result.push(pool[roll(s,pool.length)])
   }
@@ -339,8 +372,12 @@ const hpAfterHit=(hp,n,hasRescue)=>hp>n?hp-n:hasRescue?1:0
 function hurt(s,n){
   const f=s.fight
   if(n>0)f.hurt=true
-  const next=hpAfterHit(s.hp,n,has(s,1)&&!f.revived)
-  if(s.hp<=n&&next){
+  const immortal=s.awake==='不死之躯'&&!f.immortal
+  const next=hpAfterHit(s.hp,n,immortal||has(s,1)&&!f.revived)
+  if(s.hp<=n&&immortal){
+    f.immortal=true;f.block=Math.min(limits.block,f.block+15)
+    log(s,'不死之躯 · 保留 1 生命，获得 15 甲。')
+  }else if(s.hp<=n&&next){
     f.revived=true
     log(s,'发卡裂开，保住最后 1 点生命。')
   }
@@ -384,12 +421,13 @@ function charge(s,n){
   const f=s.fight
   if(s.path===2&&!f.triggered.debt)f.poison+=2
   f.poison+=n+(has(s,15)?2:0)+(has(s,22)?Math.floor(n/2):0)
+  if(s.role==='alchemist')infuse(s,0)
   f.charged=true
   fire(s,'debt')
 }
 function winChips(s,n){
   const f=s.fight
-  if(s.role!=='gambler')return 0
+  if(!banker(s))return 0
   const gain=Math.min(n,limits.chips-f.chips)
   f.chips+=gain
   if(gain)log(s,'筹码 +'+gain+'，现有 '+f.chips+' 枚。')
@@ -397,7 +435,7 @@ function winChips(s,n){
 }
 function pay(s,n){
   const f=s.fight
-  if(s.role!=='gambler'||n<=0||f.chips<n)return false
+  if(!banker(s)||n<=0||f.chips<n)return false
   f.chips-=n
   log(s,'支付 '+n+' 枚筹码，剩余 '+f.chips+' 枚。')
   if(f.dividends<3&&f.profit){f.block+=f.profit;f.dividends++}
@@ -409,13 +447,14 @@ export function furyPower(s){
 }
 export function canExchange(s,action){
   const f=s.fight
-  if(s.phase!=='battle'||s.role!=='gambler'||f.exchanged||f.used>=24)return false
+  if(s.phase!=='battle'||!banker(s)||f.exchanged||f.used>=24)return false
   return action==='buyFix'?f.chips>=6:action==='buyEnergy'&&f.chips>=8&&f.energy+(f.paid||0)<limits.energy
 }
 function exchange(s,action){
   const f=s.fight
   if(!canExchange(s,action)||!pay(s,action==='buyFix'?6:8))return
-  f.exchanged=true
+  f.exchanges=(f.exchanges||0)+1
+  f.exchanged=s.awake!=='赌场大亨'||f.exchanges>=2
   if(action==='buyFix'){f.fix+=2;log(s,'买通荷官 · 获得 2 次必胜。')}
   else {f.energy++;log(s,'金钱万能 · 能量 +1。')}
   capResources(f)
@@ -430,8 +469,9 @@ export function drainGain(s){
 function spendFury(s,healInstead){
   const f=s.fight
   const gain=drainGain(s)
-  if(s.role!=='berserker'||(f.fury||0)<4||f.spent||healInstead&&!gain)return
-  f.fury-=4
+  const price=!healInstead&&s.awake==='嗜血之王'?3:4
+  if(s.role!=='berserker'||(f.fury||0)<price||f.spent||healInstead&&!gain)return
+  f.fury-=price
   f.spent=true
   if(healInstead){
     f.drained=true
@@ -439,7 +479,7 @@ function spendFury(s,healInstead){
     heal(s,gain)
   }else{
     f.burst=7
-    log(s,'狂击 · 消耗 4 血怒，下次攻击额外伤害 +7。')
+    log(s,'狂击 · 消耗 '+price+' 血怒，下次攻击额外伤害 +7。')
   }
 }
 function bleed(s,n){
@@ -450,11 +490,16 @@ function bleed(s,n){
   if(!s.hp)return
   f.bled+=before-s.hp
   gainFury(s,before-s.hp+(!f.triggered.loss&&f.frenzy||0))
+  if(!f.triggered.loss&&before>s.hp){
+    if(s.awake==='嗜血之王')gainFury(s,2)
+    if(s.awake==='猩红暴君')f.echoHit=true
+  }
   if(s.path===7&&!f.triggered.loss)f.block++
   f.block+=f.painPower
   if(has(s,23))draw(s,Math.floor(f.bled/3)-Math.floor(prior/3))
   fire(s,'loss')
 }
+const knife=byName('飞刀')
 function discard(s,n){
   const f=s.fight
   const removed=f.hand.splice(0,n)
@@ -467,14 +512,21 @@ function discard(s,n){
     if(baseId(id)===80)f.block+=5
     if(baseId(id)===81)f.poison+=3
   }
+  const knives=removed.filter(id=>baseId(id)===knife).length
+  const flowers=s.awake==='飞花'?2*Math.min(removed.length,Math.max(0,3-prior)):0
+  f.hp=Math.max(0,f.hp-knives*5-flowers)
   f.discard.push(...removed)
+  if(s.gift===5&&!prior)draw(s,1)
   fire(s,'discard')
 }
 // 附身独立于手牌。弃牌、出牌或净化后本次反噬仍在，重新入手会再次附身。
 function receive(s,id){
   const f=s.fight
-  f.hand.push(id)
+  if(f.hand.length<12)f.hand.push(id)
+  else f.discard.push(id)
   if(rarity(id)!=='诅咒')return
+  if(has(s,83)&&!f.cursesDrawn)f.block+=5
+  if(s.awake==='以咒养咒')f.block+=7
   f.cursesDrawn++
   f.haunts.push(id)
   log(s,card(id).name+'附身 · 回合末反噬 · '+card(id).penalty+'。')
@@ -497,16 +549,18 @@ function draw(s,n){
   }
 }
 function initFight(f){
-  return Object.assign(f,{triggered:{},fury:0,bled:0,dropped:0,shuffles:0,discount:0,carry:0,painPower:0,
+  return Object.assign(f,{...professionState(),triggered:{},fury:0,bled:0,dropped:0,shuffles:0,discount:0,carry:0,painPower:0,
     successes:0,failures:0,fortune:0,installment:0,retain:0,whirl:0,forge:0,scrap:0,profit:0,pact:0,cursesDrawn:0,haunts:[]})
 }
 function turn(s){
   const f=s.fight
   f.turn++
+  f.jobUsed=f.echoHit=false
+  f.thorn=f.redPower=f.bonusDraw=f.stashed=0
   f.hurt=false
   f.triggered={}
   f.dividends=0
-  f.exchanged=false
+  f.exchanged=false;f.exchanges=0
   f.turnHeal=0
   // 开局随机数的快照决定这回合公开的加注概率，查看概率和撤销不消耗随机数。
   f.overbet=0
@@ -525,8 +579,17 @@ function turn(s){
   f.charged=f.wounded=false
   if(f.id===mirror)f.armor+=Math.min(10,f.block)
   f.armor+=guard(f,activeKeeper(s))
-  const keep=Math.max(Math.min(limits.retain,Math.floor(f.block*(f.bastion||0)/100)),has(s,24)?Math.min(15,Math.floor(f.block/2)):0,Math.min(f.retain,f.block||0))
+  const hold=s.role==='sentinel'&&!f.stance?Math.min(15,Math.floor(f.block/(s.awake==='不落王城'?1:2))):0
+  const keep=Math.max(hold,Math.min(limits.retain,Math.floor(f.block*(f.bastion||0)/100)),has(s,24)?Math.min(15,Math.floor(f.block/2)):0,Math.min(f.retain,f.block||0))
   f.block=(keep||0)+(has(s,16)?3:0)+(f.turn===1&&has(s,10)?10:0)+f.pact*Math.min(3,hexCount(s))
+  if(s.gift===2)f.block+=2
+  if(f.turn===1){
+    if(has(s,81))f.block+=5
+    if(has(s,82))f.mix.push(1)
+    if(has(s,85))f.souls++
+    if(s.gift===0)f.fix++
+    if(s.gift===4)f.str+=Math.min(3,hexCount(s))
+  }
   f.scorch=f.nextScorch||0
   f.nextScorch=0
   f.retain=0
@@ -536,7 +599,15 @@ function turn(s){
   if(has(s,28))f.energy+=f.turn===1?3:f.turn<=4?-1:0
   f.energy=Math.max(0,f.energy-(f.energyDrain||0))
   f.energyDrain=0
-  const count=Math.max(1,5+(has(s,6)?1:0)+f.carry)
+  while(f.debts.length&&f.debts[0].due<=f.turn){
+    const due=f.debts.shift().n-Number(s.awake==='拒付')
+    const paid=Math.min(due,f.energy)
+    f.energy-=paid
+    log(s,'偿债 · 支付 '+paid+' 能量，损失 '+4*(due-paid)+' 生命。')
+    if(due>paid)hurt(s,4*(due-paid))
+    if(!s.hp)return
+  }
+  const count=Math.max(1,5+Number(s.gift===0&&f.turn===1)+(has(s,6)?1:0)+f.carry)
   f.reserve=f.carry=0
   if(f.turn===1&&roleOf(s).id==='gambler'&&!f.pile.slice(-count).some(id=>card(id).checks)){
     const pos=f.pile.findLastIndex(id=>card(id).checks)
@@ -602,6 +673,17 @@ export function intent(s,enemyHp=s.fight.hp,playerHp=s.hp){
 const attackDamage=(action,block)=>Math.max(action.pierce||0,(action.attack||0)-block)
 const crowDamage=s=>s.path===5&&s.fight.turn<=2?2:0
 export function endPreview(s){
+  if(!s.hp)return {damage:0,lost:true}
+  if(s.fight.stance===1||s.fight.thorn||s.fight.army?.length||s.gift===6||s.awake==='不死之躯'||s.fight.debts?.length){
+    const copy=structuredClone(s)
+    copy.practice=true
+    copy.phase='battle'
+    const f=copy.fight
+    const preview={}
+    end(copy,preview)
+    const action=preview.action
+    return {action,damage:s.hp-copy.hp,lost:!copy.hp,victory:!f.hp,revived:!!(f.revived&&!s.fight.revived||f.immortal&&!s.fight.immortal)}
+  }
   const f=s.fight,crow=crowDamage(s),enemyHp=f.hp-crow-f.poison
   if(enemyHp<=0)return {victory:true,crow,damage:0,lost:false,revived:false}
   let hp=s.hp,revived=false
@@ -624,10 +706,14 @@ export function odds(s){
   const f=s.fight
   if(!f.raising&&f.fix)return '必胜'
   if(!f.raising&&has(s,26)&&!f.flipped)return '骰盅保底'
-  return (f.raising?raiseOdds(s):naturalOdds(s))+'%'
+  return (f.raising?raiseOdds(s):s.awake==='千王之王'&&!f.triggered.reroll?100-(100-naturalOdds(s))**2/100:naturalOdds(s))+'%'
 }
 // 只沿全中路径计算，预览不抽随机数。骰盅改判后还会送一次必胜。
 export function jackpotOdds(s){
+  if(s.awake==='千王之王'){
+    const copy=structuredClone(s);copy.fight.hand=[43];copy.fight.energy=3
+    return Math.round(1000*forecast(copy,0).reduce((sum,x)=>sum+(x.dice.includes('反')?0:x.probability),0))/10
+  }
   const p=naturalOdds(s)/100
   function all(n,fix,cup){
     if(!n)return 1
@@ -641,8 +727,13 @@ function check(s,outcomes){
   const f=s.fight
   const raised=f.raising
   f.raising=false
+  const multiplier=s.awake==='命运赌徒'?2:1
   const fixed=!raised&&f.fix>0
-  const chance=raised?raiseOdds(s):naturalOdds(s)
+  let chance=raised?raiseOdds(s):naturalOdds(s)
+  if(!fixed&&!raised&&s.awake==='千王之王'&&!f.triggered.reroll){
+    f.triggered.reroll=true
+    chance=100-(100-chance)**2/100
+  }
   let ok=fixed||(outcomes?(chance>=100||outcomes.shift()):roll(s,100)<chance)
   if(outcomes&&!fixed&&chance<100)outcomes.weight*=ok?chance/100:1-chance/100
   if(fixed)f.fix--
@@ -650,21 +741,22 @@ function check(s,outcomes){
   if(rescued){f.flipped=true;f.fix++;ok=true;log(s,'seven 掀开骰盅，替你改判了这一次。')}
   if(raised){
     if(ok){
-      const gain=winChips(s,3)
-      f.energy++;draw(s,1)
-      f.wagerResult='加注赢了 · 筹码 +'+gain+'，能量 +1，抽 1 张'
+      const gain=winChips(s,3*multiplier+Number(s.awake==='赌场大亨'))
+      f.energy+=multiplier;draw(s,multiplier)
+      f.wagerResult='加注赢了 · 筹码 +'+gain+'，能量 +'+multiplier+'，抽 '+multiplier+' 张'
     }else{
       // 输掉赌注不算主动支付，不触发分红或支付遗物。
-      const loss=Math.min(2,f.chips)
-      f.chips-=loss;f.carry--
-      if(intent(s).attack!==undefined)f.overbet=3
-      f.wagerResult='加注输了 · 筹码 −'+loss+'，下回合少抽 1 张'+(f.overbet?'，敌人本回合进攻 +3':'')
+      const loss=Math.min(2*multiplier,f.chips)
+      f.chips-=loss;f.carry-=multiplier
+      if(intent(s).attack!==undefined)f.overbet=3*multiplier
+      f.wagerResult='加注输了 · 筹码 −'+loss+'，下回合少抽 '+multiplier+' 张'+(f.overbet?'，敌人本回合进攻 +'+f.overbet:'')
     }
     log(s,f.wagerResult)
   }
   f.lastCheck=(f.lastCheck||'')+(fixed?'必':rescued?'改':ok?'正':'反')
   if(ok){
     if(!raised&&!fixed&&!rescued)winChips(s,2)
+    if(!raised&&s.awake==='赌场大亨')winChips(s,1)
     f.successes++
     f.block+=f.lucky
     if(f.fortune&&(f.fortuneProcs||0)<3){
@@ -709,8 +801,9 @@ function victory(s){
   s.phase='reward'
   return true
 }
-function end(s){
+function end(s,preview){
   const f=s.fight
+  if(f.army.length||s.gift===6){followers(s);capResources(f)}
   const crow=crowDamage(s)
   if(crow){
     f.hp=Math.max(0,f.hp-crow)
@@ -726,6 +819,7 @@ function end(s){
     if(!s.hp)return
   }
   const action=intent(s)
+  if(preview)preview.action=action
   f.armor=0
   f.blocked=false
   for(const id of f.haunts){
@@ -749,9 +843,10 @@ function end(s){
     f.block=Math.max(0,f.block-(action.attack-action.pierce))
     log(s,'敌人进攻 '+action.attack+'，你损失 '+f.last+' 点生命。')
     hurt(s,f.last)
-    if(s.path===1&&f.blocked){
-      f.hp=Math.max(0,f.hp-3)
-      log(s,'铁棘反伤 · 敌方失去 3 点生命。')
+    const retaliation=(s.path===1?3:0)+f.thorn+(f.stance===1?(s.awake==='荆棘王冠'?14:7):0)
+    if(retaliation&&f.blocked){
+      f.hp=Math.max(0,f.hp-retaliation)
+      log(s,'完防反击 · 敌方失去 '+retaliation+' 点生命。')
       if(victory(s))return
     }
   }else if(action.armor){f.armor+=action.armor;log(s,'敌方获得 '+f.armor+' 点护甲。')}
@@ -793,6 +888,7 @@ function play(s,i,outcomes) {
   log(s,'打出「'+name+'」。')
   if(checks[type])f.lastCheck=''
   switch(type) {
+    case 'career':damage=careerEffect(s,cards[cardIndex(id)][10],v,{draw,charge,heal,receive,bleed,gainFury,hexCount,discard});break
     case 'allIn':{
       const stake=f.raising?16:0
       damage=check(s,outcomes)?v+stake:2
@@ -879,7 +975,10 @@ function play(s,i,outcomes) {
     }
     case 'luckDraw':if(check(s,outcomes)){draw(s,v);f.energy+=paid}else draw(s,1);break
     case 'badLuck':f.block+=v;if(f.failures)f.fix++;break
-    case 'fortune':case 'scrap':case 'profit':f[type]=Math.max(f[type],v);break
+    case 'fortune':case 'scrap':case 'profit':
+      f[type]=Math.max(f[type],v)
+      if(s.role==='alchemist'&&type==='scrap')discard(s,1)
+      break
     case 'painPower':case 'installment':case 'whirl':case 'forge':f[type]+=v;break
     case 'pact':f.pact=Math.max(f.pact,v);f.block+=7;break
     case 'cut':bleed(s,1);f.block+=v;break
@@ -955,7 +1054,10 @@ function play(s,i,outcomes) {
     case 'omen':{
       const before=f.cursesDrawn
       draw(s,v)
-      if(f.cursesDrawn>before)f.fix++
+      if(f.cursesDrawn>before){
+        if(s.role==='pact')f.block+=6
+        else f.fix++
+      }
       damage=7+Math.min(6,hexCount(s)*2)
       break
     }
@@ -965,12 +1067,18 @@ function play(s,i,outcomes) {
   }
   if(s.phase==='lost')return
   if(damage){
-    const base=damage+f.str+furyPower(s)+(s.hp*2<=s.max&&has(s,17)?3:0)
+    if(f.stance===2){
+      const used=Math.min(4,f.block)
+      f.block-=used;f.burst+=used*(s.awake==='铁骑奔袭'?3:2)
+    }
+    if(s.gift===3&&!f.attacks)f.poison++
+    if(f.echoHit){hits++;f.echoHit=false}
+    const base=damage+f.str+f.redPower+Number(s.gift===1&&s.hp*2<=s.max)+furyPower(s)+(s.hp*2<=s.max&&has(s,17)?3:0)
     const total=Math.floor((base+(s.path===3&&f.attacks===2?2:0)+(f.burst||0)+(has(s,8)&&!f.attacks?4:0))*(f.double?2:1)*(f.mark?1.5:1))
       +(hits-1)*Math.floor(base*(f.double?2:1)*(f.mark?1.5:1))
     const adjusted=adjustDamage(f,activeKeeper(s),total)
     if(outcomes)outcomes.math={damage,hits,base,total,adjusted,armor:f.armor}
-    if(f.burst)f.burstUsed=true
+    if(f.burst&&s.role==='berserker')f.burstUsed=true
     f.burst=0
     f.attacks++
     if(f.double)f.double--
@@ -982,6 +1090,8 @@ function play(s,i,outcomes) {
     log(s,'「'+name+'」造成 '+dealt+' 点伤害。')
   }
   f.used++
+  if(f.used===3&&s.awake==='谢幕'){if(f.turn%2)f.energy++;draw(s,1)}
+  if(f.bonusDraw){draw(s,f.bonusDraw);f.bonusDraw=0}
   if(previousBlock<f.block&&f.forge&&!f.triggered.forge){f.triggered.forge=true;f.block+=f.forge}
   if(!paid){f.free++;fire(s,'zero')}
   if(damage&&f.attacks===1){
@@ -1012,17 +1122,25 @@ export function practice(source,id){
   return s
 }
 function next(s) {
+  if(s.floor===5&&s.phase==='reward'&&!s.awake){s.phase='awakening';return}
   s.floor++
   s.phase='route'
   delete s.room
   delete s.offer
   delete s.stock
 }
+// 只展示无需其他职业按钮或专属资源就能使用的稀有牌。
+const portable=new Set([43,53,58,66,67,72,78,93,94,208,byName('向死而生'),byName('血债血偿'),byName('固若金汤'),byName('恶魔的馈赠'),byName('出卖灵魂'),byName('终场秀'),byName('安魂曲')])
 function enter(s,r) {
   s.room=r
   log(s,'第 '+s.floor+' 层 · '+roomName(r))
   if(keeperOf(r))log(s,'「'+keeperOf(r).quote+'」')
-  if(r.kind==='shop'){
+  if(r.kind==='thief'){
+    s.phase='thief'
+    const foreign=cardIds.filter(id=>!allowed(s,id)&&rarity(id)==='稀有'&&portable.has(baseId(id)))
+    s.stolen=sample(s,foreign,3)
+    s.giftIndex=sample(s,roles.map((_,i)=>i).filter(i=>roles[i].id!==s.role))[0]
+  }else if(r.kind==='shop'){
     const stock=offer(s).map(id=>({kind:'card',id,price:{诅咒:20,普通:26,罕见:32,稀有:42}[rarity(id)]}))
     const id=chooseRelic(s)
     if(id!==undefined)stock.push({kind:'relic',id,price:58})
@@ -1034,7 +1152,7 @@ function enter(s,r) {
   else {
     const id=r.id,hp=enemyHp(s,id)
     s.phase='battle'
-    s.fight=initFight({chips:s.role==='gambler'?limits.startChips:0,id,hp,max:hp,turn:0,hand:[],pile:sample(s,s.deck,s.deck.length),discard:[],
+    s.fight=initFight({chips:banker(s)?limits.startChips:0,id,hp,max:hp,turn:0,hand:[],pile:sample(s,s.deck,s.deck.length),discard:[],
       power:enemyPower(s,id),str:has(s,18)?2:0,protected:has(s,2),
       block:0,reserve:0,armor:0,weak:0,mark:0,poison:0,lucky:0,last:0,double:0,fix:Number(has(s,0))+Number(has(s,14))})
     if(s.path===8&&hexCount(s))s.fight.str+=3
@@ -1050,7 +1168,12 @@ const repeatDamage=new Set([
   'sacrifice','collect','badDebt','settle','due','default','retrieve','shuffleHit','wave',
   'shieldSmash','echo','dart','pitch','spend','rich','poor','bribe','hex','exorcise','dark','omen','shackle','greed',
 ])
-export const canRemove=(s,i)=>s.deck.length>3&&s.deck.some((id,j)=>j!==i&&repeatDamage.has(card(id).type))
+const repeatable=id=>{
+  const c=card(id)
+  if(c.type!=='career')return repeatDamage.has(c.type)
+  return !c.exhaust&&['strike','lowHit','rageHit','shieldHit','brew','hexHit','combo','sleeveHit','army','requiem','toxin'].some(k=>cards[cardIndex(id)][10][k])
+}
+export const canRemove=(s,i)=>s.deck.length>3&&s.deck.some((id,j)=>j!==i&&repeatable(id))
 export function eventAllowed(s,index) {
   const c=events[s.room.id][2+index]
   if(c.hp>=s.hp||c.pay>s.cash||c.upgrade>s.deck.filter(id=>!upgraded(id)).length||c.remove&&s.deck.length<=3)return false
@@ -1112,12 +1235,37 @@ function resolveEvent(s,i) {
 }
 export function act(s,action,i=0) {
   switch(s.phase) {
+    case 'thief':{
+      const id=s.stolen[i]
+      if(action==='steal'&&id!=null&&s.max>8){
+        s.max-=8;s.hp=Math.min(s.hp,s.max)
+        s.borrowed=[...new Set([...(s.borrowed||[]),id])]
+        s.deck.push(id)
+      }else if(action==='gift'){s.gift=s.giftIndex;s.deck.push(96)}
+      else if(action==='leave')s.cash+=15
+      else break
+      delete s.stolen;delete s.giftIndex;next(s);break
+    }
+    case 'awakening':{
+      const choice=awakenings[s.role][i]
+      if(action!=='awaken'||!choice||s.awake)break
+      s.awake=choice[0]
+      if(s.awake==='猩红暴君'){s.max=Math.ceil(s.max*.75);s.hp=Math.min(s.hp,s.max)}
+      log(s,'觉醒 · '+s.awake)
+      next(s)
+      break
+    }
     case 'pass':
       if(action==='ascend')ascend(s)
       else if(action==='finish'&&s.floor===30)s.phase='won'
       break
     case 'route':if(action==='enter'&&s.route[s.floor-1][i])enter(s,s.route[s.floor-1][i]);break
     case 'battle':
+      if(jobAction(s,action,i,card)){
+        const f=s.fight
+        if(f.bonusDraw){draw(s,f.bonusDraw);f.bonusDraw=0}
+        capResources(f);victory(s);break
+      }
       if(action==='buyFix'||action==='buyEnergy')exchange(s,action)
       if(action==='burst'||action==='drain')spendFury(s,action==='drain')
       if(action==='raise'&&roleOf(s).id==='gambler'&&!s.fight.wagerResult)s.fight.raising=!s.fight.raising
@@ -1218,7 +1366,7 @@ export function fusion(s,i){
     deck.splice(at,1)
   }
   deck.push(out)
-  if(deck.some(id=>repeatDamage.has(card(id).type)))return deck
+  if(deck.some(id=>repeatable(id)))return deck
 }
 export const sets=[
   {name:'千术',ids:[0,5,14,26],effect:'开战必胜 +1，集齐三件再抽 1 张'},

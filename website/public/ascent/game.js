@@ -490,6 +490,7 @@ export function drainGain(s){
   const raw=Math.min(3,Math.floor((f.damageDone||0)/3),f.bled)
   return Math.min(inverted(s,'berserker')?Math.floor(raw/2):raw,healRoom(f),s.max-s.hp)
 }
+export const burstDamage=s=>s.awake==='嗜血之王'?11:7
 function spendFury(s,healInstead){
   const f=s.fight
   const gain=drainGain(s)
@@ -502,8 +503,8 @@ function spendFury(s,healInstead){
     log(s,'饮血 · 消耗 4 血怒。')
     heal(s,s.inverse?gain*2:gain)
   }else{
-    f.burst=7
-    log(s,'狂击 · 消耗 '+price+' 血怒，下次攻击额外伤害 +7。')
+    f.burst=burstDamage(s)
+    log(s,'狂击 · 消耗 '+price+' 血怒，下次攻击额外伤害 +'+f.burst+'。')
   }
 }
 function bleed(s,n){
@@ -537,7 +538,7 @@ function discard(s,n){
     if(baseId(id)===81)f.poison+=3
   }
   const knives=removed.filter(id=>baseId(id)===knife).length
-  const flowers=s.awake==='飞花'?2*Math.min(removed.length,Math.max(0,3-prior)):0
+  const flowers=s.awake==='飞花'?4*Math.min(removed.length,Math.max(0,3-prior)):0
   f.hp=Math.max(0,f.hp-knives*5-flowers)
   f.discard.push(...removed)
   if(s.gift===5&&!prior)draw(s,1)
@@ -554,7 +555,7 @@ function receive(s,id){
   }
   if(rarity(id)!=='诅咒')return
   if(has(s,83)&&!f.cursesDrawn)f.block+=5
-  if(s.awake==='以咒养咒')f.block+=7
+  if(s.awake==='以咒养咒')f.block+=6
   f.cursesDrawn++
   f.haunts.push(id)
   log(s,card(id).name+'附身 · 回合末反噬 · '+card(id).penalty+'。')
@@ -579,6 +580,12 @@ function draw(s,n){
 function initFight(f){
   return Object.assign(f,{...professionState(),triggered:{},fury:0,bled:0,dropped:0,shuffles:0,discount:0,carry:0,painPower:0,
     successes:0,failures:0,fortune:0,installment:0,retain:0,whirl:0,forge:0,scrap:0,profit:0,pact:0,cursesDrawn:0,haunts:[]})
+}
+export function debtCost(s,i){
+  const f=s.fight,debt=f.debts[i]
+  const first=i===0||f.debts[i-1].due!==debt.due
+  const waived=s.awake==='拒付'&&first&&!(debt.due===f.turn&&f.triggered.waived)
+  return debt.n-Number(waived)
 }
 function turn(s){
   const f=s.fight
@@ -622,11 +629,21 @@ function turn(s){
   f.charged=f.wounded=false
   if(f.id===mirror)f.armor+=Math.min(10,f.block)
   f.armor+=guard(f,activeKeeper(s))
-  const hold=s.role==='sentinel'&&(s.inverse||!f.stance)?Math.min(15,Math.floor(f.block/(s.awake==='不落王城'||s.inverse?1:2))):0
+  let hold=0
+  if(s.role==='sentinel'){
+    if(s.inverse)hold=Math.min(limits.retain,f.block)
+    else if(!f.stance)hold=Math.floor(f.block/2)
+    if(!f.stance&&s.awake==='不落王城'){
+      hold=Math.max(hold,Math.min(8,f.block))
+      if(s.inverse&&hold)hold+=5
+    }
+    hold=Math.min(hold,limits.retain)
+  }
   const keep=Math.max(hold,Math.min(limits.retain,Math.floor(f.block*(f.bastion||0)/100)),has(s,24)?Math.min(15,Math.floor(f.block/2)):0,Math.min(f.retain,f.block||0))
   f.block=(keep||0)+(has(s,16)?3:0)+(f.turn===1&&has(s,10)?10:0)+f.pact*Math.min(3,hexCount(s))
   if(s.gift===2)f.block+=2
   if(f.turn===1){
+    if(s.awake==='赌场大亨')winChips(s,2)
     if(has(s,81))f.block+=5
     if(has(s,82))f.mix.push(1)
     if(has(s,85)){
@@ -646,7 +663,9 @@ function turn(s){
   f.energy=Math.max(0,f.energy-(f.energyDrain||0))
   f.energyDrain=0
   while(f.debts.length&&f.debts[0].due<=f.turn){
-    const due=f.debts.shift().n-Number(s.awake==='拒付')
+    const due=debtCost(s,0)
+    f.debts.shift()
+    f.triggered.waived=true
     const paid=Math.min(due,f.energy)
     f.energy-=paid
     log(s,'偿债 · 支付 '+paid+' 能量，损失 '+4*(due-paid)+' 生命。')
@@ -669,6 +688,7 @@ function turn(s){
     f.discard.push(id)
     log(s,'污染 · 「'+card(id).name+'」进入弃牌堆。')
   }
+  if(s.awake==='不死之躯'&&s.hp*2<=s.max)f.block+=4
   if(has(s,80)&&!f.fang&&s.hp*2<=s.max){
     f.fang=true;f.energy++;draw(s,1)
     log(s,'断裂的獠牙 · 能量 +1，抽 1 张。')
@@ -694,7 +714,7 @@ function scaleArmor(s,before){
   const f=s.fight
   const gain=f.block-before
   if(gain<=0)return
-  const scale=(inverted(s,'sentinel') ? .65 : 1)*(f.rule===2 ? .75 : 1)
+  const scale=(inverted(s,'sentinel') ? .80 : 1)*(f.rule===2 ? .75 : 1)
   f.block=before+Math.round(gain*scale)
   if(gain>=8&&hasTrait(f,'镜像')&&!f.triggered.mirror){f.armor+=Math.floor(gain/2);f.triggered.mirror=true}
 }
@@ -817,9 +837,10 @@ function check(s,outcomes){
     }else{
       // 输掉赌注不算主动支付，不触发分红或支付遗物。
       const loss=Math.min(2*multiplier,f.chips)
-      f.chips-=loss;f.carry-=multiplier
+      f.chips-=loss;f.carry--
+      if(s.awake==='命运赌徒')f.fix++
       if(intent(s).attack!==undefined)f.overbet=3*multiplier
-      f.wagerResult='加注输了 · 筹码 −'+loss+'，下回合少抽 '+multiplier+' 张'+(f.overbet?'，敌人本回合进攻 +'+f.overbet:'')
+      f.wagerResult='加注输了 · 筹码 −'+loss+'，下回合少抽 1 张'+(s.awake==='命运赌徒'?'，必胜 +1':'')+(f.overbet?'，敌人本回合进攻 +'+f.overbet:'')
     }
     log(s,f.wagerResult)
   }
@@ -827,6 +848,7 @@ function check(s,outcomes){
   if(ok){
     if(!raised&&!fixed&&!rescued)winChips(s,2)
     if(!raised&&s.awake==='赌场大亨')winChips(s,1)
+    if(s.awake==='千王之王'&&!f.triggered.success)f.block+=2
     f.successes++
     f.block+=f.lucky
     if(f.fortune&&(f.fortuneProcs||0)<3){
@@ -934,7 +956,7 @@ function end(s,preview){
     f.block=Math.max(0,f.block-(action.attack-action.pierce))
     log(s,'敌人进攻 '+action.attack+'，你损失 '+f.last+' 点生命。')
     hurt(s,f.last)
-    const retaliation=(s.path===1?3:0)+f.thorn+(f.stance===1?(s.awake==='荆棘王冠'?14:7):0)
+    const retaliation=(s.path===1?3:0)+f.thorn+(f.stance===1?(s.awake==='荆棘王冠'?23:7):0)
     if(retaliation&&f.blocked){
       f.hp=Math.max(0,f.hp-retaliation)
       log(s,'完防反击 · 敌方失去 '+retaliation+' 点生命。')
@@ -1175,13 +1197,15 @@ function play(s,i,outcomes) {
       f.block-=used;f.burst+=used*(s.awake==='铁骑奔袭'?3:2)
     }
     if(s.gift===3&&!f.attacks)f.poison++
-    if(f.echoHit){hits++;f.echoHit=false}
+    const echo=f.echoHit
+    f.echoHit=false
     const base=damage+f.str+f.redPower+Number(s.gift===1&&s.hp*2<=s.max)+furyPower(s)+(s.hp*2<=s.max&&has(s,17)?3:0)
     const total=Math.floor((base+(s.path===3&&f.attacks===2?2:0)+(f.burst||0)+(has(s,8)&&!f.attacks?4:0))*(f.double?2:1)*(f.mark?1.5:1))
       +(hits-1)*Math.floor(base*(f.double?2:1)*(f.mark?1.5:1))
-    const boosted=f.rule===3&&!f.attacks?2*total:total
+    const extra=echo?Math.floor(base*65*(f.double?2:1)*(f.mark?1.5:1)/100):0
+    const boosted=f.rule===3&&!f.attacks?2*(total+extra):total+extra
     const adjusted=Math.max(0,adjustDamage(f,activeKeeper(s),boosted)-(hasTrait(f,'重甲')&&!f.attacks?3:0))
-    if(outcomes)outcomes.math={damage,hits,base,total,adjusted,armor:f.armor}
+    if(outcomes)outcomes.math={damage,hits,base,total:boosted,extra,adjusted,armor:f.armor}
     if(f.burst&&s.role==='berserker')f.burstUsed=true
     f.burst=0
     f.attacks++
@@ -1201,7 +1225,10 @@ function play(s,i,outcomes) {
   if(hasTrait(f,'记仇')&&f.lastName===baseId(id))f.armor+=6
   f.lastName=baseId(id)
   f.used++
-  if(f.used===3&&s.awake==='谢幕'){if(f.turn%2)f.energy++;draw(s,1)}
+  if(f.used===3&&s.awake==='谢幕'){
+    if(f.turn%2&&f.energy<=1)f.energy++
+    draw(s,1)
+  }
   if(f.bonusDraw){draw(s,f.bonusDraw);f.bonusDraw=0}
   if(previousBlock<f.block&&f.forge&&!f.triggered.forge){f.triggered.forge=true;f.block+=f.forge}
   if(!paid){f.free++;fire(s,'zero')}

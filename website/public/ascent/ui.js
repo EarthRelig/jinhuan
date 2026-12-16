@@ -4,7 +4,7 @@ import {colors,awakenings,materials,stanceNames,spirits,gifts} from './careers.j
 import {die,diceFace,badge,prediction,effects,workshop,suitList} from './tactics.js'
 import {keepers,keeperOf,chapter,chapters} from './keepers.js'
 import {upgraded,eventText,relicTier} from './expansion.js'
-import {forecast,paths,canExchange,eventCard,drainGain,limits,healRoom,endPreview,cardIds,furyPower,odds,raiseOdds,hexCount,fatigueDamage,fatigueStart,roles,roleOf,canRemove,actualCost,cards,activeKeeper,restore,practice,create,act,preview,roomName,card,relics,intent,playable,restGain,events,eventAllowed} from './game.js'
+import {burstDamage,debtCost,forecast,paths,canExchange,eventCard,drainGain,limits,healRoom,endPreview,cardIds,furyPower,odds,raiseOdds,hexCount,fatigueDamage,fatigueStart,roles,roleOf,canRemove,actualCost,cards,activeKeeper,restore,practice,create,act,preview,roomName,card,relics,intent,playable,restGain,events,eventAllowed} from './game.js'
 
 export function openAscent(doc,uid,onPlaying,challenge) {
   const dialog=doc.createElement('dialog')
@@ -114,8 +114,8 @@ function furyPanel(s){
     <div><b>血怒　${f.fury} / 12</b>　每段伤害 +${furyPower(s)}
       <div class="rage-meter">${Array.from({length:12},(_,i)=>'<i class="'+(i<f.fury?'lit':'')+'"></i>').join('')}</div>
     </div>
-    <p aria-live="polite">${f.burst?'狂击就绪 · 本回合下次攻击 +7':f.burstUsed?'狂击已结算':f.spent?'饮血已用 · 恢复生命':'狂击需 '+price+' 血怒，饮血需 4 · 饮血每 3 伤回 1，整场一次。'}</p>
-    <div>${button('burst','狂击 +7',0,'',locked)} ${button('drain',f.drained?'饮血已用':'饮血 +'+drainGain(s),0,'',locked||f.fury<4||!drainGain(s))}</div>
+    <p aria-live="polite">${f.burst?'狂击就绪 · 本回合下次攻击 +'+f.burst:f.burstUsed?'狂击已结算':f.spent?'饮血已用 · 恢复生命':'狂击需 '+price+' 血怒，饮血需 4 · 饮血每 3 伤回 1，整场一次。'}</p>
+    <div>${button('burst','狂击 +'+burstDamage(s),0,'',locked)} ${button('drain',f.drained?'饮血已用':'饮血 +'+drainGain(s),0,'',locked||f.fury<4||!drainGain(s))}</div>
   </div>`
 }
 function professionPanel(s){
@@ -133,7 +133,7 @@ function professionPanel(s){
     controls=materials.map((name,i)=>button('mix','注入'+name,i,'vial v'+i,blocked)).join('')
     tip='每回合可注入一次，主动施毒自动注入毒素。满三瓶触发，每毒 +1 毒，每火 3 伤，每霜 2 甲。毒火消耗至多 8 毒造成 1.5 倍伤害（向上取整），每战首次火霜虚弱、首次三霜冻结，三火额外 6 伤。'
   }else if(s.role==='pact'){
-    line='契约 · '+(f.debts.map(d=>'第 '+d.due+' 回合还 '+(d.n-Number(s.awake==='拒付'))+' 能量').join(' / ')||'无欠款')
+    line='契约 · '+(f.debts.map((d,i)=>'第 '+d.due+' 回合还 '+debtCost(s,i)+' 能量').join(' / ')||'无欠款')
     controls=button('borrow',s.inverse?'借 2 能量':'借 1 能量',0,'',blocked||f.energy+f.paid>=10)+button('redeem','赎契 · 1 费',0,'',blocked||!f.energy||!f.haunts.length)
     tip=roleOf(s).talent.text
   }else if(s.role==='magician'){
@@ -147,6 +147,7 @@ function professionPanel(s){
     controls+=f.army.map(({kind,life},i)=>button('bury','献祭 '+spirits[kind]+' · 余 '+life+' 次',i,'',blocked)).join('')
     tip='每回合可用 1 魂召唤或免费献祭。回合末骷髅、怨灵各打 1 伤，傀儡加 3 甲。行动两次或献祭后返 1 魂，并依次对应 1 伤、1 毒、3 甲。'
   }
+  if(s.awake)tip+=' '+s.awake+' · '+awakenings[s.role].find(([name])=>name===s.awake)?.[1]
   if(s.inverse)tip=inversions[s.role]+' '+tip
   return `<section class="profession" style="--job:${colors[s.role]}"><b>${line}</b><div>${controls}</div><details><summary>${roleOf(s).talent.name} · 规则</summary>${tip}</details></section>`
 }
@@ -164,7 +165,7 @@ function wager(s){
     ${button('buyEnergy','8 枚换 1 能量',0,'',!canExchange(s,'buyEnergy'))}</div>
   </div>`+(s.role!=='gambler'?'':`<div class="wager${f.raising?' raised':''}">
     <div><b class="gold">♠ 赌徒</b>　下次判定 <strong>${odds(s)}</strong>${result?'<span class="dice history-dice" aria-label="上次判定">上次 '+result+'</span>':''}</div>
-    <p aria-live="polite">${f.wagerResult||(f.raising?'只押第一枚，保留必胜和骰盅。':'')+(s.awake==='命运赌徒'?'押中 +'+6*chipMultiplier+' 筹码、2 能量并抽 2 张。押输最多丢 4 枚，下回合少抽 2 张，敌人进攻 +6。':'押中 +'+(s.awake==='赌场大亨'?4:3)*chipMultiplier+' 筹码、1 能量并抽 1 张。押输最多丢 2 枚，下回合少抽 1 张，'+risk+'。')}</p>
+    <p aria-live="polite">${f.wagerResult||(f.raising?'只押第一枚，保留必胜和骰盅。':'')+(s.awake==='命运赌徒'?'押中 +'+6*chipMultiplier+' 筹码、2 能量并抽 2 张。押输最多丢 4 枚，下回合少抽 1 张，敌人进攻 +6，立即获得 1 次必胜。':'押中 +'+(s.awake==='赌场大亨'?4:3)*chipMultiplier+' 筹码、1 能量并抽 1 张。押输最多丢 2 枚，下回合少抽 1 张，'+risk+'。')}</p>
     ${button('raise',f.wagerResult?'本回合已押':f.raising?'撤销加注':'加注 · '+raiseOdds(s)+'%',0,f.raising?'primary':raiseOdds(s)<50?'raise-low':raiseOdds(s)>=75?'raise-high':'',!!f.wagerResult||(!available&&!f.raising))}
   </div>`)
 }
@@ -283,7 +284,7 @@ const rules=`<h2>赌桌规矩</h2>
 <p>三章共 30 层。第 10 层击败 52D 后，群友守关者登场。击败第 13 和 23 层试炼守关者可开启第 31 层。每回合抽五张牌，每回合基础能量为 3。牌面数字是费用，点击立即使用，目标只有当前对手。</p>
 <p>结束回合后敌人按意图行动。除穿甲外，护甲先抵伤，下回合默认清空。手牌进入弃牌堆，抽牌堆用尽时重新洗牌。减费效果会在打出下一张非 X 费牌时用掉，包括原本就是零费的牌。</p>
 <p>战斗内每回合最多恢复 ${limits.turnHeal} 点生命，标准局整场最多 ${limits.heal} 点，战后奖励另算。护甲上限 ${limits.block}，跨回合最多保留 ${limits.retain}。关主每第三次进攻有四分之一伤害穿甲，向上取整。每回合累计最多支付 10 能量，最多蓄能 3 点，最多洗牌 2 次、出 24 张牌。</p>
-<p>狂战士每主动失去 1 生命积 1 血怒，战斗结束清空。每回合可花 4 点发动狂击或饮血。狂击只给本回合下一次攻击的首段加 7 伤害，饮血按本回合攻击穿过护甲后的实际伤害，每 3 点回 1 生命，上限 3 点且不超过本场主动失血量，每场仅一次。敌人攻击不会积攒血怒。</p>
+<p>未觉醒时，狂战士每主动失去 1 生命积 1 血怒，战斗结束清空。每回合可花 4 点发动狂击或饮血。狂击只给本回合下一次攻击的首段加 7 伤害，饮血按本回合攻击穿过护甲后的实际伤害，每 3 点回 1 生命，上限 3 点且不超过本场主动失血量，每场仅一次。敌人攻击不会积攒血怒。</p>
 <p>判定基础成功率为 50%。骰子标记判定牌，每枚骰子代表一次判定。金色骰子表示保底，空心骰子表示待判定。每次普通判定消耗 1 次可用必胜。赌徒每回合可加注一次，仅下一枚跳过必胜和骰盅，仍享受祈愿绳。加注胜率每回合公开，基础值为 25%、50% 或 75%，祈愿绳提高 20 个百分点。押中额外获得 1 能量并抽 1 张。押输最多丢 2 枚筹码，下回合少抽 1 张，敌人本回合若进攻则攻击 +3，之后结算虚弱。出牌前可撤销，回合结束自动取消。上次掷骰中绿骰为成功，红骰为失败，金骰为必胜，紫骰为骰盅改判。</p>
 <p>力量提高每段伤害，易伤增加一半攻击伤害，虚弱令敌方攻击减半。敌人行动前，中毒每层扣 1 点生命，无视护甲，然后减少 1 层。遗物和信物自动施加的中毒每场合计最多 10 层，主动用牌施加中毒不占此额度。</p>
 <p>每场战斗结束清空临时状态。精英和守桥人掉落遗物。群友守关者掉落信物并恢复 8 点生命。生命归零本局结束。每个职业通关后解锁下一档升格和逆位，逆位规则见选角页面。牌组进度保存在本机。群聊新局结算时提交操作回放，服务器核验后更新群榜。每次在夜市删牌后，下一次基础价格增加 15 金币。</p>`

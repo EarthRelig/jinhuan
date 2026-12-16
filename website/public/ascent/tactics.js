@@ -91,7 +91,7 @@ export function prediction(s,i,outcomes=forecast(s,i)){
   const combo=(c.type==='armor'&&f.block)||(c.type==='rain'&&f.used>=2)||(c.type==='hurt'&&f.hurt)||(['collect','settle','interest'].includes(c.type)&&f.poison)||(c.type==='chain'&&f.used)
   if(combo)parts.unshift('连携')
   const math=outcomes[0].math
-  const detail=math&&outcomes.length===1?`每段基础 ${math.damage} → 力量及被动后 ${math.base} · ${math.hits} 段含倍率共 ${math.total} → 敌方技能后 ${math.adjusted} · 敌甲 ${math.armor} · 实扣 ${outcomes[0].hit}`:''
+  const detail=math&&outcomes.length===1?`每段基础 ${math.damage} → 力量及被动后 ${math.base} · ${math.hits} 段${math.extra?' + 追击 '+math.extra:''}含倍率共 ${math.total} → 敌方技能后 ${math.adjusted} · 敌甲 ${math.armor} · 实扣 ${outcomes[0].hit}`:''
   return parts.length?`<strong title="${detail}" class="prediction${combo?' combo':''}">${parts.join(' · ')}</strong>`:''
 }
 export function effects(s,enemy){
@@ -116,10 +116,10 @@ export function effects(s,enemy){
     add(s.path===5&&f.turn<=2,`纸鸦 · 回合末扣敌方 2 血，余 ${3-f.turn} 次`)
     add(s.path===1,'铁棘 · 完全格挡反伤 3')
     add(s.path===3&&f.attacks===2,'追击 · 下次首段 +2')
-    add(f.echoHit,'猩红暴君 · 本回合下一次攻击多一段')
+    add(f.echoHit,'猩红暴君 · 本回合下一次攻击追加 65% 伤害')
     add(f.double,`双倍 · 剩 ${f.double} 次攻击`)
     add(f.fix,`必胜 ${f.fix} 次 · 加注跳过`)
-    add(f.burst,'狂击 · 本回合下次攻击 +7')
+    add(f.burst,'狂击 · 本回合下次攻击 +'+f.burst)
     add(f.reserve,`下回合能量 +${f.reserve}`)
     add(f.carry,`下回合抽牌 ${f.carry>0?'+':''}${f.carry}`,f.carry<0)
     add(f.discount,`下一张非 X 牌减 ${f.discount} 费 · 本回合`)

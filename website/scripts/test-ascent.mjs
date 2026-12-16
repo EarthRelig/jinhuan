@@ -385,16 +385,22 @@ function simulate(role,mode,runs,offset=0,preference=null,path=0,level=0){
   let raises=0,opportunities=0,wins=0,first=0,second=0,hidden=0,trueWins=0
   for(let seed=offset+1;seed<=offset+runs;seed++){
     const choice=mode==='career'?(seed-1)%3:seed%3
-    const trial=mode==='career'?Math.ceil(seed/3):seed
-    const s=create(trial,role,path,level)
+    const trial=mode==='career'?Math.ceil(seed/3)+Number(process.env.ASCENT_OFFSET||0):seed
+    const s=create(trial,role,path,level,process.env.ASCENT_INVERSE==='1')
     for(let step=0;step<1800&&!['lost','won'].includes(s.phase);step++){
       if(s.phase==='battle'){
         const f=s.fight
         if(mode==='career'){
           if(f.bet){act(s,'bet',s.cash>=15?2:1);continue}
           if(f.pledge?.length){act(s,'seal',f.pledge.length-1);continue}
-          if(role==='reaper'&&!f.jobUsed)act(s,'summon',f.army.some(unit=>unit.kind===1)?0:1)
-          if(role==='sentinel'&&!f.jobUsed)act(s,'stance',intent(s).attack?1:2)
+          if(role==='reaper'&&!f.jobUsed){
+            const kind=s.awake==='白骨军团'?0:f.army.some(unit=>unit.kind===1)?0:1
+            act(s,'summon',kind)
+          }
+          if(role==='sentinel'&&!f.jobUsed){
+            const stance=s.awake==='不落王城'?0:s.awake==='铁骑奔袭'||!intent(s).attack?2:1
+            act(s,'stance',stance)
+          }
           if(role==='alchemist'&&!f.jobUsed)act(s,'mix',s.awake==='初雪'||intent(s).attack>12?2:f.poison?1:0)
           if(role==='pact'&&!f.jobUsed){
             if(f.haunts.length)act(s,'redeem')
@@ -402,7 +408,10 @@ function simulate(role,mode,runs,offset=0,preference=null,path=0,level=0){
           }
           if(role==='magician'){
             if(f.sleeve[0]?.turn<f.turn)act(s,'retrieve')
-            else if(!f.stashed&&!f.energy&&f.hand.length)act(s,'stashCard')
+            else if(!f.energy){
+              const slots=s.awake==='千面'?2:1
+              while(f.stashed<slots&&f.sleeve.length<3&&f.hand.length&&f.used<24)act(s,'stashCard')
+            }
           }
           if(s.phase!=='battle')continue
         }
@@ -434,9 +443,10 @@ function simulate(role,mode,runs,offset=0,preference=null,path=0,level=0){
               if(f.raising)raises++
             }
           }
-          if(mode!=='off'&&role==='berserker'&&f.fury>=4&&!f.spent){
-            if(drainGain(s)>=2&&mode!=='burst')act(s,'drain')
-            else if(['hit','rip','blood','hurt','execute','coin','low'].includes(c.type))act(s,'burst')
+          const burstCost=s.awake==='嗜血之王'?3:4
+          if(mode!=='off'&&role==='berserker'&&f.fury>=burstCost&&!f.spent){
+            if(f.fury>=4&&drainGain(s)>=2&&mode!=='burst')act(s,'drain')
+            else if(['hit','rip','blood','hurt','execute','coin','low'].includes(c.type)||c.type==='career'&&c.text.includes('造成'))act(s,'burst')
           }
           act(s,'play',i)
         }

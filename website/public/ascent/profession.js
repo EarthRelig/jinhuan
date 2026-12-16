@@ -12,8 +12,12 @@ export function infuse(s,kind,count=1){
     if(f.mix.length<3)continue
     const batch=f.mix.splice(0)
     const [poison,fire,ice]=materials.map((_,id)=>batch.filter(x=>x===id).length)
-    f.poison+=poison+(s.awake==='腐化'?1:0)+(f.fortune&&f.fortuneProcs<3?f.fortune:0)
-    if(f.fortune&&f.fortuneProcs<3)f.fortuneProcs++
+    f.poison+=poison
+    if(s.awake==='腐化'){
+      f.poison++
+      if(poison&&!f.corroded){f.poison+=2;f.corroded=true}
+    }
+    if(f.fortune&&f.fortuneProcs<3){f.poison+=f.fortune;f.fortuneProcs++}
     direct(f,fire*3+(fire&&s.awake==='焰心'?4:0))
     f.block+=ice*2
     if(ice===1&&s.awake==='初雪'){f.block++;f.bonusDraw++}
@@ -25,7 +29,7 @@ export function infuse(s,kind,count=1){
       f.poison+=Math.floor(poison/2)
       direct(f,Math.floor(fire*1.5))
       f.block+=ice
-      f.backlash=(f.backlash||0)+2
+      f.backlash=(f.backlash||0)+1
     }
     s.log.unshift('蒸馏 · '+batch.map(k=>materials[k]).join(' + '))
   }
@@ -43,14 +47,14 @@ function die(s,i){
   if(unit.kind===0)direct(f,times)
   if(unit.kind===1)f.poison+=times
   if(unit.kind===2)f.block+=3*times
-  if(s.awake==='安息')f.block+=2*times
-  if(s.awake==='挽歌')direct(f,5*times)
+  if(s.awake==='安息')f.block+=3
+  if(s.awake==='挽歌')direct(f,4)
 }
 export function followers(s){
   const f=s.fight
   for(let i=f.army.length-1;i>=0;i--){
     const unit=f.army[i]
-    if(unit.kind===0)direct(f,s.awake==='白骨军团'?6:1)
+    if(unit.kind===0)direct(f,s.awake==='白骨军团'?5:1)
     if(unit.kind===1)direct(f,1)
     if(unit.kind===2)f.block+=3
     if(!--unit.life)die(s,i)
@@ -67,7 +71,7 @@ function retrieve(s,i){
   if(slot.turn<f.turn&&!f.triggered.returned){
     f.discount++
     f.triggered.returned=true
-    if(s.awake==='千面')f.block+=3
+    if(s.awake==='千面')f.block+=s.inverse?5:3
   }
 }
 export function borrow(s,n){
@@ -93,7 +97,7 @@ export function jobAction(s,action,i,card){
   else if(s.role==='alchemist'&&action==='mix'&&i<3)infuse(s,i)
   else if(s.role==='pact'&&action==='borrow'&&f.energy+f.paid<10){f.energy+=s.inverse?2:1;borrow(s,2)}
   else if(s.role==='pact'&&action==='redeem'&&f.haunts.length&&f.energy){
-    f.energy--;f.paid++;f.haunts.shift();direct(f,10)
+    f.energy--;f.paid++;f.haunts.shift();direct(f,9)
   }else if(s.role==='reaper'&&action==='summon'&&i<spirits.length&&f.souls&&f.army.length<3){
     if(s.inverse)f.backlash=1
     f.souls--;summon(f,i)

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {act,create,card,cardIds,roles,restore,events,eventCard,native,playable,forecast,endPreview} from '../public/ascent/game.js'
+import {act,create,card,cardIds,roles,restore,events,eventCard,native,playable,forecast,debtCost,endPreview} from '../public/ascent/game.js'
 import {awakenings} from '../public/ascent/careers.js'
 
 function battle(role){
@@ -124,4 +124,54 @@ for(const role of roles){
     assert.ok(!card(ids[2]).owner||card(ids[2]).partner)
   }
 }
-console.log('Seven careers, offer ownership, 21 awakenings, thief choices and turn replay passed')
+// 同回合重复触发、预览和读档必须遵循同一组觉醒数值。
+{
+  const s=battle('berserker'),f=s.fight
+  s.awake='嗜血之王';f.fury=3;f.hand=[0]
+  act(s,'burst');assert.equal(f.fury,0);assert.equal(f.burst,11)
+  assert.equal(forecast(s,0)[0].hit,17)
+  act(s,'play');assert.equal(f.hp,483)
+  s.awake='猩红暴君';f.hand=[25,0];f.energy=3
+  assert.equal(forecast(s,0)[0].hit,16)
+  act(s,'play');act(s,'play');assert.equal(f.hp,461)
+}
+{
+  const s=battle('pact'),f=s.fight
+  s.awake='拒付';f.haunts=[];f.stun=true;f.pile=Array(10).fill(1)
+  f.debts=[{due:2,n:2},{due:2,n:2},{due:3,n:2}]
+  assert.deepEqual(f.debts.map((_,i)=>debtCost(s,i)),[1,2,1])
+  checkEnd(s);assert.equal(f.energy,0)
+  f.stun=true;checkEnd(s);assert.equal(f.energy,2)
+}
+{
+  const s=battle('magician'),f=s.fight
+  s.awake='飞花';f.hand=[26,0,0,0,0]
+  act(s,'play');assert.equal(f.hp,488)
+  f.hand=[26,0,0];act(s,'play');assert.equal(f.hp,488)
+}
+{
+  const s=battle('reaper'),f=s.fight
+  s.awake='挽歌';s.inverse=true;f.army=[{kind:0,life:1}]
+  act(s,'bury');assert.equal(f.hp,494)
+}
+{
+  const s=create(1,'gambler');s.awake='赌场大亨';act(s,'enter')
+  const f=s.fight
+  assert.equal(f.chips,5)
+  s.awake='命运赌徒';f.hand=[2];f.tableOdds=25;s.seed=1234
+  act(s,'raise');act(s,'play')
+  assert.deepEqual([f.carry,f.fix,f.chips],[-1,2,1])
+}
+{
+  const s=battle('sentinel'),f=s.fight
+  s.awake='不落王城';f.block=24;f.stun=true;checkEnd(s);assert.equal(f.block,12)
+  f.block=10;f.stun=true;checkEnd(s);assert.equal(f.block,8)
+  s.awake='荆棘王冠';f.id=0;f.turn=1;f.block=24;act(s,'stance',1)
+  checkEnd(s);assert.equal(f.hp,477)
+}
+{
+  const s=battle('alchemist'),f=s.fight
+  s.awake='腐化';f.mix=[0,0];act(s,'mix',0);assert.equal(f.poison,6)
+  f.stun=true;checkEnd(s);f.mix=[0,0];act(s,'mix',0);assert.equal(f.poison,9)
+}
+console.log('Seven careers, 21 awakenings, offers, thief choices and turn replay passed')

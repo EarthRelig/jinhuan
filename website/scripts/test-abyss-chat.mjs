@@ -316,7 +316,26 @@ try {
   await post(anon+'/game-board',member,200,{...dodge,revision:2,playing:false})
   await post(anon+'/game-board',member,200,dodge)
   assert.deepEqual((await api(anon+'/game-board',other,200)).body.playing,visible)
+  const pinball={tab:playTab,viewer:member,game:'ship-it',revision:1,playing:true,summary:Array(10).fill(1)}
+  const originalNotices=(await api(anon+'/game-board',other,200)).body.notices
+  await post(anon+'/game-board',member,200,pinball)
+  const pinballBoard=(await api(anon+'/game-board',other,200)).body
+  assert.deepEqual(pinballBoard.playing.sort((a,b)=>a.game.localeCompare(b.game)),[
+    {name:masked.name,game:'SHIP IT! 弹球'},...visible])
+  assert.deepEqual(pinballBoard.notices,originalNotices)
+  await post(anon+'/game-board',member,200,{...pinball,revision:2,playing:false})
+  await post(anon+'/game-board',member,200,pinball)
+  assert.deepEqual((await api(anon+'/game-board',other,200)).body.playing,visible)
   await post(anon+'/game-board',member,200,{tab:playTab,viewer:member,revision:2,playing:false})
+  if(process.env.SHIP_IT_PLAYWRIGHT){
+    const {testShipItBrowser}=await import('./test-ship-it-browser.mjs')
+    db.prepare('UPDATE chat_groups SET notice=?,notice_at=? WHERE id=8').run('用于验证公告和游戏播报不会互相遮挡',now)
+    const showGameNotice=()=>db.prepare(`INSERT INTO chat_game_notices(group_id,system_kind,system_ref,body,created_at)
+      VALUES(8,'roulette_result','pinball-layout-fixture','游戏播报布局测试',unixepoch())`).run()
+    await testShipItBrowser({address,playerCookie:tickets.get(member).slice(4),watcherCookie:tickets.get(other).slice(4),showGameNotice})
+    db.prepare("DELETE FROM chat_game_notices WHERE system_ref='pinball-layout-fixture'").run()
+    db.prepare('UPDATE chat_groups SET notice=NULL,notice_at=NULL WHERE id=8').run()
+  }
   await post(anon+'/exile',owner,200,{message_id:anonymous})
   const anonNotice=db.prepare("SELECT id FROM chat_messages WHERE group_id=1 AND system_kind='chat_exile'").get().id
   const publicNotice=(await api(anon+'/messages/'+anonNotice,other,200)).body.message

@@ -696,6 +696,12 @@ body.chat-mode:has(.chat-bars-toggle[aria-expanded="false"]) :is(
   .chat-body :is(.chat-head, .dm-pane-head, .cm-guess-bar, .cm-toolbox, .cm-notice-wrap, .cm-raffle-pin-wrap)
 ) { display: none; }
 .chat-bars-toggle[aria-expanded="false"] { color: var(--primary); background: var(--primary-soft); }
+.chat-bars-toggle > span { display:none; }
+@media (max-width:760px), (max-height:700px) {
+  .cm-bar .chat-bars-toggle { display:inline-flex;align-items:center;justify-content:center;gap:3px;width:auto;flex:none;padding:0 5px;font-size:11px;white-space:nowrap; }
+  .chat-bars-toggle > .i { width:12px;height:12px; }
+  .chat-bars-toggle > span { display:inline; }
+}
 .chat-page {
   display: grid; grid-template-columns: var(--chat-side-w, 300px) 8px minmax(0,1fr); height: calc(100dvh - 61px - 20px); margin-top: 16px;
   border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--surface);
@@ -2699,9 +2705,11 @@ html[data-jh-embed="room"] .chat-page { height: 100dvh; margin-top: 0 !important
 html[data-jh-embed="room"] body.chat-mode #main { padding-top: 0; padding-bottom: 0; }
 
 /* 群游戏动态浮在消息区，名单与播报各自滚动。 */
+.cm-chat-column:has(> .cm-notice-wrap .cm-notice-mini) {--cm-game-notice-space:64px}
 .cm-game-board {
-  position:absolute;top:6px;right:12px;z-index:3;width:min(164px,48%);
+  position:absolute;top:6px;right:calc(12px + var(--cm-game-notice-space,0px));z-index:3;width:min(184px,48%);
   max-height:min(148px,45%);overflow:hidden;pointer-events:none;
+  background:transparent;
   color:var(--text-2);text-align:right;font:11px/1.6 var(--font);
   text-shadow:0 0 3px var(--surface),0 0 3px var(--surface);
 }
@@ -2732,17 +2740,24 @@ html[data-jh-embed="room"] body.chat-mode #main { padding-top: 0; padding-bottom
 .cm-game-news details[open] summary {white-space:normal;overflow-wrap:anywhere}
 .cm-game-news summary:hover,.cm-game-board button:hover {color:var(--primary);text-decoration:underline}
 @media(max-width:760px){
-  /* 窄屏在消息上方留一小行，避免盖住右侧自己的气泡。 */
-  .cm-game-board {position:relative;top:auto;right:auto;order:-1;flex:none;align-self:flex-end;margin:7px 12px 4px;max-height:min(135px,45%)}
-  .cm-game-board .cm-game-toggle {margin-right:80px;line-height:26px;white-space:nowrap}
+  /* 浮在消息区，公告和工具按钮与播报开关各占自己的位置。 */
+  .cm-pane:not(.gr-open,.gp-open) .cm-game-board {
+    --cm-game-right:calc(16px + var(--cm-tools-w) + var(--cm-game-notice-space,0px));
+    right:var(--cm-game-right);width:min(184px,calc(100% - var(--cm-game-right) - 8px));max-height:min(135px,45%);
+  }
+  .cm-game-board .cm-game-toggle {line-height:26px;white-space:nowrap}
   .cm-game-body:not([hidden]) {margin-top:4px;max-height:100px}
   .cm-stage:has(.cm-toolbox.open) .cm-game-board {visibility:hidden}
 }
-.cm-notice-wrap:has(.cm-notice-mini) ~ .cm-stage:has(.cm-game-board:not([hidden])) {margin-top:34px}
 .dodge52-window {border:0;padding:0;border-radius:12px;max-width:96vw;max-height:94dvh}
 .dodge52-window::backdrop {background:#10182b80}
 .dodge52-window iframe {display:block;border:0;width:min(360px,95vw);height:min(550px,92dvh)}
 .dodge52-window.animated iframe {width:min(620px,95vw);height:min(920px,92dvh)}
+.ship-it-window {border:0;padding:0;border-radius:12px;width:min(1440px,calc(100vw - 16px));max-width:none;max-height:94dvh;background:#05040c;color:#fff}
+.ship-it-window::backdrop {background:#10182b80}
+.ship-it-window header {box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;height:44px;padding:0 12px}
+.ship-it-window header button {border:1px solid #625d78;border-radius:6px;background:#201a35;color:inherit;padding:5px 10px;cursor:pointer}
+.ship-it-window iframe {display:block;width:100%;height:calc(94dvh - 44px);border:0}
 .cm-game-player:has(button){flex-wrap:wrap;white-space:normal;line-height:1.4}
 .cm-game-player button{display:block;margin-left:auto;text-decoration:underline}
 .cm-tower-watch{white-space:pre-line;width:min(320px,92vw);border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text);line-height:1.8}

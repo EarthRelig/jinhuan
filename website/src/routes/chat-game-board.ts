@@ -15,10 +15,11 @@ gameBoard.post(path,async c=>{
   sameOrigin(c)
   const gid=activityMessageId(c.req.param('gid')),user=needUser(c),db=c.env.DB
   const b=await boundedJson(c,1024)
-  if(b.game!==undefined&&b.game!=='ascent'&&b.game!=='dodge52')return fail(400,'未知游戏')
+  if(b.game!==undefined&&b.game!=='ascent'&&b.game!=='dodge52'&&b.game!=='ship-it')return fail(400,'未知游戏')
   // 老客户端的高塔标签为裸 UUID，新游戏按名称隔离心跳和退出序号。
-  const tab=(b.game==='dodge52'?'dodge52:':'')+activityRequestId(b.tab)
-  const summary=Array.isArray(b.summary)&&b.summary.length>=10&&b.summary.length<=90&&b.summary.every(x=>Number.isSafeInteger(x)&&x>=0&&x<=4294967295)?JSON.stringify(b.summary):null
+  const prefix=b.game==='dodge52'||b.game==='ship-it'?b.game+':':''
+  const tab=prefix+activityRequestId(b.tab)
+  const summary=!prefix&&Array.isArray(b.summary)&&b.summary.length>=10&&b.summary.length<=90&&b.summary.every(x=>Number.isSafeInteger(x)&&x>=0&&x<=4294967295)?JSON.stringify(b.summary):null
   const rev=b.revision
   if(typeof rev!=='number'||!Number.isSafeInteger(rev)||rev<1||typeof b.playing!=='boolean'||b.viewer!==user.id)
     return fail(400,'游戏状态无效')
@@ -46,7 +47,10 @@ gameBoard.get(path,async c=>{
     db.prepare(`SELECT host_name,guest_name,guest FROM abyss_roulette_live
       WHERE group_id=? AND status='playing' AND turn_deadline>unixepoch()
       ORDER BY created_at,id`).bind(gid),
-    db.prepare(`SELECT DISTINCT p.summary,p.tab LIKE 'dodge52:%' AS dodge,u.id,u.username,coalesce(nullif(u.nick,''),u.name) AS name
+    db.prepare(`SELECT DISTINCT
+      CASE WHEN p.tab LIKE 'dodge52:%' OR p.tab LIKE 'ship-it:%' THEN NULL ELSE p.summary END AS summary,
+      CASE WHEN p.tab LIKE 'dodge52:%' THEN '躲避52D' WHEN p.tab LIKE 'ship-it:%' THEN 'SHIP IT! 弹球' ELSE '草饲高塔' END AS game,
+      u.id,u.username,coalesce(nullif(u.nick,''),u.name) AS name
       FROM chat_ascent_presence p JOIN users u ON u.id=p.user_id
       JOIN chat_members cm ON cm.group_id=p.group_id AND cm.user_id=p.user_id
       WHERE p.group_id=? AND p.playing=1 AND p.expires_at>unixepoch() AND u.disabled=0 AND u.kind='user'
@@ -61,9 +65,9 @@ gameBoard.get(path,async c=>{
     db.prepare('SELECT deadline FROM abyss_roulette_probation WHERE group_id=? AND user_id=?').bind(gid,u.id)
   ])
   const playing=await Promise.all(players.results.map(async value=>{
-    const row=value as {id:number;username:string;name:string|null;dodge:number;summary:string|null}
+    const row=value as {id:number;username:string;name:string|null;game:string;summary:string|null}
     return {
-        name:await publicChatName(db,gid,row),game:row.dodge?'躲避52D':'草饲高塔',...(!row.dodge&&row.summary?{summary:JSON.parse(row.summary)}:{})
+        name:await publicChatName(db,gid,row),game:row.game,...(row.summary?{summary:JSON.parse(row.summary)}:{})
     }
   }))
   for(const row of tables.results as {host_name:string;guest:number|null;guest_name:string|null}[]){

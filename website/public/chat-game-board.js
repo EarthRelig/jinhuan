@@ -162,6 +162,38 @@ export function mountGameBoard({stage,h,api,gid,viewer,active,openTable,doc,sync
   }
 }
 
+export function openShipIt(doc,report){
+  const win=doc.defaultView
+  const title='SHIP IT! 弹球'
+  const dialog=doc.createElement('dialog')
+  dialog.className='ship-it-window'
+  dialog.setAttribute('aria-label',title)
+  const bar=doc.createElement('header')
+  bar.textContent=title
+  const close=doc.createElement('button')
+  close.type='button'
+  close.textContent='关闭'
+  close.onclick=()=>dialog.close()
+  bar.append(close)
+  const frame=doc.createElement('iframe')
+  frame.title=title
+  frame.src='/ship-it/index.html'
+  frame.onload=()=>{if(dialog.open)frame.focus()}
+  function receive(e){
+    if(dialog.open&&e.source===frame.contentWindow&&e.origin===win.location.origin&&e.data?.type==='ship-it'&&typeof e.data.playing==='boolean')
+      report(e.data.playing)
+  }
+  win.addEventListener('message',receive)
+  dialog.onclose=()=>{
+    win.removeEventListener('message',receive)
+    report(false)
+    dialog.remove()
+  }
+  dialog.append(bar,frame)
+  doc.body.append(dialog)
+  dialog.showModal()
+}
+
 export function openDodge52(doc,gid,report){
   const win=doc.defaultView
   gameWindow(doc,'dodge52','躲避52D',report,(dialog,minimize)=>{

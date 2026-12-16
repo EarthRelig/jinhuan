@@ -1,0 +1,841 @@
+{
+ "vo": {
+  "add_a_ball": [
+   "vo/add_a_ball_0.mp3",
+   "vo/add_a_ball_1.mp3"
+  ],
+  "again_good": [
+   "vo/again_good_0.mp3",
+   "vo/again_good_1.mp3",
+   "vo/again_good_2.mp3"
+  ],
+  "apology": [
+   "vo/apology_0.mp3",
+   "vo/apology_1.mp3",
+   "vo/apology_2.mp3",
+   "vo/apology_3.mp3",
+   "vo/apology_4.mp3",
+   "vo/apology_5.mp3",
+   "vo/apology_6.mp3",
+   "vo/apology_7.mp3"
+  ],
+  "attract": [
+   "vo/attract_0.mp3",
+   "vo/attract_1.mp3",
+   "vo/attract_2.mp3",
+   "vo/attract_3.mp3"
+  ],
+  "ball_saved": [
+   "",
+   "",
+   "vo/ball_saved_2.mp3",
+   "",
+   "vo/ball_saved_4.mp3",
+   "vo/ball_saved_5.mp3",
+   "vo/ball_saved_6.mp3",
+   "vo/ball_saved_7.mp3",
+   "vo/ball_saved_8.mp3",
+   "vo/ball_saved_9.mp3",
+   "vo/ball_saved_10.mp3",
+   "vo/ball_saved_11.mp3",
+   "vo/ball_saved_12.mp3",
+   "vo/ball_saved_13.mp3"
+  ],
+  "ball_start": [
+   "vo/ball_start_0.mp3",
+   "vo/ball_start_1.mp3",
+   "vo/ball_start_2.mp3"
+  ],
+  "bed_lit": [
+   "vo/bed_lit_0.mp3",
+   "vo/bed_lit_1.mp3"
+  ],
+  "bonus": [
+   "vo/bonus_0.mp3",
+   "",
+   "vo/bonus_2.mp3",
+   "vo/bonus_3.mp3"
+  ],
+  "boycott": [
+   "vo/boycott_0.mp3",
+   "vo/boycott_1.mp3",
+   "vo/boycott_2.mp3"
+  ],
+  "bumper": [
+   "",
+   "vo/bumper_1.mp3",
+   "vo/bumper_2.mp3",
+   "vo/bumper_3.mp3",
+   "",
+   "vo/bumper_5.mp3",
+   "vo/bumper_6.mp3",
+   "vo/bumper_7.mp3",
+   "vo/bumper_8.mp3",
+   "vo/bumper_9.mp3",
+   "vo/bumper_10.mp3",
+   "vo/bumper_11.mp3",
+   "vo/bumper_12.mp3",
+   "vo/bumper_13.mp3",
+   "vo/bumper_14.mp3"
+  ],
+  "chain_5": [
+   "vo/chain_5_0.mp3",
+   "vo/chain_5_1.mp3",
+   "vo/chain_5_2.mp3"
+  ],
+  "ci_balanced": [
+   "vo/ci_balanced_0.mp3"
+  ],
+  "ci_fact": [
+   "vo/ci_fact_0.mp3",
+   "vo/ci_fact_1.mp3",
+   "vo/ci_fact_2.mp3",
+   "vo/ci_fact_3.mp3",
+   "vo/ci_fact_4.mp3",
+   "vo/ci_fact_5.mp3",
+   "vo/ci_fact_6.mp3",
+   "vo/ci_fact_7.mp3",
+   "vo/ci_fact_8.mp3",
+   "vo/ci_fact_9.mp3",
+   "vo/ci_fact_10.mp3",
+   "vo/ci_fact_11.mp3"
+  ],
+  "combo": [
+   "vo/combo_0.mp3",
+   "vo/combo_1.mp3",
+   "vo/combo_2.mp3",
+   "vo/combo_3.mp3",
+   "vo/combo_4.mp3"
+  ],
+  "crawler": [
+   "vo/crawler_0.mp3",
+   "vo/crawler_1.mp3",
+   "vo/crawler_2.mp3"
+  ],
+  "cross_ship": [
+   "vo/cross_ship_0.mp3"
+  ],
+  "drain": [
+   "",
+   "vo/drain_1.mp3",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "vo/drain_8.mp3",
+   "",
+   "vo/drain_10.mp3",
+   "vo/drain_11.mp3",
+   "vo/drain_12.mp3",
+   "",
+   "vo/drain_14.mp3",
+   "vo/drain_15.mp3",
+   "",
+   "vo/drain_17.mp3",
+   "vo/drain_18.mp3",
+   "vo/drain_19.mp3",
+   "vo/drain_20.mp3",
+   "vo/drain_21.mp3",
+   "vo/drain_22.mp3",
+   "vo/drain_23.mp3",
+   "vo/drain_24.mp3",
+   "vo/drain_25.mp3",
+   "vo/drain_26.mp3",
+   "vo/drain_27.mp3",
+   "vo/drain_28.mp3",
+   "vo/drain_29.mp3",
+   "vo/drain_30.mp3",
+   "vo/drain_31.mp3",
+   "vo/drain_32.mp3",
+   "vo/drain_33.mp3",
+   "vo/drain_34.mp3"
+  ],
+  "extra_ball": [
+   "vo/extra_ball_0.mp3",
+   "",
+   "vo/extra_ball_2.mp3"
+  ],
+  "finale_auto": [
+   "vo/finale_auto_0.mp3"
+  ],
+  "fix_it": [
+   "vo/fix_it_0.mp3",
+   "vo/fix_it_1.mp3",
+   "vo/fix_it_2.mp3"
+  ],
+  "game_over": [
+   "",
+   "",
+   "",
+   "",
+   "vo/game_over_4.mp3",
+   "vo/game_over_5.mp3",
+   "vo/game_over_6.mp3",
+   "vo/game_over_7.mp3",
+   "vo/game_over_8.mp3",
+   "vo/game_over_9.mp3",
+   "vo/game_over_10.mp3",
+   "vo/game_over_11.mp3",
+   "vo/game_over_12.mp3",
+   "vo/game_over_13.mp3"
+  ],
+  "gta": [
+   "vo/gta_0.mp3",
+   "vo/gta_1.mp3",
+   "vo/gta_2.mp3",
+   "vo/gta_3.mp3"
+  ],
+  "hallucination": [
+   "vo/hallucination_0.mp3",
+   "vo/hallucination_1.mp3",
+   "vo/hallucination_2.mp3",
+   "vo/hallucination_3.mp3",
+   "vo/hallucination_4.mp3",
+   "vo/hallucination_5.mp3",
+   "vo/hallucination_6.mp3",
+   "vo/hallucination_7.mp3",
+   "vo/hallucination_8.mp3",
+   "vo/hallucination_9.mp3",
+   "vo/hallucination_10.mp3",
+   "vo/hallucination_11.mp3",
+   "vo/hallucination_12.mp3",
+   "vo/hallucination_13.mp3",
+   "vo/hallucination_14.mp3",
+   "vo/hallucination_15.mp3"
+  ],
+  "hammock": [
+   "vo/hammock_0.mp3",
+   "vo/hammock_1.mp3"
+  ],
+  "handmade": [
+   "vo/handmade_0.mp3",
+   "vo/handmade_1.mp3",
+   "vo/handmade_2.mp3",
+   "vo/handmade_3.mp3",
+   "vo/handmade_4.mp3",
+   "vo/handmade_5.mp3"
+  ],
+  "high_score": [
+   "vo/high_score_0.mp3",
+   "",
+   "vo/high_score_2.mp3",
+   "vo/high_score_3.mp3"
+  ],
+  "hurry": [
+   "vo/hurry_0.mp3"
+  ],
+  "jackpot": [
+   "vo/jackpot_0.mp3",
+   "vo/jackpot_1.mp3",
+   "",
+   "vo/jackpot_3.mp3",
+   "vo/jackpot_4.mp3",
+   "vo/jackpot_5.mp3",
+   "vo/jackpot_6.mp3",
+   "vo/jackpot_7.mp3"
+  ],
+  "jason_word": [
+   "vo/jason_word_0.mp3",
+   "vo/jason_word_1.mp3"
+  ],
+  "kickback": [
+   "vo/kickback_0.mp3",
+   "vo/kickback_1.mp3",
+   "vo/kickback_2.mp3"
+  ],
+  "laid_off": [
+   "vo/laid_off_0.mp3"
+  ],
+  "launch": [
+   "vo/launch_0.mp3",
+   "vo/launch_1.mp3",
+   "vo/launch_2.mp3",
+   "vo/launch_3.mp3"
+  ],
+  "list_done": [
+   "vo/list_done_0.mp3",
+   "vo/list_done_1.mp3",
+   "vo/list_done_2.mp3"
+  ],
+  "lock_1": [
+   "vo/lock_1_0.mp3",
+   "vo/lock_1_1.mp3"
+  ],
+  "lock_2": [
+   "vo/lock_2_0.mp3",
+   "vo/lock_2_1.mp3"
+  ],
+  "make_better": [
+   "vo/make_better_0.mp3",
+   "vo/make_better_1.mp3",
+   "vo/make_better_2.mp3"
+  ],
+  "mode_accept": [
+   "vo/mode_accept_0.mp3",
+   "vo/mode_accept_1.mp3"
+  ],
+  "mode_better": [
+   "vo/mode_better_0.mp3",
+   "vo/mode_better_1.mp3"
+  ],
+  "mode_credits": [
+   "vo/mode_credits_0.mp3",
+   "vo/mode_credits_1.mp3"
+  ],
+  "mode_deleted": [
+   "vo/mode_deleted_0.mp3",
+   "vo/mode_deleted_1.mp3"
+  ],
+  "mode_done": [
+   "",
+   "vo/mode_done_1.mp3",
+   "",
+   "",
+   "vo/mode_done_4.mp3",
+   "vo/mode_done_5.mp3",
+   "vo/mode_done_6.mp3",
+   "vo/mode_done_7.mp3",
+   "vo/mode_done_8.mp3",
+   "vo/mode_done_9.mp3",
+   "vo/mode_done_10.mp3",
+   "vo/mode_done_11.mp3",
+   "vo/mode_done_12.mp3"
+  ],
+  "mode_fail": [
+   "",
+   "",
+   "",
+   "vo/mode_fail_3.mp3",
+   "vo/mode_fail_4.mp3",
+   "vo/mode_fail_5.mp3",
+   "vo/mode_fail_6.mp3",
+   "vo/mode_fail_7.mp3",
+   "vo/mode_fail_8.mp3",
+   "vo/mode_fail_9.mp3",
+   "vo/mode_fail_10.mp3",
+   "vo/mode_fail_11.mp3"
+  ],
+  "mode_fixit": [
+   "vo/mode_fixit_0.mp3",
+   "vo/mode_fixit_1.mp3"
+  ],
+  "mode_jason": [
+   "vo/mode_jason_0.mp3",
+   "vo/mode_jason_1.mp3"
+  ],
+  "mode_localhost": [
+   "vo/mode_localhost_0.mp3",
+   "vo/mode_localhost_1.mp3"
+  ],
+  "model_alt": [
+   "vo/model_alt_0.mp3",
+   "vo/model_alt_1.mp3",
+   "vo/model_alt_2.mp3"
+  ],
+  "model_cheap": [
+   "vo/model_cheap_0.mp3",
+   "vo/model_cheap_1.mp3",
+   "vo/model_cheap_2.mp3"
+  ],
+  "model_good": [
+   "vo/model_good_0.mp3",
+   "vo/model_good_1.mp3",
+   "vo/model_good_2.mp3"
+  ],
+  "model_other": [
+   "vo/model_other_0.mp3"
+  ],
+  "model_pick": [
+   "vo/model_pick_0.mp3",
+   "vo/model_pick_1.mp3"
+  ],
+  "model_says": [
+   "vo/model_says_0.mp3",
+   "vo/model_says_1.mp3",
+   "vo/model_says_2.mp3",
+   "vo/model_says_3.mp3",
+   "vo/model_says_4.mp3",
+   "vo/model_says_5.mp3"
+  ],
+  "morning": [
+   "vo/morning_0.mp3",
+   "vo/morning_1.mp3",
+   "vo/morning_2.mp3",
+   "vo/morning_3.mp3"
+  ],
+  "multiball": [
+   "",
+   "",
+   "vo/multiball_2.mp3",
+   "vo/multiball_3.mp3",
+   "vo/multiball_4.mp3",
+   "vo/multiball_5.mp3"
+  ],
+  "mum_call": [
+   "vo/mum_call_0.mp3",
+   "vo/mum_call_1.mp3",
+   "vo/mum_call_2.mp3",
+   "vo/mum_call_3.mp3",
+   "vo/mum_call_4.mp3"
+  ],
+  "mystery": [
+   "vo/mystery_0.mp3",
+   "vo/mystery_1.mp3",
+   "vo/mystery_2.mp3"
+  ],
+  "news": [
+   "vo/news_0.mp3",
+   "vo/news_1.mp3",
+   "vo/news_2.mp3",
+   "vo/news_3.mp3",
+   "vo/news_4.mp3"
+  ],
+  "night": [
+   "vo/night_0.mp3",
+   "vo/night_1.mp3"
+  ],
+  "orbit": [
+   "",
+   "",
+   "",
+   "",
+   "vo/orbit_4.mp3",
+   "vo/orbit_5.mp3",
+   "vo/orbit_6.mp3",
+   "",
+   "vo/orbit_8.mp3",
+   "vo/orbit_9.mp3",
+   "vo/orbit_10.mp3",
+   "vo/orbit_11.mp3",
+   "vo/orbit_12.mp3",
+   "vo/orbit_13.mp3",
+   "vo/orbit_14.mp3",
+   "vo/orbit_15.mp3"
+  ],
+  "out_of_tokens": [
+   "vo/out_of_tokens_0.mp3",
+   "vo/out_of_tokens_1.mp3",
+   "vo/out_of_tokens_2.mp3"
+  ],
+  "outlane": [
+   "",
+   "",
+   "vo/outlane_2.mp3",
+   "vo/outlane_3.mp3",
+   "vo/outlane_4.mp3",
+   "vo/outlane_5.mp3",
+   "vo/outlane_6.mp3",
+   "vo/outlane_7.mp3",
+   "vo/outlane_8.mp3",
+   "vo/outlane_9.mp3",
+   "vo/outlane_10.mp3"
+  ],
+  "plan_upgraded": [
+   "vo/plan_upgraded_0.mp3",
+   "vo/plan_upgraded_1.mp3",
+   "vo/plan_upgraded_2.mp3"
+  ],
+  "pm_growth": [
+   "vo/pm_growth_0.mp3",
+   "vo/pm_growth_1.mp3",
+   "vo/pm_growth_2.mp3"
+  ],
+  "pm_rank": [
+   "vo/pm_rank_0.mp3",
+   "vo/pm_rank_1.mp3",
+   "vo/pm_rank_2.mp3",
+   "vo/pm_rank_3.mp3"
+  ],
+  "pm_rush": [
+   "vo/pm_rush_0.mp3",
+   "vo/pm_rush_1.mp3",
+   "vo/pm_rush_2.mp3"
+  ],
+  "pm_share": [
+   "vo/pm_share_0.mp3"
+  ],
+  "pm_users": [
+   "vo/pm_users_0.mp3",
+   "vo/pm_users_1.mp3",
+   "vo/pm_users_2.mp3"
+  ],
+  "pm_value": [
+   "vo/pm_value_0.mp3",
+   "vo/pm_value_1.mp3"
+  ],
+  "post_used": [
+   "vo/post_used_0.mp3",
+   "vo/post_used_1.mp3",
+   "vo/post_used_2.mp3"
+  ],
+  "prompt_idle": [
+   "vo/prompt_idle_0.mp3"
+  ],
+  "prompt_lit": [
+   "vo/prompt_lit_0.mp3",
+   "vo/prompt_lit_1.mp3"
+  ],
+  "prompt_open": [
+   "vo/prompt_open_0.mp3",
+   "vo/prompt_open_1.mp3"
+  ],
+  "prompt_typed": [
+   "vo/prompt_typed_0.mp3",
+   "vo/prompt_typed_1.mp3"
+  ],
+  "ramp": [
+   "",
+   "",
+   "vo/ramp_2.mp3",
+   "vo/ramp_3.mp3",
+   "vo/ramp_4.mp3",
+   "vo/ramp_5.mp3",
+   "vo/ramp_6.mp3",
+   "vo/ramp_7.mp3",
+   "vo/ramp_8.mp3",
+   "vo/ramp_9.mp3",
+   "vo/ramp_10.mp3",
+   "vo/ramp_11.mp3"
+  ],
+  "rank_1": [
+   "vo/rank_1_0.mp3",
+   "vo/rank_1_1.mp3"
+  ],
+  "rank_2": [
+   "vo/rank_2_0.mp3",
+   "vo/rank_2_1.mp3"
+  ],
+  "rank_3": [
+   "vo/rank_3_0.mp3",
+   "vo/rank_3_1.mp3"
+  ],
+  "rank_4": [
+   "vo/rank_4_0.mp3",
+   "vo/rank_4_1.mp3"
+  ],
+  "reviewer_ball": [
+   "vo/reviewer_ball_0.mp3",
+   "vo/reviewer_ball_1.mp3",
+   "vo/reviewer_ball_2.mp3",
+   "vo/reviewer_ball_3.mp3",
+   "vo/reviewer_ball_4.mp3",
+   "vo/reviewer_ball_5.mp3",
+   "vo/reviewer_ball_6.mp3",
+   "vo/reviewer_ball_7.mp3",
+   "vo/reviewer_ball_8.mp3",
+   "vo/reviewer_ball_9.mp3"
+  ],
+  "reviewer_read": [
+   "vo/reviewer_read_0.mp3"
+  ],
+  "reviewer_watch": [
+   "vo/reviewer_watch_0.mp3",
+   "vo/reviewer_watch_1.mp3",
+   "vo/reviewer_watch_2.mp3",
+   "vo/reviewer_watch_3.mp3",
+   "vo/reviewer_watch_4.mp3",
+   "vo/reviewer_watch_5.mp3",
+   "vo/reviewer_watch_6.mp3",
+   "vo/reviewer_watch_7.mp3",
+   "vo/reviewer_watch_8.mp3",
+   "vo/reviewer_watch_9.mp3",
+   "vo/reviewer_watch_10.mp3",
+   "vo/reviewer_watch_11.mp3",
+   "vo/reviewer_watch_12.mp3",
+   "vo/reviewer_watch_13.mp3",
+   "vo/reviewer_watch_14.mp3",
+   "vo/reviewer_watch_15.mp3",
+   "vo/reviewer_watch_16.mp3"
+  ],
+  "rush": [
+   "vo/rush_0.mp3",
+   "vo/rush_1.mp3"
+  ],
+  "scoop_ignored": [
+   "vo/scoop_ignored_0.mp3",
+   "",
+   "vo/scoop_ignored_2.mp3",
+   "vo/scoop_ignored_3.mp3",
+   "vo/scoop_ignored_4.mp3",
+   "vo/scoop_ignored_5.mp3",
+   "vo/scoop_ignored_6.mp3",
+   "vo/scoop_ignored_7.mp3",
+   "vo/scoop_ignored_8.mp3",
+   "vo/scoop_ignored_9.mp3",
+   "vo/scoop_ignored_10.mp3",
+   "vo/scoop_ignored_11.mp3"
+  ],
+  "ship_friday": [
+   "vo/ship_friday_0.mp3",
+   "vo/ship_friday_1.mp3"
+  ],
+  "ship_friday_over": [
+   "vo/ship_friday_over_0.mp3",
+   "vo/ship_friday_over_1.mp3"
+  ],
+  "ship_it": [
+   "vo/ship_it_0.mp3",
+   "vo/ship_it_1.mp3",
+   "vo/ship_it_2.mp3",
+   "vo/ship_it_3.mp3"
+  ],
+  "shoot_again": [
+   "vo/shoot_again_0.mp3",
+   "vo/shoot_again_1.mp3"
+  ],
+  "shot_broken": [
+   "vo/shot_broken_0.mp3"
+  ],
+  "shot_repaired": [
+   "vo/shot_repaired_0.mp3"
+  ],
+  "signup_lit": [
+   "vo/signup_lit_0.mp3",
+   "vo/signup_lit_1.mp3"
+  ],
+  "skill_shot": [
+   "",
+   "",
+   "vo/skill_shot_2.mp3",
+   "vo/skill_shot_3.mp3",
+   "vo/skill_shot_4.mp3"
+  ],
+  "soft_launch": [
+   "vo/soft_launch_0.mp3"
+  ],
+  "start": [
+   "vo/start_0.mp3",
+   "vo/start_1.mp3",
+   "vo/start_2.mp3",
+   "vo/start_3.mp3",
+   "vo/start_4.mp3"
+  ],
+  "super_jackpot": [
+   "vo/super_jackpot_0.mp3",
+   "vo/super_jackpot_1.mp3"
+  ],
+  "super_lit": [
+   "vo/super_lit_0.mp3",
+   "vo/super_lit_1.mp3"
+  ],
+  "tag_found": [
+   "vo/tag_found_0.mp3",
+   "vo/tag_found_1.mp3"
+  ],
+  "tag_hidden": [
+   "vo/tag_hidden_0.mp3"
+  ],
+  "tag_worn": [
+   "vo/tag_worn_0.mp3"
+  ],
+  "takeover": [
+   "vo/takeover_0.mp3",
+   "vo/takeover_1.mp3"
+  ],
+  "takeover_done": [
+   "vo/takeover_done_0.mp3",
+   "vo/takeover_done_1.mp3"
+  ],
+  "takeover_undo": [
+   "vo/takeover_undo_0.mp3",
+   "vo/takeover_undo_1.mp3"
+  ],
+  "tilt": [
+   "",
+   "",
+   "vo/tilt_2.mp3",
+   "vo/tilt_3.mp3"
+  ],
+  "tilt_warning": [
+   "",
+   "",
+   "vo/tilt_warning_2.mp3",
+   "vo/tilt_warning_3.mp3"
+  ],
+  "tokens_low": [
+   "vo/tokens_low_0.mp3"
+  ],
+  "ultra_over": [
+   "vo/ultra_over_0.mp3"
+  ],
+  "undo_failed": [
+   "vo/undo_failed_0.mp3",
+   "vo/undo_failed_1.mp3"
+  ],
+  "user": [
+   "vo/user_0.mp3",
+   "vo/user_1.mp3",
+   "vo/user_2.mp3"
+  ],
+  "user_back": [
+   "vo/user_back_0.mp3",
+   "vo/user_back_1.mp3"
+  ],
+  "user_back_lit": [
+   "vo/user_back_lit_0.mp3",
+   "vo/user_back_lit_1.mp3"
+  ],
+  "user_first": [
+   "vo/user_first_0.mp3",
+   "vo/user_first_1.mp3"
+  ],
+  "user_gone": [
+   "vo/user_gone_0.mp3",
+   "vo/user_gone_1.mp3"
+  ],
+  "user_left": [
+   "vo/user_left_0.mp3",
+   "vo/user_left_1.mp3"
+  ],
+  "user_lit": [
+   "vo/user_lit_0.mp3",
+   "vo/user_lit_1.mp3"
+  ],
+  "vibe_check": [
+   "vo/vibe_check_0.mp3",
+   "vo/vibe_check_1.mp3"
+  ],
+  "yes_all": [
+   "vo/yes_all_0.mp3",
+   "vo/yes_all_1.mp3",
+   "vo/yes_all_2.mp3",
+   "vo/yes_all_3.mp3"
+  ]
+ },
+ "sfx": {
+  "accept": [
+   "sfx/accept_0.mp3",
+   "sfx/accept_1.mp3"
+  ],
+  "ballSave": [
+   "sfx/ballSave_0.mp3"
+  ],
+  "bank": [
+   "sfx/bank_0.mp3"
+  ],
+  "bonus": [
+   "sfx/bonus_0.mp3"
+  ],
+  "bumper": [
+   "sfx/bumper_0.mp3",
+   "sfx/bumper_1.mp3",
+   "sfx/bumper_2.mp3"
+  ],
+  "combo": [
+   "sfx/combo_0.mp3"
+  ],
+  "drain": [
+   "sfx/drain_0.mp3"
+  ],
+  "drop": [
+   "sfx/drop_0.mp3"
+  ],
+  "eject": [
+   "sfx/eject_0.mp3"
+  ],
+  "extraBall": [
+   "sfx/extraBall_0.mp3"
+  ],
+  "flip": [
+   "sfx/flip_0.mp3"
+  ],
+  "gameOver": [
+   "sfx/gameOver_0.mp3"
+  ],
+  "hammock": [
+   "sfx/hammock_0.mp3",
+   "sfx/hammock_1.mp3"
+  ],
+  "highScore": [
+   "sfx/highScore_0.mp3"
+  ],
+  "jackpot": [
+   "sfx/jackpot_0.mp3"
+  ],
+  "kickback": [
+   "sfx/kickback_0.mp3"
+  ],
+  "lane": [
+   "sfx/lane_0.mp3"
+  ],
+  "modeDone": [
+   "sfx/modeDone_0.mp3"
+  ],
+  "modeFail": [
+   "sfx/modeFail_0.mp3"
+  ],
+  "modeStart": [
+   "sfx/modeStart_0.mp3"
+  ],
+  "morning": [
+   "sfx/morning_0.mp3",
+   "sfx/morning_1.mp3"
+  ],
+  "multiball": [
+   "sfx/multiball_0.mp3"
+  ],
+  "mystery": [
+   "sfx/mystery_0.mp3"
+  ],
+  "night": [
+   "sfx/night_0.mp3",
+   "sfx/night_1.mp3"
+  ],
+  "nudge": [
+   "sfx/nudge_0.mp3"
+  ],
+  "orbit": [
+   "sfx/orbit_0.mp3"
+  ],
+  "outlane": [
+   "sfx/outlane_0.mp3"
+  ],
+  "plunge": [
+   "sfx/plunge_0.mp3"
+  ],
+  "post": [
+   "sfx/post_0.mp3",
+   "sfx/post_1.mp3"
+  ],
+  "rampEnter": [
+   "sfx/rampEnter_0.mp3"
+  ],
+  "ramp": [
+   "sfx/ramp_0.mp3"
+  ],
+  "scoop": [
+   "sfx/scoop_0.mp3"
+  ],
+  "sling": [
+   "sfx/sling_0.mp3"
+  ],
+  "spin": [
+   "sfx/spin_0.mp3"
+  ],
+  "start": [
+   "sfx/start_0.mp3"
+  ],
+  "superJackpot": [
+   "sfx/superJackpot_0.mp3"
+  ],
+  "target": [
+   "sfx/target_0.mp3"
+  ],
+  "tilt": [
+   "sfx/tilt_0.mp3"
+  ],
+  "user": [
+   "sfx/user_0.mp3",
+   "sfx/user_1.mp3"
+  ]
+ },
+ "music": {
+  "attract": "music/attract.mp3",
+  "friday": "music/friday.mp3",
+  "main": "music/main.mp3",
+  "mode": "music/mode.mp3",
+  "multiball": "music/multiball.mp3"
+ }
+}

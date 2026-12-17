@@ -53,7 +53,7 @@ export function face(id,i,action,disabled=false,compare=false,cost,state,selecta
   const outcomes=inHand&&!disabled?forecast(state,i):[]
   const dice=c.checks?diceFace(c,outcomes,state):null
   const head=`<span class="card-head">
-    <span class="card-title"><b>${c.name}</b><span class="sigil ${color}">${symbol}</span></span>
+    <span class="card-title"><b>${c.name}</b><span class="sigil ${color}"${c.penalty?' role="img" aria-label="诅咒"':''}>${symbol}</span></span>
     <span class="cost${cost!=null&&cost!==c.cost?' reduced':''}">${cost??c.cost}</span>
   </span>`
   const compact=inHand&&dice&&['jackpot','allIn','coin','grandPrize','chipAll'].includes(c.type)&&outcomes.length

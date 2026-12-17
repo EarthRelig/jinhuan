@@ -2,7 +2,7 @@ import {card,forecast,incoming,intent,furyPower,sets,setCount,recipes,fusion,rel
 
 export function badge(c){
   if(c.pollution)return ['curse','☣ 污染']
-  if(c.penalty)return ['curse','☾ 诅咒']
+  if(c.penalty)return ['curse','☾']
   if(c.checks)return ['luck','⚄ 判定']
   if(c.exhaust&&c.tag==='能力')return ['skill','✦ 能力']
   if(c.template.includes('中毒'))return ['toxin','☠ 毒术']

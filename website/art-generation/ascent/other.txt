@@ -16,7 +16,7 @@
 20|An armored shoulder drives a single broad shield into an enemy's center mass, side view; the flat steel parallels a bright white impact arc. Terracotta arena with one field of cold steel, no spear.
 21|Macro still life of one short candle bending nearly horizontal in a draught; a tiny swordsman's silhouette exists just inside the flame as negative space. Empty gray alley bokeh, poppy-orange flame.
 22|A long boat breaks across pale river rocks after its crew jumps ashore; a small cooking cauldron floats upside down in the foreground. Sweeping horizontal composition, blue glacier water, pink dawn.
-23|Diagonal high view of a wooden scaffold folding like a snapped fan beneath a falling counterweight, red dust on black floorboards. Timber architecture as the main silhouette, no hammer.
+23|An entire plum-colored puppet theater facade tips backward like a literal set when its support ropes are snipped above the stage. Side-elevation silhouette against a solid bright mint stage; the stage floor is a clean curve, two taut black strings are the secondary shape. No weapons, hammers, bell, stones, crash sparks, or brown palette.
 24|At arm's length, a warrior's open hand above a cold-blue slab ignites with a sheet of orange flame fed by one stylized crimson thread leading from the forearm; flame-shaped central silhouette, black backdrop, no explicit injury.
 25|Macro of a curved obsidian blade drawn through a red silk strip in a forest clearing, separating it into two ribbons. Hard purple-black silhouette against snowy birches, no flesh or wound.
 26|A reflected magician in a rooftop rain puddle changes a red glove into a white glove as five origami moths fly out. Two deliberate hands only, silver drizzle and isolated color shapes, no stage or card fan.
@@ -73,7 +73,7 @@
 93|One hand offers its own reflection to a wide brass mouth in a white stone turnstile; reflected fingertips become an amber spark. Bleached hall, violet shadow. No flames, blood or coins.
 94|Astronomical view of a smoky red-black star eclipsing a pale ringed planet above a ruined greenhouse. Huge disc silhouette, cold silver ash and warm lavender. No figures.
 95|A white flock over dark cypress trees forms one conspicuously broken triangular pattern, headed toward a leaning moon. Top-heavy cream birds and solid olive sky, no writing or ritual tools.
-96|Seen from floor level, a child's empty bed is guarded by the impossible cage made by the enormous arch of its own shadow; pillow luminous cyan, surrounding red wool. No literal demon portrait.
+96|Straight overhead: a circular low bed with a crumpled hot-yellow blanket and a dark shadow forming a cage of harsh hard violet spiderlike bars across the pale floor. Interior dominated by its circular blanket, not a real creature. No blue, water, falling objects or ghost flame.
 97|Abandoned stone shoes chained together in the middle of a narrow precarious beam crossing whitewater, extreme side view. Cold blue, orange rust on one clearly shaped diagonal chain.
 98|A lit room with one magnificent gold pear locked in a bell jar and a dozen dim spectral hands reaching up outside the glass. Dark moss, intense golden pear. No coins or masks.
 99|A white oven arch spits its fire backward into a dark chimney and splits the tile apron; one compact inverse flame. Brick red and pale aqua smoke, no figure, no glass.
@@ -111,7 +111,7 @@
 242|Camera behind a white horse as the rider twists and throws a backwards thrust underneath their cloak, diagonal body pose in a vivid grassy orange-and-green orchard. No frontal formation.
 243|A tilted ivory flag being pulled under shelter by an iron guard in heavy hail. End of banner spans screen like a sail, blue-white field and bold cherry accent. No large shield foreground.
 244|One huge square-headed battering ram hangs from an overhead frame and breaches a red brick arch, viewed head-on from inside. Dark oak silhouette, warm white daylight. Unlike doors in succession: one compact blue-gray ram, no gold.
-245|A quartermaster in a pink apron inspecting a long rack of perfectly stacked empty helmets at dawn. Oblique cyan window lighting and one bold row of objects, no map or battle.
+245|A colorful quartermaster in a lilac apron perched on a tall library ladder carrying a huge square stack of tightly folded mustard bedrolls for the troops. Cropped at the sides by the sliding shelves, bold blocks of yellow and lavender. No helmets, swords, soldiers or metal imagery.
 246|A row of huge white bridge piers snarls one mass of raging golden water, an intact bright knot of stillness reflected behind. Side-on cross-section view, no traditional fortress skyline.
 247|An avalanche of dozens of steel helmets surges down a narrow navy city street, no soldiers visible. Dense metallic cascading spiral, singular mass rather than a wave of paper.
 248|Extreme closeup of a cobalt spearpoint both cutting through and reflecting a single white ray. Almost abstract narrow horizon with a lightning-sharp triangle, tan battlefield blur.
@@ -179,7 +179,7 @@
 410|A close white fence of interlocking rib shapes rises out of cool clay in perspective, one dashed line of pale green light joins its sections. Dusty pink background. No shields or conventional masonry.
 411|Looking up from inside a clean ceremonial pit, an ivory mask is lowered in one pale sling over a blazing coral doorway while a tiny spirit shoots upward. No coffin, bodies, or blood.
 412|Ivory paper disks with square holes blow across a dark blue roof, two bloom into luminous moths. Straight-down geometric shadows, small ochre lamps. No metal tokens or gaming imagery.
-413|A patrol seen only as three warm pinpoints through angular, sharply limited searchlight beams across dark green wet rooftops. Wide scale night scene, distant people; no mass of ghosts.
+413|Worm’s-eye view from street height of a massive red paper lantern on a pole borne by a lone night guard crossing a white-walled alley; a straight white searchlight cuts behind the lantern, whose glow dominates the vermilion and ochre palette. No musical instruments, bones, water, green pools or aerial viewpoint.
 414|A pale choir of birds nestles around the resting hand of a statue while a green ray illuminates a healing sprig. Sunwashed pearl colors, horizontal bench shape. No instrument or literal undead.
 415|Looking up a busy festival street at night with a tall procession of varied translucent parade puppets: silk fish, lantern foxes and one vast crooked face, not human skeletal figures. Scarlet and jade streetlight.
 416|A single suspended cobalt glass lantern projects a huge angular pale apparition onto an ice wall. Near-monochrome blues with one apricot wick, vertical projection dominant. No street lamps or other props.

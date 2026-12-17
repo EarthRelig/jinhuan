@@ -11,6 +11,8 @@ for(const id of ids)option(picker,id,card(id).name)
 for(const [id,label] of [['all','全部'],['public','公共'],...roles.map(role=>[role.id,role.name]),['pollution','污染']])option(jobPicker,id,label)
 for(const school of new Set(ids.map(id=>card(id).school)))option(schoolPicker,school,school)
 option(schoolPicker,'checks','含判定')
+const schoolLink=new URLSearchParams(location.search).get('school')
+if([...schoolPicker.options].some(item=>item.value===schoolLink))schoolPicker.value=schoolLink
 picker.value=1
 
 function attach(host){

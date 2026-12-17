@@ -119,6 +119,7 @@ for(const id of generatedArtIds){
   if(id<600)assert.equal(cardIllustration(id+100),sample)
 }
 assert.equal(fingerprints.size,artIds.length,'each card must have its own image')
+assert.doesNotMatch(face(96,0,null),/>[^<]*诅咒[^<]*<\/span>/)
 const frameStyle=readFileSync(new URL('../public/ascent/style.css',import.meta.url),'utf8')
 const frames=['basic','common','uncommon','rare','legend','curse']
 for(const frame of frames){

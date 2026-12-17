@@ -113,7 +113,7 @@ assert.equal(artRows.length,artIds.length)
 assert.equal(new Set(artRows.map(row=>row[0])).size,artIds.length)
 for(const id of [1,24,32]){
   const sample=cardIllustration(card(id),id)
-  assert.match(sample,new RegExp(`/painted/${id}\\.webp`))
+  assert.match(sample,new RegExp(`/painted/${id}-v2\\.webp`))
   assert.equal(cardIllustration(card(id+100),id+100),sample)
 }
 const artSet=new Set()

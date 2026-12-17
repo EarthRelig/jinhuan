@@ -41,7 +41,7 @@ export function cardIllustration(card,id){
   const base=baseId(id)
   const name=card.name.replace(/⁺$/,'')
   if(colorStudies.get(base)===name){
-    const url=new URL(`./painted/${base}.webp`,import.meta.url)
+    const url=new URL(`./painted/${base}-v2.webp`,import.meta.url)
     return `<span class="engraving painted-card" aria-hidden="true"><img src="${url.href}" width="640" height="404" alt="" draggable="false" decoding="async"></span>`
   }
   const art=paintedPlate(base,name)

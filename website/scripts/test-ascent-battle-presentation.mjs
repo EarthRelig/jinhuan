@@ -39,6 +39,8 @@ const names=tape=>tape.events.map(e=>e.type)
   assert.ok(names(tape).indexOf('roll')<names(tape).indexOf('impact'))
   const turn=perform(run,'end')
   assert.ok(names(turn).includes('draw'))
+  assert.ok(names(turn).includes('enemyTurn'))
+  assert.ok(names(turn).indexOf('enemyTurn')<names(turn).indexOf('turn'))
   assert.ok(names(turn).indexOf('turn')<names(turn).indexOf('draw'))
 }
 {

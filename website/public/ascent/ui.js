@@ -1,5 +1,5 @@
 import {selector,challengeInfo,risk,records} from './journey.js'
-import {dayOf,daily,rooms,modifiers,traits,goldFor,chapterHeal,inversions} from './ascension.js'
+import {dayOf,daily,rooms,modifiers,traits,goldFor,chapterHeal,inversions,isAttack} from './ascension.js'
 import {colors,awakenings,materials,stanceNames,spirits,gifts} from './careers.js'
 import {die,diceFace,badge,prediction,effects,workshop,suitList} from './tactics.js'
 import {keepers,keeperOf,chapter,chapters} from './keepers.js'
@@ -10,6 +10,7 @@ import {burstDamage,debtCost,forecast,paths,canExchange,eventCard,drainGain,limi
 
 import {captureBattle} from './combat-events.js'
 import {playBattlePresentation,presentationLabels} from './battle-view.js'
+import {bindBattleHand} from './battle-hand.js'
 import {gameWindow} from '../game-window.js'
 export function openAscent(doc,uid,onPlaying,challenge) {
   gameWindow(doc,'ascent','草饲高塔',onPlaying,(dialog,minimize)=>{
@@ -27,6 +28,7 @@ const hints={thief:'以最大生命换取异职稀有牌，或用诅咒换取天
 const icons={thief:'✧',fight:'♠',elite:'♣',boss:'♛',shop:'♦',rest:'♥',event:'?'}
 const button=(a,name,i=0,cls='',disabled=false)=>`<button type="button" class="${cls}" data-act="${a}" data-i="${i}" ${disabled?'disabled':''}>${name}</button>`
 const title=(tag,name,line)=>`<div class="title"><small>${tag}</small><h2>${name}</h2><p>${line}</p></div>`
+const attribute=text=>String(text).replace(/[&<">]/g,ch=>({'&':'&amp;','<':'&lt;','"':'&quot;','>':'&gt;'}[ch]))
 function rankLabel(tier){
   return `<span class="rank">${tier}</span>`
 }
@@ -59,6 +61,13 @@ function face(id,i,action,disabled=false,compare=false,cost,state) {
   const edge=`<i class="origin" style="--job-primary:${primary};--job-secondary:${secondary}" aria-hidden="true"></i>`
   const copy=head+cardIllustration(c,id,color)+body+rankLabel(c.rarity)+edge
   const cls='card tier-'+c.rarity+(c.checks?' fate':'')
+  if(inHand){
+    const offense=isAttack(c)||outcomes.some(x=>x.hit||x.armor||x.poison)||/中毒|易伤|虚弱|敌人跳过/.test(c.template)
+    const fan=Math.max(-3,Math.min(3,i-(f.hand.length-1)/2))
+    const exhausted=cost==='X'?!f.energy:f.energy<cost
+    return `<button type="button" class="${cls}" data-act="play" data-i="${i}" data-aim="${offense?'enemy':'hero'}"
+      data-rule="${attribute(c.text)}" data-low-energy="${exhausted}" style="--card-angle:${fan*1.65}deg;--card-rise:${Math.abs(fan)*2}px" ${disabled?'disabled':''}>${copy}</button>`
+  }
   return action?button(action,copy,i,cls,disabled):`<span class="${cls}">${copy}</span>`
 }
 const list=(ids,fn)=>'<div class="cards">'+ids.map(fn).join('')+'</div>'
@@ -193,8 +202,18 @@ function energyMeter(f){
   return `<div class="resources"><b class="gold">能量 ${f.energy}</b>
     <span class="energy-meter" role="meter" aria-label="剩余能量" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${f.energy}">${segments}</span></div>`
 }
+function battleSupplies(s){
+  const ward=s.fight?.sealed
+  const items=s.items.map(id=>`<li${id===ward?' class="sealed"':''}><b>${relics[id][0]}</b>${id===ward?'（封印）':''}<br>${relics[id][1]}</li>`).join('')
+  const tokens=s.trophies.map(id=>`<li><b>${keepers[id].item}</b><br>${keepers[id].boon}</li>`).join('')
+  return `<section class="battle-supplies" aria-label="本局资源">
+    <b>${roleOf(s).name}</b><span>第 ${s.floor} 层</span><span>${s.daily?'每日 · ':''}升格 ${s.level||0}${s.inverse?' · 逆位':''}</span><span class="gold">金币 ${s.cash}</span>
+    <span>${s.practice?'试战':'封印 '+s.seals+'/2'}</span>
+    <details><summary>遗物 ${s.items.length}${s.trophies.length?' · 信物 '+s.trophies.length:''}</summary><ul>${items+tokens||'<li>尚无遗物。</li>'}</ul></details>
+  </section>`
+}
 function battle(s,illustrated){
-  const stage=illustrated?battleStage(s):''
+  const stage=illustrated?battleSupplies(s)+battleStage(s):''
   if(s.fight.bet)return stage+title('庄家邀约','押一把？','五成赢 2 能量，失败扣 6 生命。当前金币 '+s.cash+'，生命 '+s.hp)+button('bet','接受')+button('bet','拒绝 · 敌人 +8 甲',1)+button('bet','支付 15 金币',2,'',s.cash<15)
   if(s.fight.pledge?.length)return stage+title('终局庄家','收债','选一件遗物，暂时封印两个回合。')+s.fight.pledge.map((id,i)=>button('seal',relics[id][0]+' · '+relics[id][1],i,'choice')).join('')
   const f=s.fight,{action,damage,victory,lost,revived}=endPreview(s)
@@ -220,22 +239,32 @@ function battle(s,illustrated){
     <details class="ledger"><summary>本回合计数与触发记录</summary>已出 ${f.used} 张 · 攻击 ${f.attacks} 次 · 弃牌 ${f.dropped} 张 · 累计洗牌 ${f.shuffles||0} 次 · 牌组诅咒 ${hexCount(s)} · 被动施毒 ${f.passiveDebt||0}/${limits.passiveDebt} · 幸运毒印 ${f.fortuneProcs||0}/3</details>
     ${professionPanel(s)}${wager(s)}
     ${f.healed||f.block>=limits.block||f.paid>=7?'<p class="gold">本回合还可治疗 '+healRoom(f)+' · 本场剩余治疗 '+((f.healLimit??limits.heal)-(f.healed||0))+' · 护甲 '+f.block+'/'+limits.block+' · 已耗能量 '+(f.paid||0)+'/'+limits.energy+'</p>':''}
-    <p class="sub">牌面 → 实际 · ↑ 增加，↓ 减少 · 点击出牌　抽牌堆 ${f.pile.length} / 弃牌堆 ${f.discard.length}　洗牌 ${f.turnShuffles||0}/2</p>
+    ${!illustrated?`<p class="sub">牌面 → 实际 · ↑ 增加，↓ 减少 · 点击出牌　抽牌堆 ${f.pile.length} / 弃牌堆 ${f.discard.length}　洗牌 ${f.turnShuffles||0}/2</p>`:''}
     ${!illustrated&&s.items.includes(21)&&f.sealed!==21?'<p class="sub">义眼 · '+(f.pile.slice(-3).reverse().map(id=>card(id).name).join(' → ')||'抽牌堆已空')+'</p>':''}
     ${curses.length?'<p class="malice">已附身 · 回合末反噬'+curses.map(c=>'<br>'+c.name+' · '+c.penalty).join('')+'</p>':''}
     ${f.used>=16?'<p>本回合已出 '+f.used+' / 24 张牌。</p>':''}
-    ${playableNow?'':'<p class="gold">暂无可用手牌，请结束回合。</p>'}
+    ${!playableNow&&!illustrated?'<p class="gold">暂无可用手牌，请结束回合。</p>':''}
     ${f.id===12?'<p>52D 在回合末生命不超过一半时进入狂怒，之后进攻 +4。</p>':''}`
   if(!illustrated)return challengeInfo(s)+measures+info+hand
   const total=Math.max(3,f.energy+(f.paid||0))
   const orbs=Array.from({length:total},(_,i)=>`<i class="${i<f.energy?'lit':''}"></i>`).join('')
+  const pile=(kind,label,ids)=>{
+    const counts=new Map()
+    for(const id of ids)counts.set(id,(counts.get(id)||0)+1)
+    const list=[...counts].sort(([id],[other])=>id-other).map(([id,n])=>`<li>${card(id).name}${n>1?' ×'+n:''}</li>`)
+    const peek=kind==='draw'&&s.items.includes(21)&&f.sealed!==21?'<li class="gold">义眼 · '+(ids.slice(-3).reverse().map(id=>card(id).name).join(' → ')||'牌堆已空')+'</li>':''
+    return `<details class="battle-stack"><summary class="battle-pile" data-pile="${kind}"><i></i>${label} <b data-battle-count="${kind}">${ids.length}</b></summary>
+      <ul aria-label="${label}堆">${peek}${list.join('')||'<li>空</li>'}</ul></details>`
+  }
   return `${stage}<section class="battle-table" aria-label="出牌区">
-    <div class="battle-table-bar"><span class="battle-pile" data-pile="draw"><i></i>抽牌 <b data-battle-count="draw">${f.pile.length}</b></span>
-    <span class="battle-orb-group"><span>能量 <b data-battle-count="energy">${f.energy}</b></span><span class="battle-orbs" aria-hidden="true">${orbs}</span></span>
-    <span class="battle-pile" data-pile="discard"><i></i>弃牌 <b data-battle-count="discard">${f.discard.length}</b></span>
-    ${button('end','结束回合',0,'primary')}
-    </div><div class="battle-hand" tabindex="0" aria-label="手牌，可横向滚动">${hand}</div>
-    <div class="battle-details">${challengeInfo(s)}<p class="battle-forecast">${forecast}</p>${effects(s,false)}${effects(s,true)}${info}</div>
+    <p class="hand-tip"><span>拖到战场或点击出牌</span><span>点牌出牌，长按查看效果</span></p>
+    <div class="battle-hand" tabindex="0" aria-label="手牌，可横向滚动">${hand}</div>
+    <div class="battle-table-bar">${pile('draw','抽牌',f.pile)}
+    <span class="battle-orb-group${f.energy?'':' empty'}"><span>能量 <b data-battle-count="energy">${f.energy}</b></span><span class="battle-orbs" aria-hidden="true">${orbs}</span></span>
+    ${pile('discard','弃牌',f.discard)}
+    ${button('end','结束回合',0,playableNow?'battle-end':'battle-end ready')}
+    </div>
+    <div class="battle-details"><p class="battle-forecast">${forecast}</p>${challengeInfo(s)}${effects(s,false)}${effects(s,true)}${info}</div>
   </section>`
 }
 function merchandise({kind,id}){
@@ -406,6 +435,7 @@ export function mount(host,uid,close,onPlaying,challenge) {
   css.rel='stylesheet';css.href=new URL('./style.css',import.meta.url).href
   const panel=doc.createElement('article')
   root.append(css,panel)
+  const disposeHand=bindBattleHand(panel)
   const scope=onPlaying?.group??'local'
   const legacyKey='52dmeme.ascent.1.'+uid
   const displayKey=legacyKey+'.display'
@@ -526,6 +556,7 @@ export function mount(host,uid,close,onPlaying,challenge) {
   }
   function render(){
     if(disposed||sceneAnimation)return
+    panel.classList.remove('in-battle')
     panel.classList.toggle('illustrated',illustrated)
     const previousHand=panel.querySelector('.battle-hand')?.scrollLeft||0
     const activeHand=root.activeElement?.closest('.battle-hand button[data-act="play"]')
@@ -578,6 +609,7 @@ export function mount(host,uid,close,onPlaying,challenge) {
       help?rules:scene(s,illustrated)
     const showMap=illustrated&&s.phase==='route'&&!view
     const showBattle=illustrated&&s.phase==='battle'&&!view
+    panel.classList.toggle('in-battle',showBattle)
     panel.innerHTML=`<header><div><small>52D MEME　 /　${illustrated?'动画版':'文字版'}</small><h1>草饲高塔 <em>${s.practice?'图鉴试战':chapters[chapter(s.floor)]}</em></h1></div>
       <nav>${button('deck','牌组 '+s.deck.length)}${button('help','规则')}${s.practice?button('return','结束试战'):button('codex','名录')+button('home','主菜单')}${modeButton(illustrated)}${illustrated?motionControls():''}${windowButtons(close)}</nav></header>
       <section class="status"><b class="gold">${s.daily?'每日 · ':''}升格 ${s.level||0}${s.inverse?' · 逆位':''}</b>${Number.isInteger(s.initialSeed)?`<span>种子 ${s.initialSeed}</span>`:''}<b>${role.name}${s.awake?' · '+s.awake:''}</b><b class="red">生命 ${s.hp} / ${s.max}</b>${goldLabel('金币 '+s.cash)}${s.practice?'试战 · 不存档':'<b>封印 '+s.seals+'/2</b>'}<span class="${saved?'':'warning'}">${s.practice?'':saved?'已保存至本机':'无法保存，退出会丢失进度'}</span></section>
@@ -609,6 +641,7 @@ export function mount(host,uid,close,onPlaying,challenge) {
   panel.addEventListener('pointerdown',e=>{
     clearTimeout(hold)
     inspected=false
+    if(illustrated&&e.target.closest('.battle-hand'))return
     const target=e.target.closest('.card')?.querySelector('.roll-body[title],.prediction[title]')
     if(!target?.title||e.pointerType==='mouse')return
     hold=setTimeout(()=>{
@@ -801,5 +834,5 @@ export function mount(host,uid,close,onPlaying,challenge) {
   })
   render()
   sync()
-  return ()=>{disposed=true;clearTimeout(hold);sceneAnimation?.abort();void audio?.close().catch(()=>{})}
+  return ()=>{disposed=true;clearTimeout(hold);disposeHand();sceneAnimation?.abort();void audio?.close().catch(()=>{})}
 }

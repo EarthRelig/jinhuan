@@ -947,6 +947,7 @@ function end(s,preview){
   }
   const action=intent(s)
   if(preview)preview.action=action
+  battleEvent(s,'enemyTurn')
   if(hasTrait(f,'倒悬')&&f.turn%3===0){
     const change=Math.min(15,f.armor)-Math.min(15,f.block)
     f.block=Math.min(limits.block,f.block+change);f.armor-=change

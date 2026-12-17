@@ -1,0 +1,108 @@
+// Hand inspection and pointing reuse the same play button as clicks and keyboard input.
+export function bindBattleHand(panel){
+  const doc=panel.ownerDocument
+  const cardAt=target=>target?.closest?.('.illustrated .battle-hand .card')
+  let preview,held,drag,press,cancelClick=false
+  const clearPreview=()=>{preview?.remove();preview=null}
+  function inspect(card){
+    clearPreview()
+    if(!card||drag||!card.isConnected||panel.hasAttribute('data-resolving'))return
+    const source=card.getBoundingClientRect()
+    preview=doc.createElement('aside')
+    preview.className='hand-preview'
+    preview.setAttribute('aria-hidden','true')
+    const name=doc.createElement('b')
+    name.textContent=card.querySelector('.card-title b').textContent
+    const text=doc.createElement('p')
+    const math=card.querySelector('.roll-body[title],.prediction[title]')?.title
+    text.textContent=math?.includes(card.dataset.rule)?math:[card.dataset.rule,math].filter(Boolean).join('\n')
+    preview.append(name,text)
+    panel.append(preview)
+    const bounds=preview.getBoundingClientRect()
+    const win=doc.defaultView
+    const center=Math.max(bounds.width/2+7,Math.min(win.innerWidth-bounds.width/2-7,source.left+source.width/2))
+    preview.style.left=center+'px'
+    preview.style.top=Math.max(8,source.top-bounds.height-9)+'px'
+  }
+  function cancelDrag(){
+    clearTimeout(held)
+    if(drag){
+      drag.ghost.remove()
+      drag.card.classList.remove('hand-dragging')
+      drag.arena.querySelector('.aimed-at')?.classList.remove('aimed-at')
+      delete drag.arena.dataset.aim
+      drag=null
+    }
+    press=null
+  }
+  function point(x,y){
+    const {arena,card,ghost,bounds}=drag
+    const at=arena.getBoundingClientRect()
+    const wantsEnemy=card.dataset.aim==='enemy'
+    const inside=x>=at.left&&x<=at.right&&y>=at.top&&y<=at.bottom
+    const valid=inside&&(!wantsEnemy||x>=at.left+at.width*.5)
+    const actor=arena.querySelector(wantsEnemy?'.arena-unit.enemy':'.arena-unit.hero')
+    actor?.classList.toggle('aimed-at',valid)
+    arena.dataset.aim=valid?(wantsEnemy?'enemy':'hero'):'waiting'
+    if(wantsEnemy){
+      const dx=x-(bounds.x+bounds.width/2),dy=y-(bounds.y+bounds.height/2)
+      ghost.style.width=Math.hypot(dx,dy)+'px'
+      ghost.style.transform=`translate(${bounds.x+bounds.width/2}px,${bounds.y+bounds.height/2}px) rotate(${Math.atan2(dy,dx)}rad)`
+    }else ghost.style.transform=`translate(${x-33}px,${y-42}px)`
+    return valid
+  }
+  function down(e){
+    cancelClick=false
+    const card=cardAt(e.target)
+    if(!card||!e.isPrimary||e.button!==0||panel.hasAttribute('data-resolving'))return
+    const arena=panel.querySelector('.ascent-arena')
+    if(!arena)return
+    press={card,arena,pointer:e.pointerId,x:e.clientX,y:e.clientY,touch:e.pointerType==='touch'}
+    if(press.touch)held=setTimeout(()=>{cancelClick=true;inspect(card)},440)
+  }
+  function move(e){
+    if(!press||e.pointerId!==press.pointer)return
+    if(!drag&&Math.hypot(e.clientX-press.x,e.clientY-press.y)<8)return
+    clearTimeout(held);clearPreview()
+    if(press.touch||press.card.disabled)return
+    if(!drag){
+      const {card,arena}=press
+      const ghost=doc.createElement('div')
+      const wantsEnemy=card.dataset.aim==='enemy'
+      const bounds=card.getBoundingClientRect()
+      ghost.className=wantsEnemy?'hand-arrow':'hand-ghost'
+      if(!wantsEnemy)ghost.textContent=card.querySelector('.card-title b').textContent
+      ghost.setAttribute('aria-hidden','true')
+      panel.append(ghost)
+      card.classList.add('hand-dragging')
+      drag={card,arena,ghost,bounds}
+      cancelClick=true
+      panel.setPointerCapture(e.pointerId)
+    }
+    e.preventDefault()
+    point(e.clientX,e.clientY)
+  }
+  function up(e){
+    if(e.pointerId!==press?.pointer)return
+    const use=drag&&point(e.clientX,e.clientY)?drag.card:null
+    cancelDrag()
+    if(use?.isConnected&&!use.disabled){
+      clearPreview()
+      use.click()
+    }
+  }
+  function click(e){
+    if(cancelClick&&e.isTrusted&&(e.pointerType||e.detail||e.sourceCapabilities?.firesTouchEvents)){
+      cancelClick=false
+      e.preventDefault();e.stopImmediatePropagation()
+    }else clearPreview()
+  }
+  const key=e=>{if(e.key==='Escape'&&(drag||preview)){e.preventDefault();e.stopPropagation();cancelDrag();clearPreview()}}
+  const beginInspect=e=>{if(e.pointerType==='mouse'&&cardAt(e.target)!==cardAt(e.relatedTarget))inspect(cardAt(e.target))}
+  const endInspect=e=>{if(e.pointerType==='mouse'&&cardAt(e.target)!==cardAt(e.relatedTarget))clearPreview()}
+  const focus=e=>{if(e.target.matches(':focus-visible'))inspect(cardAt(e.target))}
+  const events=[['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',cancelDrag],['lostpointercapture',cancelDrag],
+    ['pointerover',beginInspect],['pointerout',endInspect],['focusin',focus],['focusout',clearPreview],['keydown',key],['click',click,true]]
+  for(const [type,handler,capture] of events)panel.addEventListener(type,handler,capture)
+  return ()=>{cancelDrag();clearPreview();for(const [type,handler,capture] of events)panel.removeEventListener(type,handler,capture)}
+}

@@ -92,6 +92,7 @@ function renderState(stage,run,state){
     const count=Math.max(3,state.paid+state.energy)
     if(orbs.childElementCount!==count)orbs.innerHTML='<i></i>'.repeat(count)
     for(const [i,orb] of [...orbs.children].entries())orb.classList.toggle('lit',i<state.energy)
+    orbs.parentElement.classList.toggle('empty',!state.energy)
   }
 }
 const motions={
@@ -146,6 +147,7 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
   const initial=tape.start||tape.events[0]?.state
   if(!stage||!initial||signal.aborted)return Promise.resolve()
   const layer=stage.querySelector('.battle-overlay'),ticker=stage.querySelector('[data-ticker]')
+  const table=stage.closest('main'),endButton=table.querySelector('[data-act="end"]')
   const hero=stage.querySelector('.arena-unit.hero'),enemy=stage.querySelector('.arena-unit.enemy')
   const animated=new Set()
   let showing=initial,played=null
@@ -168,18 +170,26 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
   }
   function show(state){renderState(stage,run,state);showing=state}
   function showDelta(state){
-    const changes=delta(showing,state),resources=trayDelta(showing,state)
+    const changes=delta(showing,state),resources=trayDelta(showing,state),priorEnergy=showing.energy
     show(state)
     for(const {side,change,kind} of changes){
       void popup(`${side} ${kind==='甲'?'shield':kind==='中毒'?'toxin':change>0?'healing':'damage'}`,`${change>0?'+':'−'}${Math.abs(change)} ${kind}`)
       if(change>0&&kind==='甲')ward(side)
     }
     if(resources.length)void popup('resource',resources.map(([,text])=>text).join(' · '))
+    if(state.energy!==priorEnergy){
+      const energy=table.querySelector('.battle-orb-group')
+      void animate(energy,[{filter:'brightness(1.8)',scale:1.08},{filter:'none',scale:1}],200)
+    }
     return changes
+  }
+  function turnCaption(text){
+    ticker.textContent=text
+    if(endButton)endButton.textContent=text
   }
   function pileFlight(type,count,ids){
     const draw=['draw','retrieve'].includes(type)
-    const tray=stage.closest('main')
+    const tray=table
     const stageBounds=stage.getBoundingClientRect()
     const deck=tray.querySelector('[data-pile="draw"]')?.getBoundingClientRect()
     const discard=tray.querySelector('[data-pile="discard"]')?.getBoundingClientRect()
@@ -219,10 +229,17 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
       case 'play':ticker.textContent=`打出 · ${card(detail.id).name}`;sound?.('card');showDelta(state);await cardFlight(detail.id);break
       case 'resolve':case 'exhaust':{
         showDelta(state)
-        if(played){const card=played;played=null;await animate(card,[{opacity:1},{opacity:0,transform:type==='exhaust'?'translateY(-30%) scale(.65)':'translate(62%, 37%) scale(.28) rotate(17deg)'}],120,true)}
+        if(played){
+          const flight=played;played=null
+          const from=flight.getBoundingClientRect(),discard=table.querySelector('[data-pile="discard"]')?.getBoundingClientRect()
+          const dx=discard?discard.left+discard.width/2-(from.left+from.width/2):from.width*.62
+          const dy=discard?discard.top-(from.top+from.height/2):from.height*.37
+          await animate(flight,[{opacity:1},{opacity:0,transform:type==='exhaust'?'translateY(-30%) scale(.65)':`translate(${dx}px,${dy}px) scale(.28) rotate(17deg)`}],155,true)
+        }
         if(type==='exhaust')ticker.textContent='消耗 · 本场移除'
         break
       }
+      case 'enemyTurn':turnCaption('敌方回合');await popup('turn enemy-turn','敌方回合',undefined,275);break
       case 'attack':ticker.textContent=`敌人进攻 · ${detail.amount}`;show(state);sound?.('swing');await animate(enemy,motions.foeLunge,190);break
       case 'impact':case 'retaliate':{
         const strike=detail.side==='enemy'
@@ -276,7 +293,7 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
         ticker.textContent=type==='brew'?`蒸馏 · ${text}`:text
         showDelta(state);sound?.('magic');await popup(type==='curse'?'curse':'magic',text);break
       }
-      case 'turn':turnBadge=state.turn;ticker.textContent=`第 ${turnBadge} 回合`;showDelta(state);await popup('turn',ticker.textContent,undefined,285);break
+      case 'turn':turnBadge=state.turn;turnCaption(`第 ${turnBadge} 回合`);showDelta(state);await popup('turn','你的回合',undefined,285);break
       case 'defeat':ticker.textContent=detail.side==='enemy'?'敌人倒下':'本局落败';showDelta(state);sound?.(detail.side==='enemy'?'win':'hit');await animate(detail.side==='enemy'?enemy:hero,motions.defeat,300);break
       case 'note':{
         ticker.textContent=detail.line
@@ -296,7 +313,7 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
         sound?.('swing')
         await Promise.all([animate(hero,motions.summon,280),animate(enemy,motions.summon,320)])
       }
-      if(action==='end'){ticker.textContent='回合结算';await popup('turn','回合结算',undefined,145)}
+      if(action==='end'){turnCaption('回合结算');await popup('turn','回合结算',undefined,145)}
       else if(actions[action]){
         ticker.textContent=actions[action]
         if(['raise','buyFix','buyEnergy'].includes(action))sound?.('dice')

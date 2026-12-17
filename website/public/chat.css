@@ -2719,8 +2719,11 @@ html[data-jh-embed="room"] body.chat-mode #main { padding-top: 0; padding-bottom
 }
 .cm-game-board .cm-game-toggle {color:var(--primary);font-weight:600;line-height:21px}
 .cm-game-body:not([hidden]) {display:flex;flex-direction:column;max-height:118px;gap:4px}
-.cm-game-players,.cm-game-news {min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;overscroll-behavior:contain}
-.cm-game-players:empty,.cm-game-news:empty {display:none}
+.cm-game-players,.cm-game-news,.cm-game-seals {min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;overscroll-behavior:contain}
+.cm-game-players:empty,.cm-game-news:empty,.cm-game-seals:empty {display:none}
+.cm-game-seals {flex:0 0 auto;max-height:40px;pointer-events:auto}
+.cm-game-seal {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--primary);font-variant-numeric:tabular-nums}
+.cm-game-seal time {font-weight:700}
 .cm-game-players.scrollable,.cm-game-news {pointer-events:auto}
 .cm-game-player {display:flex;justify-content:flex-end;gap:3px;line-height:19px;white-space:nowrap}
 .cm-game-player b {min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:500;color:var(--text)}

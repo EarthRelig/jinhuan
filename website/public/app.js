@@ -6699,6 +6699,14 @@ function openRoulette(groupId,tableId,replace=false,resume=null) {
     onCancel:async data=>{try {await api('/chat/groups/'+data.group_id+'/roulette/tables/'+data.id+'/cancel',{method:'POST'})}catch(e){toast(e.message,'err')}},
     onAccepted:()=>toast('有人接下了你的赌局，开战！','ok')})
   rouletteWindow=session
+  const returnFromAbyss=async result=>{
+    session.close()
+    await loadGroups()
+    if(S.me?.id!==userId)return
+    if(result.origin&&findGroup(result.origin)) openGroup(result.origin)
+    else navigate('/chat')
+    toast(result.ascended?'三狱尽断！你已飞升，获赐十道狱印。':'已离开地狱','ok')
+  }
   mountRoulette(session.host,{h,api,onRemoval,groupId,tableId,groups:()=>CHAT.groups,
     onMinimize:session.minimize,onTableState:data=>{
       if(S.me?.id!==userId) {session.close();return}
@@ -6707,13 +6715,7 @@ function openRoulette(groupId,tableId,replace=false,resume=null) {
         S.me.roulette_nickname=data.nicknames?.[data.seat]??null
         updateRouletteNickname(S.me)
       }
-    },onLeave:async result=>{
-    session.close()
-    await loadGroups()
-    if(result.origin&&findGroup(result.origin)) openGroup(result.origin)
-    else navigate('/chat')
-    toast(result.tier>=5?'已出狱。十分钟内可在原群成员列表或头像菜单直接放逐。':'已离开地狱','ok')
-  }})
+    },onLeave:returnFromAbyss})
 }
 for(const kind of ['created','accepted']) window.addEventListener('roulette-invitation-'+kind,e=>{
   if(!S.me) return
@@ -12403,7 +12405,7 @@ const selMsgId = (doc) => {
 // 右键菜单：顶上一排快捷表情，下面是全部操作
 function directExileGrant(gid) {
   const grant=findGroup(gid)?.roulette_grant
-  return grant?.expires_at>Date.now()/1000?grant:null
+  return grant?.expires_at>Date.now()/1000&&grant.remaining>0?grant:null
 }
 function canExile(m,pane) {
   return !!(pane?.group&&m.group_id===pane.group.id&&!pane.group.abyss&&!m.mine&&!m.deleted&&!m.system_kind&&
@@ -12412,11 +12414,20 @@ function canExile(m,pane) {
 async function startChatExile(gid,target,grant=null,pane=null) {
   try {
     const body={...target}
-    if(grant) Object.assign(body,{direct:true,grant:grant.id,command_id:crypto.randomUUID().replaceAll('-','')})
+    if(grant) {
+      if(directExileGrant(gid)?.id!==grant.id)return toast('本群的狱印已用完或已过期','err')
+      Object.assign(body,{direct:true,grant:grant.id,command_id:crypto.randomUUID().replaceAll('-','')})
+    }
     await api('/chat/groups/'+gid+'/exile',{method:'POST',body})
     toast(grant?'已直接放逐，本群禁言十分钟':'已发起驱逐投票','ok')
     pane?.poll?.()
   } catch(e) { toast(e.message,'err') }
+  finally {
+    if(grant) {
+      window.dispatchEvent(new CustomEvent('chat-game-board-change',{detail:gid}))
+      void loadGroups()
+    }
+  }
 }
 function chatMenu(m, pane, e) {
   const doc = e.target.ownerDocument

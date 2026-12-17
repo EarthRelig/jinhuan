@@ -45,6 +45,7 @@ dialog.roulette-invitation::backdrop { background:rgba(10,10,10,.62); backdrop-f
 .roulette_leave_3 { border-inline-start:4px solid #539a9b; background:#e7f4ed; color:#204745 }
 .roulette_leave_4 { padding:.95rem; border:2px solid #bc7669; background:linear-gradient(115deg,#411634,#792e36); color:#fff1db; box-shadow:0 3px 14px #68123d44 }
 .roulette_leave_5,.roulette_leave_10 { padding:1.15rem; background:linear-gradient(110deg,#1d132b,#622243,#281127); border:3px double #f9ce78; color:#ffeab0; box-shadow:0 0 22px #b474394d }
+.roulette_ascension { padding:1rem 1.15rem;background:linear-gradient(115deg,#1c1023,#542035 60%,#28171b);border:3px double #f9ce78;color:#fff1cf;box-shadow:0 0 18px #a566374a;line-height:1.7 }
 dialog.roulette-crown[open] { box-sizing:border-box; position:fixed; inset:0; width:100vw; height:100dvh; max-width:none; max-height:none; margin:0; padding:1.25rem; border:0; display:grid; place-items:center; overflow:hidden; isolation:isolate; color:#ffefcf; background:radial-gradient(ellipse at 50% 65%,#763149 0%,#30172d 38%,#0f0c1a 78%); text-align:center }
 .roulette-crown::backdrop { background:#100c19 }
 .roulette-crown::before,.roulette-crown::after { content:''; position:absolute; z-index:-1; aspect-ratio:1; width:min(100vmax,80rem); border-radius:50%; background:repeating-conic-gradient(from 18deg,transparent 0deg 31deg,#edbb6826 32deg 35deg,transparent 36deg); mask-image:radial-gradient(transparent 25%,#000 49%,transparent 72%); animation:roulette-ring 12s linear infinite }

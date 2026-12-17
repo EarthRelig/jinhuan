@@ -340,7 +340,7 @@ async function legacyRoles(db: Db, gid: number, pairs: { uid: number; week: stri
 // 这些系统消息正文里没有人名，可以原样给群友看；其余一律改写
 const PLAIN_SYSTEM = new Set(['join', 'sleep_reminder', 'release_notice', 'title_raffle', 'title_raffle_open', 'redpack_due', 'chat_bot', 'ldc_question', 'ldc_game', 'ldc_cancel', 'ldc_expired'])
 // 正文或归属会暴露是谁的播报：连发送者也不显示
-const ROULETTE_SYSTEM = ['roulette_open','roulette_join','roulette_result','roulette_leave_3','roulette_leave_4','roulette_leave_5','roulette_leave_10','roulette_exile','roulette_probation','roulette_probation_saved','roulette_exile_due']
+const ROULETTE_SYSTEM = ['roulette_open','roulette_join','roulette_result','roulette_leave_3','roulette_leave_4','roulette_leave_5','roulette_leave_10','roulette_exile','roulette_probation','roulette_probation_saved','roulette_exile_due','roulette_ascension']
 const FACELESS_SYSTEM = new Set(['chat_poll', 'chat_rollcall', 'chat_exile', 'chat_exile_result', ...ROULETTE_SYSTEM, 'rank_award', 'guess_level', 'luck_level', 'huancai_draw', 'redpack_draw'])
 // 升级播报的内部去重键包含真实用户编号，客户端不需要该编号。
 const PRIVATE_SYSTEM_REF = new Set(['guess_level', 'luck_level'])

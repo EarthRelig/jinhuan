@@ -50,9 +50,9 @@ export function mountRoulette(host,{h,api,onRemoval,groupId,tableId,groups,onLea
     h('p',null,'双方道具公开，可以在自己行动时连续使用。每次行动限时 60 秒，主动认输或超时按整局认输结算。'),
     h('p',null,'困难 52D 每阶段随机得知一发非首发弹药的类型。你只剩一点生命时，她会发动猎手本能，优先争取连击。单局以 2∶0 完胜可解锁专属结算。'),
     h('dl',null,tableItems.map(id=>h('div',null,h('dt',null,cards[id][0]),h('dd',null,cards[id][1])))),
-    h('p',null,'每次赢都解除原群的放逐禁言，五分钟保护从本次获胜重新计时。地狱连胜按不同对手计算，守门人也只算一位。落败或中断对局会断连胜。两场计入连胜的胜局相隔满两小时，从后一局重新起算。'),
+    h('p',null,'每场赢都解除原群的放逐禁言，五分钟保护从本次获胜重新计时。三回合两胜的整场对局只计一胜。飞升连胜按不同对手计算，守门人所有难度合计只算一位。同一对手重复获胜不续时，落败或中断会断连胜。两场计分胜局相隔满一小时，从后一场重新起算。'),
     h('p',null,'每场落败昵称追加(输掉了唧唧)；获胜追加(重振雄风)，连续两胜为(长枪依在)，三胜起为(屹立不倒)。每次结算刷新五分钟，到期自动恢复。昵称连胜包含重复对手与守门人，落败、中断或两小时未获胜后重新起算，与出狱奖励分别记录。'),
-    h('p',null,'出狱时，三胜鸣钟，四胜擂鼓，五胜通知原群所有在线成员，并获得十分钟直接放逐权。'))
+    h('p',null,'三连胜后自动飞升并返回普通群，获得十道狱印，有效期十分钟。每用一道可在返回群里免投票直接放逐一位群成员，无视轮盘保护。'))
   host.replaceChildren(errorBox,controls,rules)
   setDisplay(display,false)
 
@@ -135,6 +135,11 @@ export function mountRoulette(host,{h,api,onRemoval,groupId,tableId,groups,onLea
         showLesson(0,true)
       } else if(view==='table') {
         onTableState?.(data)
+        if(data.hell&&data.status==='finished'&&data.seat===data.winner&&data.reward?.match_id===data.id&&data.reward.ascended) {
+          poll=false
+          await onLeave?.(data.reward)
+          return
+        }
         const {messages:feed,...board}=data
         const key=JSON.stringify(board)
         if(key!==pageKey) {
@@ -212,18 +217,17 @@ export function mountRoulette(host,{h,api,onRemoval,groupId,tableId,groups,onLea
   }
   function originPicker(data) {
     if(!data.hell||data.origin!=null) return null
-    const choices=groups().filter(g=>!g.abyss)
+    const choices=groups().filter(g=>!g.abyss&&!g.internal)
     if(!choices.length) return null
     const select=h('select',{class:'input','aria-label':'出狱返回群',onchange:()=>{sourceGroup=Number(select.value)||null}},
-      h('option',{value:''},'自行入场 · 无原群公告'),choices.map(g=>h('option',{value:g.id},g.name)))
+      h('option',{value:''},'自动选择已加入的普通群'),choices.map(g=>h('option',{value:g.id},g.name)))
     select.value=sourceGroup==null?'':String(sourceGroup)
     return h('label',{class:'roulette-origin'},'出狱返回群',select)
   }
   function victoryChoice(pass) {
     const choose=choice=>submit('/tables/'+pass.match_id+'/choice',{choice},choice==='leave'?onLeave:null,pass.match_group)
-    const tier=pass.streak>=5?'十殿易主':pass.streak>=4?'四关破阵':pass.streak>=3?'三响归钟':''
     return h('section',{class:'roulette-choice'},h('strong',null,'出狱选择'),
-      note('本次结算连胜 '+pass.streak+' 位不同对手。'+(tier&&pass.origin?'此时出狱将向原群宣告「'+tier+'」。':'')),
+      note('本次结算连胜 '+pass.streak+' 位不同对手。'+(pass.streak>=3?'需要一个有效的普通群才能飞升。':'继续留在地狱，凑齐三胜可自动飞升。')),
       row(button('离开地狱',()=>choose('leave'),true),button('继续留在地狱',()=>choose('stay'))))
   }
   function create(mode) {

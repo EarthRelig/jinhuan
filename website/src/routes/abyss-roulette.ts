@@ -29,7 +29,7 @@ type Match = {
 type Entry = {origin:number|null}
 type Room = {gid:number; user:User; db:D1Database; hell:boolean; abyssId:number; entry:Entry|null; since:number; manager:boolean}
 type Reward = {match_id:string;match_group:number;protected_until:number;origin:number|null;in_hell:number;
-  choice:'stay'|'leave'|null;streak:number;streak_until:number;departure_tier:number}
+  choice:'stay'|'leave'|null;streak:number;streak_until:number;departure_tier:number;ascended:number}
 
 function token(value:unknown) {
   if (typeof value !== 'string' || !/^[a-f0-9]{32}$/.test(value)) return fail(400,'赌桌编号无效')
@@ -62,12 +62,18 @@ function seat(m:Pick<Match,'host'|'guest'>,uid:number): Seat|null {
   return uid===m.host ? 0 : uid===m.guest ? 1 : null
 }
 
-async function duelOrigin(c:C,r:Room, requested:unknown) {
-  if (!r.hell || r.entry?.origin != null || requested == null) return r.entry?.origin ?? null
-  if (typeof requested!=='number' || !Number.isSafeInteger(requested) || requested<=0 || requested===r.gid)
+async function duelOrigin(r:Room, requested:unknown) {
+  if (!r.hell) return r.entry?.origin ?? null
+  if (requested!=null && (typeof requested!=='number' || !Number.isSafeInteger(requested) || requested<=0 || requested===r.gid))
     return fail(400,'请选择自己的普通群')
-  await assertCurrentAccess(c,r.user.id,requested)
-  return requested
+  const destination=await r.db.prepare(`SELECT m.group_id FROM chat_members m JOIN chat_groups g ON g.id=m.group_id
+    WHERE m.user_id=?1 AND NOT EXISTS(SELECT 1 FROM chat_group_policy p WHERE p.group_id=m.group_id)
+      AND NOT EXISTS(SELECT 1 FROM chat_bans b WHERE b.group_id=m.group_id AND b.user_id=m.user_id)
+    ORDER BY m.group_id IS ?2 DESC,m.group_id IS ?3 DESC,g.is_default DESC,m.group_id LIMIT 1`)
+    .bind(r.user.id,r.entry?.origin??null,requested??null).first<{group_id:number}>()
+  const origin=destination?.group_id??null
+  if (requested!=null && origin!==requested && origin!==r.entry?.origin) return fail(403,'你不在所选普通群里')
+  return origin
 }
 
 async function match(r:Room,id:string) {
@@ -91,8 +97,8 @@ function reward(r:Pick<Room,'user'|'db'>) {
   return r.db.prepare(`SELECT match_id,match_group,protected_until,origin,in_hell,choice,
     CASE WHEN streak_until>unixepoch() AND (active_match IS NULL OR EXISTS(
       SELECT 1 FROM abyss_roulette_live WHERE id=active_match)) THEN streak ELSE 0 END AS streak,
-    streak_until,departure_tier
-    FROM abyss_roulette_rewards WHERE user_id=? AND (day=${daySQL} OR protected_until>unixepoch() OR streak_until>unixepoch())`)
+    streak_until,departure_tier,EXISTS(SELECT 1 FROM chat_messages WHERE system_ref=r.match_id AND system_kind='roulette_ascension') AS ascended
+    FROM abyss_roulette_rewards r WHERE user_id=? AND (day=${daySQL} OR protected_until>unixepoch() OR streak_until>unixepoch())`)
     .bind(r.user.id).first<Reward>()
 }
 
@@ -220,7 +226,7 @@ roulette.post(base+'/tables',async c=>{
     WHERE id=? AND group_id=? AND host=? AND mode=? AND day=${daySQL}`).bind(id,r.gid,r.user.id,b.mode).first())
   const board=b.mode==='pc'?startTableBoard(level,pact):null
   if (board) finishComputerTurn(board)
-  const origin=await duelOrigin(c,r,b.origin),name=await publicChatName(r.db,origin??r.gid,r.user)
+  const origin=await duelOrigin(r,b.origin),name=await publicChatName(r.db,origin??r.gid,r.user)
   const insert=r.db.prepare(`INSERT OR IGNORE INTO abyss_roulette_matches
     (group_id,host,id,day,mode,status,host_name,host_origin,guest_name,board,expires_at,host_retry_ack)
     SELECT ?1,?2,?3,${daySQL},?4,'waiting',?5,?6,?7,?8,unixepoch()+600,?9
@@ -279,7 +285,7 @@ roulette.post(base+'/invitations',async c=>{
   const root=previous?(previous.revenge_root??previous.id):null
   const board=pc?startTableBoard(level,!!JSON.parse(previous!.board!).pact):null
   if(board) finishComputerTurn(board)
-  const origin=await duelOrigin(c,r,b.origin),name=await publicChatName(r.db,origin??r.gid,r.user)
+  const origin=await duelOrigin(r,b.origin),name=await publicChatName(r.db,origin??r.gid,r.user)
   const insert=r.db.prepare(`INSERT OR IGNORE INTO abyss_roulette_matches
     (group_id,host,id,day,mode,status,host_name,host_origin,guest_name,board,expires_at,host_retry_ack,
       invited_user,invited_name,invited_ref,invite_state,revenge_root,revenge_count)
@@ -334,7 +340,7 @@ roulette.post(base+'/tables/:id/join',async c=>{
   if (!r.hell && accept_risk!==true) return fail(400,'应战前请确认败者的原群放逐惩罚')
   await requireRetryConsent(r,accept_retry,()=>r.db.prepare(`SELECT 1 FROM abyss_roulette_matches
     WHERE id=? AND group_id=? AND guest=? AND status='playing'`).bind(id,r.gid,r.user.id).first())
-  const origin=await duelOrigin(c,r,requested)
+  const origin=await duelOrigin(r,requested)
   const res=await r.db.prepare(`UPDATE abyss_roulette_matches SET guest=?2,guest_name=?4,guest_origin=?5,
     board=?6,guest_retry_ack=?8,status='playing',version=version+1,expires_at=unixepoch()+600 WHERE group_id=?1 AND id=?3
     AND status='waiting' AND host<>?2 AND created_at>=?7 AND (${openSQL}) AND ${eligibleSQL}
@@ -418,19 +424,15 @@ roulette.post(base+'/tables/:id/choice',async c=>{
   const receipt=await reward({db,user})
   if (receipt?.match_id!==id || receipt.match_group!==gid) return fail(403,'只有本局胜者持有这张回执')
   if (receipt.choice===null) {
-    const label=await publicChatName(db,receipt.origin??gid,user)
-    await db.prepare(`UPDATE abyss_roulette_rewards SET choice=?1,departure_label=?2,
-      departure_tier=CASE WHEN ?1='leave' AND streak_until>unixepoch() AND EXISTS(SELECT 1 FROM chat_members m WHERE m.group_id=origin
-        AND m.user_id=?3 AND NOT EXISTS(SELECT 1 FROM chat_bans b WHERE b.group_id=m.group_id AND b.user_id=m.user_id))
-        THEN CASE WHEN streak>=5 THEN 5 WHEN streak>=4 THEN 4 WHEN streak>=3 THEN 3 ELSE 0 END ELSE 0 END
-      WHERE user_id=?3 AND match_id=?4 AND match_group=?5 AND in_hell=1 AND choice IS NULL AND active_match IS NULL
+    await db.prepare(`UPDATE abyss_roulette_rewards SET choice=?1
+      WHERE user_id=?2 AND match_id=?3 AND match_group=?4 AND in_hell=1 AND choice IS NULL AND active_match IS NULL
         AND (day=${daySQL} OR streak_until>unixepoch())
-        AND NOT EXISTS(SELECT 1 FROM abyss_roulette_seats WHERE user_id=?3)
-        AND NOT EXISTS(SELECT 1 FROM chat_bans b JOIN abyss_chat r USING(group_id) WHERE b.user_id=?3 AND b.kind<>'left')`)
-      .bind(choice,label,user.id,id,gid).run()
+        AND NOT EXISTS(SELECT 1 FROM abyss_roulette_seats WHERE user_id=?2)
+        AND NOT EXISTS(SELECT 1 FROM chat_bans b JOIN abyss_chat r USING(group_id) WHERE b.user_id=?2 AND b.kind<>'left')`)
+      .bind(choice,user.id,id,gid).run()
   }
   const pass=await db.prepare('SELECT choice,origin,protected_until,departure_tier FROM abyss_roulette_rewards WHERE user_id=? AND match_id=?')
     .bind(user.id,id).first<Reward>()
   if (!pass || pass.choice!==choice) return fail(409,'已进入下一局，或这次胜利的选择已经结束')
-  return c.json({choice,origin:pass.origin,protected_until:pass.protected_until,tier:pass.departure_tier})
+  return c.json({choice,origin:pass.origin,protected_until:pass.protected_until,tier:pass.departure_tier,ascended:!!receipt.ascended})
 })

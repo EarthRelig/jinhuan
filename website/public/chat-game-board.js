@@ -52,18 +52,21 @@ export function mountGameBoard({stage,h,api,gid,viewer,active,openTable,doc,sync
     roulette_probation_saved:'翻盘成功',roulette_exile_due:'放逐',roulette_exile:'放逐'}
   const toggle=h('button',{type:'button',class:'cm-game-toggle'})
   const players=h('div',{class:'cm-game-players','aria-label':'正在游玩'})
+  const seals=h('div',{class:'cm-game-seals','aria-label':'飞升狱印'})
   const news=h('div',{class:'cm-game-news','aria-label':'游戏播报'})
-  const body=h('div',{class:'cm-game-body'},players,news)
+  const body=h('div',{class:'cm-game-body'},seals,players,news)
   const panel=h('section',{class:'cm-game-board','aria-label':'群游戏动态',hidden:true},toggle,body)
   stage.append(panel)
-  let timer,busy=false,queued=false,disposed=false,stamp='',lastOK=0
+  let timer,sealsTimer,busy=false,queued=false,disposed=false,stamp='',lastOK=0
   function layout(){
     body.hidden=folded
     toggle.setAttribute('aria-expanded',String(!folded))
     toggle.title=folded?'展开游戏动态':'收起游戏动态'
     const count=players.childElementCount
-    toggle.textContent=(count?'游戏中 '+count:'游戏播报')+(folded?' ▸':' ▾')
+    const label=count?'游戏中 '+count:news.childElementCount?'游戏播报':'飞升狱印'
+    toggle.textContent=label+(folded?' ▸':' ▾')
     players.classList.toggle('scrollable',!folded&&players.scrollHeight>players.clientHeight)
+    panel.hidden=!count&&!news.childElementCount&&!seals.childElementCount
   }
   news.addEventListener('toggle',e=>{
     if(e.target.open)news.scrollTop+=e.target.getBoundingClientRect().top-news.getBoundingClientRect().top
@@ -76,12 +79,11 @@ export function mountGameBoard({stage,h,api,gid,viewer,active,openTable,doc,sync
     layout()
   }
   let playingSnapshot=[]
-  function draw({playing,notices}){
+  function draw({playing,notices,exileGrants=[]}){
     playingSnapshot=playing
-    const signature=JSON.stringify([playing,notices])
+    const signature=JSON.stringify([playing,notices,exileGrants])
     if(stamp===signature)return
     stamp=signature
-    panel.hidden=!playing.length&&!notices.length
     const offset=players.scrollTop
     players.replaceChildren(...playing.map(({name,game,summary})=>{
       const label=h('div',{class:'cm-game-player',title:name+' 正在游玩'+game},h('b',{dir:'auto'},name),' 正在游玩',h('span',null,game))
@@ -131,6 +133,24 @@ export function mountGameBoard({stage,h,api,gid,viewer,active,openTable,doc,sync
     })
     for(const row of previous.values())if(!rows.includes(row))row.remove()
     rows.forEach((row,i)=>{if(news.children[i]!==row)news.insertBefore(row,news.children[i]||null)})
+    clearInterval(sealsTimer)
+    const rowsBySeal=exileGrants.map(({name,remaining,expires_at})=>{
+      const clock=h('time')
+      return {expires_at,clock,row:h('div',{class:'cm-game-seal'},h('b',{dir:'auto'},name),' 狱印 '+remaining+' 次 · ',clock)}
+    })
+    seals.replaceChildren(...rowsBySeal.map(x=>x.row))
+    function updateSeals(){
+      const before=seals.childElementCount
+      for(const {expires_at,clock,row} of rowsBySeal){
+        const seconds=Math.ceil(expires_at-Date.now()/1000)
+        if(seconds<=0)row.remove()
+        else clock.textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+      }
+      if(!seals.childElementCount)clearInterval(sealsTimer)
+      if(seals.childElementCount!==before)layout()
+    }
+    if(rowsBySeal.length)sealsTimer=setInterval(updateSeals,1000)
+    updateSeals()
     layout()
   }
   async function refresh(){
@@ -156,6 +176,7 @@ export function mountGameBoard({stage,h,api,gid,viewer,active,openTable,doc,sync
   return ()=>{
     disposed=true
     clearTimeout(timer)
+    clearInterval(sealsTimer)
     window.removeEventListener(changed,wake)
     doc.removeEventListener('visibilitychange',refresh)
     panel.remove()

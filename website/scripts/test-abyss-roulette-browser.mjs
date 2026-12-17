@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
 // Run with ROULETTE_BROWSER=1 node scripts/test-abyss-chat.mjs, using an installed Playwright Chromium.
-export async function rouletteBrowser({address,tickets,admin,feeder,watcher,hero,outsider}) {
+export async function rouletteBrowser({address,tickets,admin,feeder,watcher,hero,outsider,group,crownPath}) {
   const {chromium}=await import(process.env.ROULETTE_PLAYWRIGHT||'playwright-core')
   const browser=await chromium.launch({executablePath:process.env.ROULETTE_CHROMIUM||undefined})
   const pageErrors=[]
@@ -103,28 +103,35 @@ export async function rouletteBrowser({address,tickets,admin,feeder,watcher,hero
     await guestTable.getByRole('heading',{name:'败者榜'}).waitFor()
     await guestTable.getByRole('cell',{name:'abyss-fixture-'+feeder+'（我）',exact:true}).first().waitFor()
 
-    // 连胜播报只进原群游戏栏，不打断其他页面。
+    // 群聊主消息流保留公告，原群在线成员在其他页面也能收到。
     await audience.goto(address+'/gallery',{waitUntil:'domcontentloaded'})
     await guest.goto(address+'/me/account',{waitUntil:'domcontentloaded'})
     const otherGroup=await login(outsider,'/me/account')
-    const champion=await login(hero,'/chat/8')
-    const championTable=await arena(champion)
-    await championTable.getByText(/本次结算连胜 5 位不同对手/).waitFor()
+    const champion=await login(hero,'/chat/'+group)
+    const tableId=crownPath.split('/').at(-1)
+    await champion.evaluate(({group,tableId,hero})=>{
+      sessionStorage.setItem('chat:game-windows:'+hero,JSON.stringify({roulette:{gid:group,table:tableId,mini:false,playing:true}}))
+    },{group,tableId,hero})
+    await champion.reload()
+    await modal(champion).getByRole('button',{name:'认输',exact:true}).waitFor()
     return {
-      depart:()=>button(championTable,'离开地狱').click(),
       async checkCrown() {
-        await champion.locator('.cm-game-news [data-kind="roulette_leave_5"]').filter({hasText:'abyss-fixture-1001'}).first().waitFor()
-        for(const page of [champion,audience,guest])assert.equal(await page.locator('dialog.roulette-crown').count(),0)
+        await champion.waitForURL(address+'/chat/8')
+        await champion.locator('.roulette-notice.roulette_ascension').filter({hasText:'三狱尽断'}).first().waitFor()
+        assert.equal(await champion.locator('.cm-game-news [data-kind="roulette_ascension"]').count(),0)
+        await champion.locator('.cm-game-seal').filter({hasText:/狱印 10 次 · \d+:\d{2}/}).waitFor()
+        await audience.getByRole('dialog',{name:'三连胜飞升公告'}).waitFor()
+        assert.match(await audience.getByRole('dialog',{name:'三连胜飞升公告'}).innerText(),/免投票.*十次/)
+        await audience.getByRole('button',{name:'收起公告',exact:true}).click()
+        const winnerCrown=champion.getByRole('dialog',{name:'三连胜飞升公告'})
+        if(await winnerCrown.isVisible()) await winnerCrown.getByRole('button',{name:'收起公告',exact:true}).click()
         assert.equal(await otherGroup.locator('dialog.roulette-crown').count(),0)
-        const [seen,excluded]=await Promise.all([guest,otherGroup].map(async page=>
-          (await (await page.request.get(address+'/api/chat/roulette/crowns')).json()).items))
-        assert.deepEqual(seen,[])
-        assert.deepEqual(excluded,[])
-        await guest.reload({waitUntil:'domcontentloaded'})
-        await guest.waitForLoadState('networkidle')
-        assert.equal(await guest.locator('dialog.roulette-crown').count(),0)
+        assert.deepEqual((await (await otherGroup.request.get(address+'/api/chat/roulette/crowns')).json()).items,[])
+        await audience.reload({waitUntil:'domcontentloaded'})
+        await audience.waitForLoadState('networkidle')
+        assert.equal(await audience.locator('dialog.roulette-crown').count(),0)
         assert.deepEqual(pageErrors,[])
-        console.log('Passed Chromium: desktop and mobile tables, spectator text, player emoji, ranks, five-win departure in group game board without interrupting gallery/account.')
+        console.log('Passed Chromium: desktop and mobile tables, spectator text, ranks, automatic return, public ascension message, online overlay deduplication and seal countdown.')
       },
       async exileMember(uid) {
         await button(champion,'群设置').first().click()

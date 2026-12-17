@@ -107,13 +107,16 @@ export async function rouletteBrowser({address,tickets,admin,feeder,watcher,hero
     await audience.goto(address+'/gallery',{waitUntil:'domcontentloaded'})
     await guest.goto(address+'/me/account',{waitUntil:'domcontentloaded'})
     const otherGroup=await login(outsider,'/me/account')
-    const champion=await login(hero,'/chat/'+group)
+    const champion=await login(hero,'/chat/8')
     const tableId=crownPath.split('/').at(-1)
     await champion.evaluate(({group,tableId,hero})=>{
       sessionStorage.setItem('chat:game-windows:'+hero,JSON.stringify({roulette:{gid:group,table:tableId,mini:false,playing:true}}))
+      localStorage.setItem('abyssRouletteDisplay','text')
     },{group,tableId,hero})
-    await champion.reload()
-    await modal(champion).getByRole('button',{name:'认输',exact:true}).waitFor()
+    const restored=champion.waitForResponse(r=>r.url()===address+crownPath&&r.request().method()==='GET')
+    await champion.goto(address+'/chat/'+group,{waitUntil:'domcontentloaded'})
+    assert.equal((await restored).status(),200)
+    await modal(champion).getByText(/比分 1 : 0/).first().waitFor()
     return {
       async checkCrown() {
         await champion.waitForURL(address+'/chat/8')
@@ -130,8 +133,12 @@ export async function rouletteBrowser({address,tickets,admin,feeder,watcher,hero
         await audience.reload({waitUntil:'domcontentloaded'})
         await audience.waitForLoadState('networkidle')
         assert.equal(await audience.locator('dialog.roulette-crown').count(),0)
+        const returnTable=await arena(champion)
+        await button(returnTable,'进入地狱赌桌').click()
+        await button(returnTable,'挑战普通 52D').waitFor()
+        await button(returnTable,'关闭').click()
         assert.deepEqual(pageErrors,[])
-        console.log('Passed Chromium: desktop and mobile tables, spectator text, ranks, automatic return, public ascension message, online overlay deduplication and seal countdown.')
+        console.log('Passed Chromium: desktop and mobile tables, spectator text, ranks, automatic return, continued hell access, public ascension message, online overlay deduplication and seal countdown.')
       },
       async exileMember(uid) {
         await button(champion,'群设置').first().click()

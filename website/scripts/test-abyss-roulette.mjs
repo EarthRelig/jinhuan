@@ -155,60 +155,53 @@ export async function testAbyssRoulette({db,fixture,qualify,tickets,address,grou
   run('INSERT INTO chat_exile_mutes VALUES(1,?,unixepoch()+45)',hero)
   await beatKeeper(first,hero)
   const won=await get(first,hero)
-  assert.deepEqual([won.winner,won.reward.streak,won.reward.origin,won.reward.in_hell],[0,1,8,1])
+  assert.deepEqual([won.winner,won.reward.streak,won.reward.origin,won.reward.in_hell],[0,0,8,1])
   assert.equal(won.reward.protected_until,one('SELECT finished_at FROM abyss_roulette_matches WHERE id=?',won.id).finished_at+300)
   assert.equal(one('SELECT count(*) AS n FROM chat_exile_mutes WHERE user_id=? AND until_at>unixepoch()',hero).n,0)
   await send(ordinary+'/messages',hero,{body:'首胜立即解禁'})
   await get(abyss+'/messages',hero,403)
   await send(first+'/choice',watcher,{choice:'leave'},403)
   await send(first+'/choice',hero,{choice:'stay'})
-  assert.equal(one("SELECT count(*) AS n FROM chat_game_notices WHERE system_kind LIKE 'roulette_leave_%'").n,0)
 
-  run('UPDATE abyss_roulette_opponents SET credited_at=credited_at-60 WHERE user_id=?',hero)
-  run('UPDATE abyss_roulette_rewards SET streak_until=streak_until-60 WHERE user_id=?',hero)
-  const deadline=receipt(hero).streak_until
-  const twice=await beatKeeper(await open(group,hero,'pc'),hero)
+  const openHard=()=>open(group,hero,'pc',{ai_level:'death'})
+  const beatHard=async()=>beatKeeper(await openHard(),hero)
+  const firstHard=await beatHard()
   assert.equal(receipt(hero).streak,1)
-  assert.equal(receipt(hero).streak_until,deadline)
-  assert.equal(receipt(hero).protected_until,one('SELECT finished_at FROM abyss_roulette_matches WHERE id=?',twice.split('/').at(-1)).finished_at+300)
-  await beatKeeper(await open(group,hero,'pc',{ai_level:'death'}),hero)
-  assert.equal(receipt(hero).streak,1,'all AI difficulties share one credited opponent')
-  assert.equal(receipt(hero).streak_until,deadline)
-  const win=await duel(group,hero,rivals[0],true)
-  assert.equal(receipt(hero).streak,2)
-  await duel(group,hero,rivals[0])
-  assert.equal(receipt(hero).streak,2)
-  await send(win+'/choice',hero,{choice:'leave'},403)
-  await move(await open(group,hero,'pc'),hero,'resign')
-  assert.equal(receipt(hero).streak,0)
+  const firstDeadline=receipt(hero).streak_until
+  assert.equal(firstDeadline,receipt(hero).protected_until-300+3600)
+  await beatHard()
+  assert.equal(receipt(hero).streak,2,'the same hard dealer counts in consecutive tables')
+  assert.equal(receipt(hero).streak_until,receipt(hero).protected_until-300+3600)
+  await send(firstHard+'/choice',hero,{choice:'leave'},403)
+  await duel(group,hero,rivals[0],true)
+  assert.equal(receipt(hero).streak,0,'an intervening PvP victory resets the challenge')
+  await beatHard()
   await beatKeeper(await open(group,hero,'pc'),hero)
-  assert.equal(receipt(hero).streak,1)
-  await duel(group,rivals[0],hero)
+  assert.equal(receipt(hero).streak,0,'a normal dealer victory resets the challenge')
+  await beatHard()
+  await move(await openHard(),hero,'resign')
   assert.equal(receipt(hero).streak,0)
 
-  // An abandoned active table breaks a run; cancelling an unaccepted invitation does not.
-  await beatKeeper(await open(group,hero,'pc'),hero)
+  // An abandoned active table breaks the run; cancelling an unaccepted invitation does not.
+  await beatHard()
   const invite=await open(group,hero,'pvp')
   await send(invite+'/cancel',hero)
   assert.equal(receipt(hero).streak,1)
-  const abandoned=await open(group,hero,'pc')
+  const abandoned=await openHard()
   run('UPDATE abyss_roulette_matches SET expires_at=unixepoch() WHERE id=?',abandoned.split('/').at(-1))
   assert.equal((await get(abandoned,hero)).status,'closed')
-  await duel(group,hero,rivals[0])
+  assert.equal((await get(lobby(group),hero)).reward.streak,0)
+  const quitter=await beatHard()
   assert.equal(receipt(hero).streak,1)
-  await duel(group,rivals[0],hero)
-
-  const quitter=await beatKeeper(await open(group,hero,'pc'),hero)
   assert.deepEqual(await race(quitter+'/choice',hero,{choice:'leave'}),[200,200])
   assert.deepEqual([receipt(hero).streak,receipt(hero).in_hell],[0,0])
   await get(lobby(group),hero,403)
   await reenter()
-  const firstAgain=await beatKeeper(await open(group,hero,'pc'),hero)
+  const firstAgain=await beatHard()
   await send(firstAgain+'/choice',hero,{choice:'stay'})
-  await duel(group,hero,rivals[1],true)
+  await beatHard()
   assert.deepEqual([receipt(hero).streak,receipt(hero).origin],[2,8])
-  const crownPath=await open(group,hero,'pvp')
-  await send(crownPath+'/join',rivals[2],{accept_risk:true})
+  const crownPath=await openHard()
   const lastId=crownPath.split('/').at(-1),victim=rivals[0]
 
   // Winning a single round of a normal best-of-three match changes its score only.
@@ -246,12 +239,17 @@ export async function testAbyssRoulette({db,fixture,qualify,tickets,address,grou
     assert.deepEqual(await race(crownPath+'/move',hero,finalMove),[200,409])
     const finished=await get(crownPath,hero)
     assert.deepEqual(finished.board.series.wins,[2,0])
-    assert.deepEqual([finished.reward.ascended,finished.reward.departure_tier,finished.reward.choice,finished.reward.streak,finished.reward.in_hell],[1,3,'leave',0,0])
-    assert.deepEqual(await race(crownPath+'/choice',hero,{choice:'leave'}),[200,200])
-    await get(lobby(group),hero,403)
+    assert.deepEqual([finished.reward.ascended,finished.reward.departure_tier,finished.reward.choice,finished.reward.streak,finished.reward.in_hell],[1,3,'stay',0,1])
+    assert.deepEqual(await race(crownPath+'/choice',hero,{choice:'stay'}),[200,200])
+    await send(crownPath+'/choice',hero,{choice:'leave'},409)
+    assert.equal((await get(lobby(group),hero)).eligible,true)
+    await get(abyss+'/messages',hero,403)
     await browser?.checkCrown()
+    await beatHard()
+    assert.equal(receipt(hero).streak,1,'a new run can start in hell after returning to the original group')
+    assert.equal(one('SELECT remaining FROM abyss_roulette_grants WHERE user_id=? AND group_id=8',hero).remaining,10)
     const crown=one("SELECT id,body,created_at,group_id FROM chat_messages WHERE system_ref=? AND system_kind='roulette_ascension'",lastId)
-    assert.match(crown.body,/三狱尽断.*免投票.*十次.*UTC\+8/)
+    assert.match(crown.body,/三狱尽断.*困难守门人三场.*免投票.*十次.*UTC\+8/)
     assert.equal(crown.group_id,8)
     assert.equal(one("SELECT count(*) AS n FROM chat_messages WHERE system_kind='roulette_ascension' AND system_ref=?",lastId).n,1)
     const grant=one('SELECT * FROM abyss_roulette_grants WHERE user_id=? AND group_id=8',hero)
@@ -322,7 +320,7 @@ export async function testAbyssRoulette({db,fixture,qualify,tickets,address,grou
     const player=list.find(x=>x.label==='abyss-fixture-'+hero)
     assert.deepEqual([player.wins,player.losses,player.games],[totals.wins,totals.losses,totals.wins+totals.losses])
   }
-  testStreakClock(db,group,hero,rivals)
+  testStreakClock(db,group,hero,qualify)
   await testRouletteNicknames({db,fixture,qualify,api,post,address,tickets,group,duel,open,move,beatKeeper,watcher})
   await testRouletteProbation({db,fixture,qualify,api,post,address,tickets,group,duel,open,move,beatKeeper})
   await testRouletteInvitations({db,fixture,api,post,address,tickets,admin})
@@ -331,38 +329,47 @@ export async function testAbyssRoulette({db,fixture,qualify,tickets,address,grou
 }
 
 // The same migration triggers use this connection's fixed SQLite clock. No real-time sleeps or clock races.
-function testStreakClock(db,group,hero,rivals) {
+function testStreakClock(db,group,hero,qualify) {
   const day=Math.floor((now()+28800)/86400), midnight=day*86400-28800
   let clock=midnight+3600
   db.exec('SAVEPOINT roulette_clock')
   db.function('unixepoch',()=>BigInt(clock))
   const streak=()=>db.prepare('SELECT streak FROM abyss_roulette_rewards WHERE user_id=?').get(hero).streak
-  const playAt=(at,guest)=>{
+  const playAt=at=>{
     clock=at-10
     const id=nonce()
-    db.prepare(`INSERT INTO abyss_roulette_matches(id,group_id,day,mode,status,host,guest,host_name,guest_name,host_origin,expires_at)
-      VALUES(?,?,(unixepoch()+28800)/86400,'pvp','waiting',?,?,'hero','foe',8,unixepoch()+600)`).run(id,group,hero,guest)
+    db.prepare(`INSERT INTO abyss_roulette_matches(id,group_id,day,mode,status,host,host_name,guest_name,host_origin,expires_at,board)
+      VALUES(?,?,(unixepoch()+28800)/86400,'pc','waiting',?,'hero','dealer',8,unixepoch()+600,'{"aiLevel":"death"}')`).run(id,group,hero)
     db.prepare("UPDATE abyss_roulette_matches SET status='playing' WHERE id=?").run(id)
     clock=at
     db.prepare("UPDATE abyss_roulette_matches SET status='finished',winner=0,finished_at=unixepoch() WHERE id=?").run(id)
     return streak()
   }
   try {
+    db.prepare('UPDATE abyss_roulette_rewards SET streak=0,streak_until=0 WHERE user_id=?').run(hero)
     const start=clock
-    assert.equal(playAt(start,rivals[0]),1)
-    assert.equal(playAt(start+3599,rivals[1]),2)
+    assert.equal(playAt(start),1)
+    assert.equal(playAt(start+3599),2)
     // This match began before expiry, but its settlement is precisely 3600 seconds after the previous one.
-    assert.equal(playAt(start+3599+3600,rivals[2]),1)
-    assert.equal(playAt(start+3599+3600+3601,rivals[3]),1)
+    assert.equal(playAt(start+3599+3600),1)
+    assert.equal(playAt(start+3599+3600+3601),1)
     const tomorrow=midnight+86400
-    assert.equal(playAt(tomorrow-30,rivals[0]),1)
+    assert.equal(playAt(tomorrow-30),1)
     clock=tomorrow
     db.prepare('UPDATE abyss_chat SET day=?').run(day+1)
     assert.equal(streak(),1)
     assert.equal(db.prepare('SELECT count(*) AS n FROM abyss_roulette_matches WHERE day<?').get(day+1).n,0)
-    assert.equal(playAt(tomorrow+20,rivals[1]),2)
-    assert.equal(playAt(tomorrow+3610,rivals[2]),0)
+    db.prepare('DELETE FROM chat_bans WHERE group_id=? AND user_id=?').run(group,hero)
+    qualify(hero,252)
+    db.prepare('INSERT INTO chat_members(group_id,user_id,joined_at) VALUES(?,?,unixepoch())').run(group,hero)
+    const member=db.prepare('SELECT joined_at FROM chat_members WHERE group_id=? AND user_id=?')
+    const joinedAt=member.get(group,hero).joined_at
+    assert.equal(playAt(tomorrow+20),2)
+    assert.equal(playAt(tomorrow+3610),0)
     assert.equal(db.prepare('SELECT departure_tier FROM abyss_roulette_rewards WHERE user_id=?').get(hero).departure_tier,3)
+    assert.equal(member.get(group,hero).joined_at,joinedAt)
+    assert.equal(db.prepare('SELECT 1 FROM chat_bans WHERE group_id=? AND user_id=?').get(group,hero),undefined)
+    assert.equal(playAt(tomorrow+3620),1)
     console.log('Passed ascension clock: 3599s, exactly 3600s, 3601s, and three consecutive wins across midnight.')
   } finally {
     db.exec('ROLLBACK TO roulette_clock; RELEASE roulette_clock')

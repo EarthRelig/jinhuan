@@ -6705,7 +6705,7 @@ function openRoulette(groupId,tableId,replace=false,resume=null) {
     if(S.me?.id!==userId)return
     if(result.origin&&findGroup(result.origin)) openGroup(result.origin)
     else navigate('/chat')
-    toast(result.ascended?'三狱尽断！你已飞升，获赐十道狱印。':'已离开地狱','ok')
+    toast(result.ascended?'三狱尽断！十道狱印已到账，还能随时回地狱开桌。':'已离开地狱','ok')
   }
   mountRoulette(session.host,{h,api,onRemoval,groupId,tableId,groups:()=>CHAT.groups,
     onMinimize:session.minimize,onTableState:data=>{

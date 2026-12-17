@@ -948,3 +948,27 @@ article:has(.last-bet){background:linear-gradient(150deg,#401b1c,#141519 65%)}
   .illustrated .tarot-card .cost{width:22px;height:22px;font-size:14px}
   .illustrated .tarot-card .card-rule{padding-inline:4px}
 }
+
+.frame-lab{min-width:0;color:#f2e3c8}
+.frame-lab .art-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,145px),1fr));gap:8px;margin-top:4px}
+.frame-lab .comparison-card{display:flex;height:100%;min-width:0}
+.frame-lab .comparison-card .card{width:100%;min-height:218px}
+.illustrated[data-frame] .tarot-card{
+  --variant-trim:#d5a77a;
+  background:var(--frame-image) center/100% 100% no-repeat,#392e37;
+  border:0;box-shadow:0 5px 12px #17121b63;padding:11px 10px 26px;
+}
+.illustrated[data-frame="brass"]{--frame-image:url('./frames/brass.svg')}
+.illustrated[data-frame="ceramic"]{--frame-image:url('./frames/ceramic.svg')}
+.illustrated[data-frame="lacquer"]{--frame-image:url('./frames/lacquer.svg')}
+.illustrated[data-frame="ceramic"] .tarot-card{--variant-trim:#b3d8cb;--legend-plate:#294755;--well:#183444}
+.illustrated[data-frame="lacquer"] .tarot-card{--variant-trim:#e1a570;--legend-plate:#613b50;--well:#392738}
+.illustrated[data-frame] .tarot-card::before, .illustrated[data-frame] .tarot-card::after{content:none}
+.illustrated[data-frame] .tarot-card .card-head{border:1px solid color-mix(in srgb,var(--variant-trim) 80%,#261e2d);box-shadow:0 2px 0 #17192099}
+.illustrated[data-frame] .tarot-card .engraving{box-shadow:0 0 0 1px var(--variant-trim)}
+.illustrated[data-frame="ceramic"] .tarot-card .engraving{border-radius:7px 7px 13px 13px}
+.illustrated[data-frame="lacquer"] .tarot-card .engraving{border-radius:3px 3px 12px 12px}
+.illustrated[data-frame] .tarot-card .card-rule{background:linear-gradient(var(--legend-plate),#24212b)}
+.illustrated[data-frame] .tarot-card .origin{display:none}
+.illustrated[data-frame] .tarot-card .rank{border-color:var(--variant-trim)}
+@media(max-width:380px){.frame-lab .art-grid{grid-template-columns:repeat(2,minmax(0,1fr))} .illustrated[data-frame] .tarot-card{padding-inline:7px}}

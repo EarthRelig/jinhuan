@@ -40,7 +40,7 @@ function deckReadout(s){
   return `<div class="deck-readout" aria-label="牌组用途"><span>牌组 ${s.deck.length} 张</span>${jobLabels(cardJobs,deckJobs(s.deck))}
     <small>一张牌可承担多种用途</small></div>`
 }
-function face(id,i,action,disabled=false,compare=false,cost,state,selectable=false) {
+export function face(id,i,action,disabled=false,compare=false,cost,state,selectable=false) {
   const c=card(id)
   const value=compare?`<em class="upgrade-diff">${c.base} → <strong>${c.v}</strong></em>`:`<strong>${c.v}</strong>`
   const effect=upgraded(id)?c.template.replace('#',value):c.text
@@ -68,7 +68,7 @@ function face(id,i,action,disabled=false,compare=false,cost,state,selectable=fal
   const secondary=colors[c.partner]||primary
   const edge=`<i class="origin" style="--job-primary:${primary};--job-secondary:${secondary}" aria-hidden="true"></i>`
   const jobs=inHand?[]:cardJobsOf(c)
-  const copy=head+cardIllustration(c,id)+`<span class="card-rule">${body}${jobs.length?jobLabels(jobs):''}</span>`+rankLabel(c.rarity)+edge
+  const copy=head+cardIllustration(id)+`<span class="card-rule">${body}${jobs.length?jobLabels(jobs):''}</span>`+rankLabel(c.rarity)+edge
   const cls='card tarot-card tier-'+c.rarity+(c.checks?' fate':'')
   if(inHand){
     const offense=isAttack(c)||outcomes.some(x=>x.hit||x.armor||x.poison)||/中毒|易伤|虚弱|敌人跳过/.test(c.template)
@@ -464,6 +464,8 @@ export function mount(host,uid,close,onPlaying,challenge) {
     illustrated=localStorage.getItem(displayKey)!=='text'
     fast=localStorage.getItem(displayKey+'.fast')==='1'
     muted=localStorage.getItem(displayKey+'.sound')!=='1'
+    const frame=localStorage.getItem('ascent.card-frame')
+    if(['brass','ceramic','lacquer'].includes(frame))panel.dataset.frame=frame
   }catch{}
   function motionControls(){
     return `<button type="button" data-act="speed" aria-pressed="${fast}">${fast?'演出 ×2':'演出 ×1'}</button>

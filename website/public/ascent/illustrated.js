@@ -2,8 +2,8 @@ import {chapter,chapters,keeperOf} from './keepers.js'
 import {roleOf,roomName} from './game.js'
 import {battleHud} from './battle-view.js'
 import {hasBranches,mapTrails} from './routes.js'
-import {paintedPlate} from './card-art.js'
 import {baseId} from './expansion.js'
+import {generatedArtIds,artRevision} from './generated-art.js'
 
 export function heroArt(role){
   return new URL(`./illustrations/hero-${role}.svg`,import.meta.url).href
@@ -36,16 +36,15 @@ function emblem(key,cls=''){
   return `<svg class="${cls}" viewBox="0 0 64 64" aria-hidden="true"><path d="${glyphs[key]}"/></svg>`
 }
 
-const colorStudies=new Map([[1,'格挡'],[24,'燃血'],[32,'空城计']])
-export function cardIllustration(card,id){
+const generatedArt=new Set(generatedArtIds)
+export function cardIllustration(id){
   const base=baseId(id)
-  const name=card.name.replace(/⁺$/,'')
-  if(colorStudies.get(base)===name){
+  if(generatedArt.has(base)){
     const url=new URL(`./painted/${base}-gpt.webp`,import.meta.url)
-    return `<span class="engraving painted-card" aria-hidden="true"><img src="${url.href}" width="640" height="404" alt="" draggable="false" decoding="async"></span>`
+    url.searchParams.set('v',artRevision)
+    return `<span class="engraving painted-card" aria-hidden="true"><img src="${url.href}" width="640" height="404" alt="" draggable="false" decoding="async" loading="lazy"></span>`
   }
-  const art=paintedPlate(base,name)
-  return art?`<span class="engraving" aria-hidden="true">${art}</span>`:''
+  return ''
 }
 
 const roomGlyph={fight:'sword',elite:'skull',boss:'crown',rest:'fire',shop:'bag',thief:'hand',event:'question'}

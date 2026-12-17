@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {availableRooms} from '../public/ascent/routes.js'
 import {native,cardIds,eventCard,paths,events,relics,act,create,roles,card,playable,limits,restore,incoming,intent,endPreview,raiseOdds,jackpotOdds,practice,furyPower} from '../public/ascent/game.js'
 import {keepers} from '../public/ascent/keepers.js'
 
@@ -232,7 +233,7 @@ for(const {k:kind,variant,path=0,enemyHp,poison,turn,hp,haunts,revive,damage,los
 // 守桥人、52D、隐藏终章和 48 位守关者，分别空过、极限堆甲、以及每回合直接补满护甲。不主动攻击，终章保留第四张牌追加中毒的信物。
 let trials=0,longest=0
 for(const role of roles)for(const k of [...keepers,{id:-3},{id:-2},{id:-1}])for(const mode of ['idle','wall','cap']){
-  const hero=create(k.id+1,role.id)
+  const hero=create(k.id+1,role.id,0,0,false,1)
   hero.deck=[308,107,107,108,108,109,101,168,209,209,152,303]
   hero.items.push(1,2,6,10,16,24,31,34,35,49,50,61,73)
   let s
@@ -290,13 +291,16 @@ for(const id of events.keys())for(const option of [0,1]){
   assert.equal(s.phase,'reward')
   assert.equal(s.cash,58)
   act(s,'skip')
-  s.route[1]=[{kind:'shop'}];act(s,'enter')
+  const shop=availableRooms(s)[0]
+  s.route[1][shop]={...s.route[1][shop],kind:'shop'}
+  act(s,'enter',shop)
   const price=s.stock[0].price
   act(s,'buy',0)
   assert.equal(s.cash,58-price)
   act(s,'leave')
-  s.route[s.floor-1]=[{kind:'fight',id:0}]
-  act(s,'enter')
+  const next=availableRooms(s)[0]
+  s.route[s.floor-1][next]={...s.route[s.floor-1][next],kind:'fight',id:0}
+  act(s,'enter',next)
   assert.equal(s.fight.chips,3)
 }
 {

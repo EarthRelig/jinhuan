@@ -9,6 +9,8 @@ import {publicChatName} from '../services/anon-identity'
 import {create,act,roles} from '../../public/ascent/game.js'
 // @ts-expect-error 每日种子与难度使用同一算法。
 import {daily,dayOf} from '../../public/ascent/ascension.js'
+// @ts-expect-error 浏览器与服务端校验相同的可达节点。
+import {availableRooms,routeVersion} from '../../public/ascent/routes.js'
 
 export const ascent=new Hono<Ctx>()
 const path='/api/chat/groups/:gid/ascent'
@@ -32,10 +34,10 @@ ascent.post(path,async c=>{
   sameOrigin(c)
   const gid=activityMessageId(c.req.param('gid')),u=needUser(c),db=c.env.DB
   await assertCurrentAccess(c,u.id,gid)
-  const {job,seed,level,inverse,day,moves}=await boundedJson(c,131072)
+  const {job,seed,level,inverse,day,moves,mapVersion=1}=await boundedJson(c,131072)
   if(typeof job!=='number'||!Number.isInteger(job)||!roles[job]||typeof seed!=='number'||seed!==(seed>>>0)||
     typeof level!=='number'||!Number.isInteger(level)||level<0||level>10||typeof inverse!=='boolean'||typeof day!=='number'||
-    !Array.isArray(moves)||moves.length<1||moves.length>6000)return fail(400,'挑战参数无效')
+    (mapVersion!==1&&mapVersion!==routeVersion)||!Array.isArray(moves)||moves.length<1||moves.length>6000)return fail(400,'挑战参数无效')
   const today=dayOf()
   if(day!==0){
     const expected=daily(today)
@@ -44,10 +46,11 @@ ascent.post(path,async c=>{
     const prev=await db.prepare('SELECT level FROM ascent_scores WHERE gid=? AND player=? AND job=? AND day=0 AND won=1').bind(gid,u.id,job).first<{level:number}>()
     if(!prev||level>prev.level+1)return fail(409,'请先在本群完成前一档挑战')
   }
-  const run=create(seed,roles[job].id,0,level,inverse)
+  const run=create(seed,roles[job].id,0,level,inverse,mapVersion)
   run.daily=day
   for(const move of moves){
     if(!Array.isArray(move)||move.length!==2||typeof move[0]!=='string'||move[0].length>16||!Number.isInteger(move[1])||move[1]<0||move[1]>255||run.phase==='won'||run.phase==='lost')return fail(400,'回放操作无效')
+    if(move[0]==='enter'&&(run.phase!=='route'||!availableRooms(run).includes(move[1])))return fail(400,'回放路线不可达')
     act(run,move[0],move[1])
   }
   const won=Number(run.phase==='won')

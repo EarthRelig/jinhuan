@@ -45,7 +45,7 @@ for(let seed=0;seed<500;seed++){
   const r=sideRoom(seed,2),kind=r.special||r.kind
   if(seen.has(kind))continue
   seen.add(kind)
-  const s=create(seed);s.floor=2;s.route[1]=[r];act(s,'enter')
+  const s=create(seed,'gambler',0,0,false,1);s.floor=2;s.route[1]=[r];act(s,'enter')
   if(r.special){
     for(let i=0;i<(kind==='arena'?2:1);i++){
       const f=s.fight

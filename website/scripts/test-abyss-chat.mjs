@@ -258,16 +258,29 @@ try {
     const {day}=(await api(path,member,200)).body
     const {daily}=await import('../public/ascent/ascension.js')
     const {create,act,roles}=await import('../public/ascent/game.js')
+    const {routeVersion}=await import('../public/ascent/routes.js')
     const {seed,role,level}=daily(day)
     const run=create(seed,roles[role].id,0,level)
     run.daily=day
     const moves=[['enter',0]]
     act(run,'enter')
     while(run.phase==='battle'){act(run,'end');moves.push(['end',0])}
-    const result={job:role,inverse:false,level,day,seed,moves}
+    const result={job:role,inverse:false,level,day,seed,mapVersion:routeVersion,moves}
     await post(path,member,400,{...result,moves:moves.slice(0,1)})
     await post(path,member,409,{...result,seed:seed+1})
     await post(path,member,409,{...result,day:0,level:10})
+    await post(path,member,400,{...result,mapVersion:99})
+    const old=create(seed,roles[role].id,0,level,false,1)
+    const oldMoves=[['enter',0]]
+    act(old,'enter')
+    while(old.phase==='battle'){act(old,'end');oldMoves.push(['end',0])}
+    const {mapVersion,...legacy}=result
+    await post(path,member,200,{...legacy,moves:oldMoves})
+    // Valid first-floor playthrough followed by an attempted jump to the other branch.
+    const firstFloor=[['enter',0],['play',2],['play',3],['play',1],['end',0],['play',1],['play',2],['play',4],['take',0]]
+    const invalid=await post(path,member,400,{...result,seed:1638577082,job:0,day:0,level:0,
+      moves:[...firstFloor,['enter',1]]})
+    assert.equal(invalid.body.error,'回放路线不可达')
     await post(path,member,200,result)
     await post(path,member,200,result)
     const ranks=(await api(path,other,200)).body.today

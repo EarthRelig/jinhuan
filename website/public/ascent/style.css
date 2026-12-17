@@ -515,6 +515,12 @@ article:has(.last-bet){background:linear-gradient(150deg,#401b1c,#141519 65%)}
 .map-layout aside section+section{margin-top:0}
 .route-choices .title{margin-top:0}
 .route-choices .choices{grid-template-columns:1fr;margin-bottom:0}
+.route-rule{font-size:13px;color:#e3c89d}
+.choice .route-stops{display:flex;flex-wrap:wrap;gap:4px;letter-spacing:0}
+.route-stops span{border:1px solid #8e7655;border-radius:5px;padding:1px 5px;color:#f1dcb2;background:#2d2820}
+.text-route{margin:8px 0 16px}
+.text-route summary{color:#eac98c;cursor:pointer}
+.text-route .ink-map{margin-top:7px}
 .ink-map{
   --ink:#432e2b;--ink-past:#7c342d;position:relative;max-height:min(570px,64vh);overflow:auto;color:var(--ink);
   border:1px solid #ae8253;border-radius:9px 5px 10px 4px;background:#c5a16e;scrollbar-color:#99734c #ddbb8a;
@@ -530,27 +536,29 @@ article:has(.last-bet){background:linear-gradient(150deg,#401b1c,#141519 65%)}
 .ink-page::before{content:"";position:absolute;inset:6px 5px;border:1px solid #86583186;border-radius:5px 3px 6px 3px;pointer-events:none}
 .ink-heading{display:flex;align-items:baseline;justify-content:space-between;gap:6px;padding:4px 4px 7px;border-bottom:2px solid #9d6a4f;font-family:"Songti SC",SimSun,serif}
 .ink-heading b{font-size:18px}.ink-heading span{font-size:11px;white-space:nowrap}
-.ink-row{height:61px;position:relative;isolation:isolate}
-.ink-floor{position:absolute;left:2px;top:16px;font:700 11px Georgia,serif;color:#6c4a39}
-.ink-route{position:absolute;inset:0;width:100%;height:100%;color:#624530;pointer-events:none;overflow:visible}
+.ink-row{height:61px;position:relative;margin-left:16px}
+.ink-floor{position:absolute;left:-17px;top:16px;font:700 11px Georgia,serif;color:#6c4a39}
+.ink-route{position:absolute;left:0;top:-61px;width:100%;height:122px;color:#624530;pointer-events:none;overflow:visible}
 .ink-route path{fill:none;stroke:currentColor;stroke-width:1.5;stroke-dasharray:2.5 4;stroke-linecap:round;vector-effect:non-scaling-stroke}
-.ink-row.past .ink-route{color:var(--ink-past);opacity:.7}
-.ink-row.past .ink-route path{stroke-dasharray:none}
-.ink-row.current .ink-route{color:#9e4832}
-.ink-row.future .ink-route{opacity:.57}
+.ink-route path.taken{color:var(--ink-past);stroke-dasharray:none;stroke-width:2.3}
+.ink-route path.active{color:#9e4832;stroke-width:2.3}
+.ink-route path.blocked{opacity:.23}
 .ink-node{
   position:absolute;top:7px;left:var(--x);width:44px;height:44px;margin-left:-22px;display:grid;place-items:center;
-  color:inherit;border:1px solid transparent;border-radius:48% 52% 49% 51%;padding:5px;background:#e2c49a;
+  z-index:1;color:inherit;border:1px solid transparent;border-radius:48% 52% 49% 51%;padding:5px;background:#e2c49a;
 }
 .ink-node svg,.ink-legend svg{width:100%;height:100%;stroke:currentColor;stroke-width:2.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
-.ink-row.current .ink-node{color:#8e2f28;border:2px solid #a54e39;background:#f3d6a9;box-shadow:0 0 0 2px #9e503344}
-.ink-row.current .ink-node:hover,.ink-row.current .ink-node:focus-visible{background:#f8dfa8;color:#6b211d;border-color:#6b291e}
+.ink-node[data-node-state="available"]{color:#8e2f28;border:2px solid #a54e39;background:#f3d6a9;box-shadow:0 0 0 2px #9e503344}
+.ink-node[data-node-state="available"]:hover,.ink-node[data-node-state="available"]:focus-visible{background:#f8dfa8;color:#6b211d;border-color:#6b291e}
 .ink-node.seal{box-shadow:0 0 0 2px #bd654b inset}
-.ink-row.past .ink-node{border:1px solid #a37956;opacity:.58}
-.ink-row.future .ink-node{opacity:.78}
+.ink-node[data-node-state="visited"]{border:2px solid var(--ink-past);color:var(--ink-past);transform:rotate(-4deg)}
+.ink-node[data-node-state="past"]{opacity:.58}
+.ink-node[data-node-state="blocked"]{color:#7f6a5d;background:#dec297;border:1px dashed #ac916a}
+.ink-node[data-node-state="blocked"] svg{opacity:.52}
 .ink-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;border-top:1px solid #9b6d4f;padding:8px 0 3px}
 .ink-legend span{display:inline-flex;align-items:center;gap:3px;font-size:11px}
 .ink-legend svg{height:17px;width:17px}
+.ink-guide{font-size:11px;text-align:center;color:#6c4835;margin:2px 0 0}
 
 .ascent-arena{
   position:relative;isolation:isolate;overflow:hidden;height:clamp(210px,30vw,345px);margin:8px 0 12px;border:1px solid #a98566;

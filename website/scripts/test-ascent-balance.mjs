@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {recipes,cardIds,incoming,canRemove,act,create,eventAllowed,playable,cards,relics,card,actualCost} from '../public/ascent/game.js'
 import {keepers} from '../public/ascent/keepers.js'
 import {upgraded,builds,schoolOf} from '../public/ascent/expansion.js'
+import {availableRooms} from '../public/ascent/routes.js'
 
 const buildRoles=['gambler','berserker','alchemist','magician','sentinel','magician','gambler','pact']
 const runs=Number(process.env.ASCENT_SAMPLES||16)
@@ -52,7 +53,7 @@ function fight(s){
   return {win:Number(!lost(s)),score:Math.round((hp-s.hp)*-1+100*(1-f.hp/max)),turns:f.turn}
 }
 const init=(seed,deck,role='gambler')=>{
-  const s=create(Math.imul(seed+577,2654435761)>>>0,role)
+  const s=create(Math.imul(seed+577,2654435761)>>>0,role,0,0,false,1)
   s.cash=55;s.deck=deck.map(id=>card(id).owner&&card(id).owner!==role&&card(id).partner!==role?0:id)
   return s
 }
@@ -162,7 +163,11 @@ const totals=builds.map((school,idx)=>{
       switch(s.phase){
         case 'awakening':act(s,'awaken',seed%3);break
         case 'thief':act(s,'leave');break
-        case 'route':act(s,'enter',s.route[s.floor-1][1]?.kind==='event'&&s.floor%10!==3&&seed%2?1:0);break
+        case 'route':{
+          const options=availableRooms(s)
+          const event=s.floor%10!==3&&seed%2?options.find(i=>s.route[s.floor-1][i].kind==='event'):undefined
+          act(s,'enter',event??options[0]);break
+        }
         case 'battle':fight(s);break
         case 'shop':{
           act(s,'buy',3)
@@ -185,6 +190,8 @@ const totals=builds.map((school,idx)=>{
         case 'rest':act(s,s.hp>s.max-17&&s.deck.some(id=>!upgraded(id))?'upgrade':'rest');break
         case 'upgrade':act(s,'choose',s.deck.findIndex(id=>!upgraded(id)));break
         case 'remove':act(s,'choose',s.deck.findIndex((_,i)=>canRemove(s,i)));break
+        case 'risk':act(s,'leave');break
+        case 'duplicate':act(s,'skip');break
         default:assert.fail(s.phase)
       }
     }

@@ -4,6 +4,7 @@ import {professionState,jobAction,careerEffect,followers,infuse,borrow} from './
 import {baseId,cardIndex,upgraded,extraCards,additions,extraRelics,encounters,eventText,schoolOf,rarity,relicTier} from './expansion.js'
 import {keepers,keeperOf,chapter,bonus,adjustDamage,guard,recover} from './keepers.js'
 import {battleEvent} from './combat-events.js'
+import {branchChapter,enterRoute,routeVersion} from './routes.js'
 
 // 随机数随局保存，读取界面不会改变下一抽。
 function roll(s,n){
@@ -231,9 +232,10 @@ function ascend(s){
     s.route.push([{kind:'boss',id:13}])
     heal(s,chapterHeal(s))
   }else{
-    // 每章路线由入场种子生成，日赛中不受之前出牌和奖励随机数影响。
+    // 新分岔和每日路线使用独立的章节种子。旧普通局沿用当时的随机序列。
     const prior=s.seed
-    if(s.daily)s.seed=hash(s.initialSeed,floor)
+    const fixed=s.daily||s.mapVersion===routeVersion
+    if(fixed)s.seed=hash(s.initialSeed,floor)
     // 同局不重复题型。两章各有一次可跳过的试炼。
     const used=new Set(s.route.flat().filter(keeperOf).map(r=>keeperOf(r).kind))
     const pool=sample(s,[...new Set(keepers.map(k=>k.kind))].filter(k=>!used.has(k)),5)
@@ -248,8 +250,9 @@ function ascend(s){
       else if(i===7)s.route.push([shop,event])
       else s.route.push([{kind:'fight',id:62+(floor===10?0:14)+roll(s,14)},event])
     }
-    if(s.daily)s.seed=prior
+    if(fixed)s.seed=prior
     if(s.level!=null)s.route[floor+6].push(sideRoom(s.initialSeed,floor+7))
+    if(s.mapVersion===routeVersion)branchChapter(s,floor,events.length)
     heal(s,chapterHeal(s))
   }
   next(s)
@@ -265,7 +268,7 @@ export const paths=[
   {name:'血祭',cards:[47,0],tip:'每回合首次主动失血获得 1 甲'},
   {name:'咒契',cards:[96,89],tip:'带着诅咒开战时获得 3 点力量'}
 ]
-export function create(seed,role='gambler',path=0,level=0,inverse=false){
+export function create(seed,role='gambler',path=0,level=0,inverse=false,mapVersion=routeVersion){
   const r=roleOf({role})
   const s={version:1,level,inverse,initialSeed:seed,trophies:[],seals:0,seed,role:r.id,hp:r.hp,max:r.hp,cash:r.cash,floor:1,deck:[...r.deck],items:[...r.items],log:[],wins:0,phase:'route'}
   if(path===0){
@@ -290,6 +293,11 @@ export function create(seed,role='gambler',path=0,level=0,inverse=false){
     return [fight,event]
   })
   s.route[1].push(sideRoom(seed,2))
+  if(mapVersion===routeVersion){
+    s.mapVersion=routeVersion
+    s.routeVisits=[]
+    branchChapter(s,0,events.length)
+  }
   log(s,'门票已撕开。你带着 '+s.cash+' 枚金币走入地狱赌城。')
   return s
 }
@@ -1467,7 +1475,7 @@ export function act(s,action,i=0) {
       if(action==='ascend')ascend(s)
       else if(action==='finish'&&s.floor===30)s.phase='won'
       break
-    case 'route':if(action==='enter'&&s.route[s.floor-1][i])enter(s,s.route[s.floor-1][i]);break
+    case 'route':if(action==='enter'&&enterRoute(s,i))enter(s,s.route[s.floor-1][i]);break
     case 'battle':{
       const f=s.fight,block=f.block,energy=f.energy
       if(f.bet){

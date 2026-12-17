@@ -5,6 +5,7 @@ import {die,diceFace,badge,prediction,effects,workshop,suitList} from './tactics
 import {keepers,keeperOf,chapter,chapters} from './keepers.js'
 import {upgraded,eventText,relicTier} from './expansion.js'
 import {battleStage,cardIllustration,heroArt,routeSheet} from './illustrated.js'
+import {availableRooms,branchHighlights,routeVersion} from './routes.js'
 import {burstDamage,debtCost,forecast,paths,canExchange,eventCard,drainGain,limits,healRoom,endPreview,cardIds,furyPower,odds,raiseOdds,hexCount,fatigueDamage,fatigueStart,roles,roleOf,canRemove,actualCost,cards,activeKeeper,restore,practice,create,act,preview,roomName,card,relics,intent,playable,restGain,events,eventAllowed} from './game.js'
 
 import {captureBattle} from './combat-events.js'
@@ -94,22 +95,36 @@ function codex(s){
 }
 function route(s,illustrated){
   const rooms=s.route[s.floor-1],k=keeperOf(rooms[0])
+  const available=availableRooms(s)
+  const branches=s.mapVersion===routeVersion
+  const byLane=(a,b)=>(rooms[a].lane??a)-(rooms[b].lane??b)
+  const ordered=rooms.map((_,index)=>index).sort(byLane)
+  const directions={2:['左路','右路'],3:['左路','中路','右路'],4:['左路','中左路','中右路','右路']}
   const label=s.floor===1?'入场券只有半张':s.floor===10?'赌城最后一桌':s.floor===31?'半张票的背面':k?(rooms[0].trial?'封印试炼':k.title):'高塔里的岔路'
   const line=s.floor===1?'「另一半，赢了我就给你。」52D 把骰子推过桌沿。挑一个对手，往第十层走。':
     s.floor===10?'52D 把发卡摘下，压在半张入场券上。「你想押什么？」':
     s.floor===31?'「你还记得吗？我们赌的，从来就不是这张票。」':k?'「'+k.quote+'」':'生命、金币、遗物和牌组会带到下一层。只能选一条路。'
   const choices=title('第 '+s.floor+' 层　/　'+chapters[chapter(s.floor)],label,line)+
-    '<div class="choices">'+rooms.map((r,i)=>{
+    (branches&&s.floor%10!==0&&s.floor!==31?'<p class="route-rule">沿当前连线前进。选过的支路在本章关主处汇合。</p>':'')+
+    '<div class="choices">'+ordered.map(i=>{
+      const r=rooms[i]
+      const reachable=available.includes(i)
       const boss=keeperOf(r)
       const extra=rooms[r.special||r.kind]
+      const stops=branches&&reachable?branchHighlights(s,i):[]
+      const ahead=stops.length?'<small class="route-stops">'+stops.map(({floor,label,optional})=>`<span>${floor}F ${label}${optional?'（可选）':''}</span>`).join('')+'</small>':''
+      const lane=branches&&rooms.length>1?directions[rooms.length][ordered.indexOf(i)]+'　·　':''
       const desc=extra?'<p>'+extra[1]+'</p>':r.id===90?'<p>隐藏强敌 · 每次攻击令镜中人本回合攻击 +3，最多 +12；下回合复制你的剩余护甲，最多 10 点。胜利额外获得遗物。</p>':boss?hallmark(boss)+'<p>信物 · '+boss.item+'　'+boss.boon+'</p>'+
-        (r.trial?'<strong>胜利可得一枚封印。绕行会错过隐藏终章。</strong>':''):
+        (r.trial?'<p class="gold">胜利可得一枚封印。绕行会错过隐藏终章。</p>':''):
         '<p>'+(s.floor===10?'半血后提升攻击':s.floor===31?'每回合逆序借用一件信物原主的技能。第 4 张牌起每张使本回合进攻 +4，半血后狂怒。':
-        r.kind==='fight'?'赢得 '+goldLabel((goldFor(s,'fight')+(s.items.includes(3)?12:0))+' 枚金币')+'，三选一收牌':hints[r.kind])+'</p>'
-      return button('enter','<small>'+(icons[r.kind]||'✦')+'　'+(kinds[r.kind]||'险境')+'</small><h3>'+roomName(r)+'</h3>'+
-        (['fight','elite','boss'].includes(r.kind)?'<span>'+preview(s,r.id,r)+'</span>'+modifiers(s,r).map(t=>'<p class="gold">'+t+' · '+traits[t]+'</p>').join(''):'')+desc+'<strong>进入　→</strong>',i,'choice '+r.kind)
+        r.kind==='fight'?'赢得 '+goldLabel((goldFor(s,'fight')+(s.items.includes(3)?12:0))+' 枚金币')+'，三选一收牌':
+          r.kind==='rest'?`恢复 ${Math.min(s.max-s.hp,restGain(s))} 点生命，或强化一张牌`:hints[r.kind])+'</p>'
+      return button('enter','<small>'+lane+(icons[r.kind]||'✦')+'　'+(kinds[r.kind]||'险境')+'</small><h3>'+roomName(r)+'</h3>'+
+        (reachable&&['fight','elite','boss'].includes(r.kind)?'<span>'+preview(s,r.id,r)+'</span>'+modifiers(s,r).map(t=>'<p class="gold">'+t+' · '+traits[t]+'</p>').join(''):'')+
+        (reachable?desc+ahead+'<strong>进入　→</strong>':'<strong>未连通</strong>'),i,'choice '+r.kind,!reachable)
     }).join('')+'</div>'
-  return illustrated?`<div class="illustrated-route">${routeSheet(s)}<section class="route-choices">${choices}</section></div>`:choices
+  return illustrated?`<div class="illustrated-route">${routeSheet(s)}<section class="route-choices">${choices}</section></div>`:
+    (branches?'<details class="text-route"><summary>查看完整路线</summary>'+routeSheet(s)+'</details>':'')+choices
 }
 function furyPanel(s){
   const f=s.fight
@@ -489,7 +504,7 @@ export function mount(host,uid,close,onPlaying,challenge) {
     if(pending.has(run))return
     pending.add(run)
     notice='正在核验群榜成绩…'
-    onPlaying.scores({seed:run.initialSeed,job:roles.indexOf(roleOf(run)),level:run.level,inverse:run.inverse,day:run.daily||0,moves:run.moves}).then(()=>{
+    onPlaying.scores({seed:run.initialSeed,job:roles.indexOf(roleOf(run)),level:run.level,inverse:run.inverse,day:run.daily||0,mapVersion:run.mapVersion||1,moves:run.moves}).then(()=>{
       run.synced=true
       if(!run.daily&&run.phase==='won'){
         progress.best[run.role]=Math.max(progress.best[run.role]??-1,run.level)
@@ -511,7 +526,8 @@ export function mount(host,uid,close,onPlaying,challenge) {
     const activeHand=root.activeElement?.closest('.battle-hand button[data-act="play"]')
     const handIndex=activeHand?Number(activeHand.dataset.i):null
     const f=s.fight
-    const snapshot=Number.isInteger(s.initialSeed)?[s.floor,s.hp,s.max,f?.hp??0,f?.block??0,f?.turn??0,s.initialSeed,roles.indexOf(roleOf(s)),f?.poison??0,f?.energy??0,s.path??0,1000+(s.level||0)+100*Number(!!s.inverse),...s.deck.slice(0,78)]:null
+    const snapshot=Number.isInteger(s.initialSeed)?[s.floor,s.hp,s.max,f?.hp??0,f?.block??0,f?.turn??0,s.initialSeed,roles.indexOf(roleOf(s)),f?.poison??0,f?.energy??0,s.path??0,
+      (s.mapVersion===routeVersion?2000:1000)+(s.level||0)+100*Number(!!s.inverse),...s.deck.slice(0,78)]:null
     if(onPlaying)onPlaying.daily=s.daily||0
     onPlaying?.((!home||!!s.practice)&&!['won','lost'].includes(s.phase),snapshot)
     const deck=view==='deck',help=view==='help',role=roleOf(s)
@@ -531,7 +547,7 @@ export function mount(host,uid,close,onPlaying,challenge) {
       const change=()=>{
         level=Number(panel.querySelector('#level').value)
         inverse=panel.querySelector('#inverse').checked
-        challenge={path:challenge?.path,seed:panel.querySelector('#seed').value}
+        challenge={...challenge,seed:panel.querySelector('#seed').value}
         render()
       }
       panel.querySelector('#level').onchange=change
@@ -681,7 +697,7 @@ export function mount(host,uid,close,onPlaying,challenge) {
       const seed=panel.querySelector('#seed').value
       selected=roles[Number(b.dataset.i)]
       level=0;inverse=false
-      challenge=seed?{seed}:null
+      challenge=seed?{seed,mapVersion:challenge?.mapVersion}:null
     }
     else if(['deck','help','codex','collection'].includes(a))view=view===a?'':a
     else if(a==='backView')view=''
@@ -691,7 +707,7 @@ export function mount(host,uid,close,onPlaying,challenge) {
         if(!seed.reportValidity())return
         key=normalKey
         const runSeed=seed.value===''?crypto.getRandomValues(new Uint32Array(1))[0]:Number(seed.value)
-        s=create(runSeed,selected.id,challenge?.path??0,level,inverse)
+        s=create(runSeed,selected.id,challenge?.path??0,level,inverse,challenge?.mapVersion)
         if(!s.path){s.moves=[];s.group=scope}
         notice='';ordinary=s
         challenge=null

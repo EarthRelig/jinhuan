@@ -2,6 +2,7 @@ import {chapter,chapters,keeperOf} from './keepers.js'
 import {roleOf,roomName} from './game.js'
 import {baseId} from './expansion.js'
 import {battleHud} from './battle-view.js'
+import {chapterMap,roomLinks,routeVersion} from './routes.js'
 
 export function heroArt(role){
   return new URL(`./illustrations/hero-${role}.svg`,import.meta.url).href
@@ -65,27 +66,29 @@ export function cardIllustration(card,id,kind){
 
 const roomGlyph={fight:'sword',elite:'skull',boss:'crown',rest:'fire',shop:'bag',thief:'hand',event:'question'}
 export function routeSheet(run){
-  const area=chapter(run.floor),start=area*10
-  const floors=run.route.slice(start,start+10)
-  const xs=[22,45,68,88]
-  const offsets={1:[50],2:[32,68],3:[22,50,78],4:xs}
+  const area=chapter(run.floor),start=area*10,floors=chapterMap(run)
   return `<div class="ink-map" aria-label="${chapters[area]}路线图"><div class="ink-page">
     <div class="ink-heading"><b>${chapters[area]}</b><span>第 ${start+1}–${start+floors.length} 层</span></div>
-    ${floors.map((rooms,row)=>{
-      const floor=start+row+1
-      const state=floor===run.floor?'current':floor<run.floor?'past':'future'
-      const at=offsets[rooms.length]
-      const paths=rooms.map((_,i)=>`M50 65 Q${at[i]} 47 ${at[i]} 27T50 -5`).join(' ')
-      return `<div class="ink-row ${state}"><span class="ink-floor">${floor}F</span>
-        <svg class="ink-route" viewBox="0 0 100 63" preserveAspectRatio="none" aria-hidden="true"><path d="${paths}"/></svg>
-        ${rooms.map((room,i)=>{
+    ${floors.map(({floor,nodes},row)=>{
+      const targets=floors[row+1]?.nodes||[]
+      const paths=nodes.flatMap(node=>roomLinks(run,floor,node.index).map(index=>{
+        const target=targets[index]
+        if(!target)return ''
+        const state=node.state==='visited'&&['visited','available'].includes(target.state)?'taken':
+          node.state==='blocked'||target.state==='blocked'?'blocked':node.state==='available'?'active':'open'
+        return `<path class="${state}" d="M${node.x} 90 C${node.x} 67 ${target.x} 52 ${target.x} 29"/>`
+      })).join('')
+      return `<div class="ink-row${floor===run.floor?' current':''}" data-floor="${floor}"><span class="ink-floor">${floor}F</span>
+        <svg class="ink-route" viewBox="0 0 100 122" preserveAspectRatio="none" aria-hidden="true">${paths}</svg>
+        ${nodes.map(({room,index,x,state})=>{
           const icon=emblem(roomGlyph[room.kind]||'question')
-          const label=roomName(room)
-          const attrs=`class="ink-node${room.trial?' seal':''}" style="--x:${at[i]}%" title="${label}"`
-          return state==='current'?`<button type="button" ${attrs} data-act="enter" data-i="${i}" aria-label="进入${label}">${icon}</button>`:`<span ${attrs} aria-label="${label}">${icon}</span>`
+          const label=roomName(room)+(room.trial?' · 封印试炼':'')+(state==='blocked'?' · 不可达':state==='visited'?' · 已走':'')
+          const attrs=`class="ink-node${room.trial?' seal':''}" data-node-state="${state}" data-node-index="${index}" style="--x:${x}%" title="${label}"`
+          return state==='available'?`<button type="button" ${attrs} data-act="enter" data-i="${index}" aria-label="进入${label}">${icon}</button>`:`<span ${attrs} aria-label="${label}">${icon}</span>`
         }).join('')}</div>`
     }).reverse().join('')}
     <div class="ink-legend">${Object.entries({fight:'战斗',elite:'精英',boss:'关主',rest:'休息',shop:'夜市',event:'奇遇'}).map(([kind,name])=>`<span>${emblem(roomGlyph[kind])}${name}</span>`).join('')}</div>
+    ${run.mapVersion===routeVersion?'<p class="ink-guide">实线为已走，朱线接可选房间，浅色为错过的支路。</p>':''}
   </div></div>`
 }
 

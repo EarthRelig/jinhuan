@@ -1,6 +1,5 @@
 import {chapter,chapters,keeperOf} from './keepers.js'
 import {roleOf,roomName} from './game.js'
-import {baseId} from './expansion.js'
 import {battleHud} from './battle-view.js'
 import {hasBranches,mapTrails} from './routes.js'
 import {paintedPlate} from './card-art.js'
@@ -36,18 +35,10 @@ function emblem(key,cls=''){
   return `<svg class="${cls}" viewBox="0 0 64 64" aria-hidden="true"><path d="${glyphs[key]}"/></svg>`
 }
 
-const cardMotifs={attack:['sword','bolt','hand'],guard:['shield','crown','shield'],toxin:['flask','skull','lamp'],
-  blood:['heart','hand','sword'],curse:['curse','skull','wheel'],luck:['dice','wheel','bag'],skill:['scroll','lamp','hand']}
-const specialMotifs={jackpot:'wheel',coin:'dice',exorcise:'lamp',chipAll:'bag',grandPrize:'crown',allIn:'hand',fortune:'flask',
-  guard:'shield',hit:'sword',pollution:'curse',draw:'scroll',mute:'bolt',poison:'flask',stun:'bolt',
-  summon:'skull',fix:'dice',nightmare:'curse'}
-const namedMotifs={'满堂彩':'wheel','掷骰子':'dice','出老千':'dice','幸运毒印':'flask','拆台':'bolt','看穿':'curse',
-  '白骨哨':'skull','招魂幡':'skull','守墓':'skull','送终':'skull','飞刀':'sword','安魂曲':'skull','火焰瓶':'fire'}
-export function cardIllustration(card,id,kind){
-  const base=baseId(id),choices=cardMotifs[kind]||cardMotifs.skill
+export function cardIllustration(card,kind){
   const name=card.name.replace(/⁺$/,'')
-  const motif=namedMotifs[name]||specialMotifs[card.type]||(/随从|召唤/.test(card.template)?'skull':/注入[^。]*火焰/.test(card.template)?'fire':choices[base%choices.length])
-  return `<span class="engraving" data-art="${motif}" aria-hidden="true">${paintedPlate(motif,kind,base)}</span>`
+  const art=paintedPlate(name,kind)
+  return art?`<span class="engraving" aria-hidden="true">${art}</span>`:''
 }
 
 const roomGlyph={fight:'sword',elite:'skull',boss:'crown',rest:'fire',shop:'bag',thief:'hand',event:'question'}

@@ -10,6 +10,8 @@ const examples=[
   ['gambler','raise',0,'chips',f=>{f.hand=[2]}],
   ['berserker','burst',0,'fury',f=>{f.fury=4}],
   ['sentinel','stance',1,'stance'],
+  ['sentinel','stance',2,'stance'],
+  ['sentinel','stance',0,'stance',f=>{f.stance=1}],
   ['alchemist','mix',2,'brew',f=>{f.mix=[0,1]}],
   ['pact','borrow',0,'contract'],
   ['magician','stashCard',0,'sleeve'],
@@ -51,6 +53,10 @@ try{
       const moving=await cue.evaluate(el=>el.getAnimations().some(animation=>animation.playState==='running')&&!!el.querySelector('svg'))
       assert.equal(moving,true,role)
       assert.equal(await cue.locator('svg').evaluate(el=>el.getAnimations().some(animation=>animation.playState==='running')),true,role)
+      const movement=await scope.locator('.arena-unit.hero .arena-portrait').evaluate(el=>
+        el.getAnimations().find(animation=>animation.effect.getKeyframes().some(frame=>frame.transform?.includes('rotate')))?.effect.getKeyframes().map(frame=>frame.transform).join('|'))
+      assert.ok(movement,`${role}/${action}/${index} should move the actual character`)
+      if(role==='sentinel')assert.match(movement,[/13%/,/-16%/,/25%/][index])
       await scope.locator('[data-resolving]').waitFor({state:'detached'})
       const end=scope.getByRole('button',{name:'结束回合',exact:true})
       const track=await end.evaluate(el=>{

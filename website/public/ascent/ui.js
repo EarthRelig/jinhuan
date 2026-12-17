@@ -68,7 +68,7 @@ function face(id,i,action,disabled=false,compare=false,cost,state,selectable=fal
   const secondary=colors[c.partner]||primary
   const edge=`<i class="origin" style="--job-primary:${primary};--job-secondary:${secondary}" aria-hidden="true"></i>`
   const jobs=inHand?[]:cardJobsOf(c)
-  const copy=head+cardIllustration(c,id,color)+body+(jobs.length?jobLabels(jobs):'')+rankLabel(c.rarity)+edge
+  const copy=head+cardIllustration(c,color)+body+(jobs.length?jobLabels(jobs):'')+rankLabel(c.rarity)+edge
   const cls='card tier-'+c.rarity+(c.checks?' fate':'')
   if(inHand){
     const offense=isAttack(c)||outcomes.some(x=>x.hit||x.armor||x.poison)||/中毒|易伤|虚弱|敌人跳过/.test(c.template)

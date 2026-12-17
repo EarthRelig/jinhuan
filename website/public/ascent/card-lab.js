@@ -1,7 +1,12 @@
 import {card,cardIds,roles} from './game.js'
 import {face} from './ui.js'
 import {cardIllustration} from './illustrated.js'
+import {editionFromUrl,editionUrl,setEdition} from './art-edition.js'
+import {rosesCardIds} from './tarot-assets.js'
 
+const edition=editionFromUrl(location.href)
+const roses=edition==='roses'
+setEdition(edition)
 const frames=['基础','普通','罕见','稀有','传说','诅咒']
 const ids=[...cardIds,600,601,602,603,604,605]
 const get=id=>document.getElementById(id)
@@ -15,6 +20,19 @@ const schoolLink=new URLSearchParams(location.search).get('school')
 if([...schoolPicker.options].some(item=>item.value===schoolLink))schoolPicker.value=schoolLink
 get('gallery-query').value=new URLSearchParams(location.search).get('q')||''
 picker.value=1
+const switcher=get('switch-card-edition')
+switcher.textContent=roses?'切换明亮版':'切换 1909 塔罗版'
+switcher.href=editionUrl(roses?'bright':'roses')
+get('play-card-edition').href=editionUrl(edition,new URL('./',location.href))
+switcher.addEventListener('click',()=>{
+  const next=editionUrl(roses?'bright':'roses')
+  const query=get('gallery-query').value.trim()
+  if(query)next.searchParams.set('q',query)
+  else next.searchParams.delete('q')
+  if(schoolPicker.value)next.searchParams.set('school',schoolPicker.value)
+  else next.searchParams.delete('school')
+  switcher.href=next
+})
 
 function attach(host){
   const root=host.attachShadow({mode:'open'})
@@ -22,8 +40,13 @@ function attach(host){
   style.rel='stylesheet'
   style.href=new URL('./style.css',import.meta.url).href
   const content=document.createElement('div')
-  content.className='illustrated frame-lab'
+  content.className='illustrated frame-lab'+(roses?' roses-preview':'')
   root.append(style,content)
+  if(roses){
+    const paper=document.createElement('link')
+    paper.rel='stylesheet';paper.href=new URL('./roses-preview.css',import.meta.url).href
+    style.after(paper)
+  }
   return content
 }
 const gallery=attach(get('gallery'))
@@ -56,7 +79,8 @@ function drawGallery(){
     const matchesJob=job==='all'||(job==='public'?!c.owner&&!c.pollution:job==='pollution'?c.pollution:c.owner===job||c.partner===job)
     return matchesSchool&&matchesJob&&c.name.toLocaleLowerCase('zh-CN').includes(query)
   })
-  get('gallery-count').textContent=`显示 ${results.length} / ${ids.length} 张`
+  get('gallery-count').textContent=`${roses?'1909 塔罗版':'明亮版'} · 显示 ${results.length} / ${ids.length} 张`+
+    (roses&&rosesCardIds.length<ids.length?` · 已重画 ${rosesCardIds.length} 张，其余暂用明亮版`:'')
   if(!results.length){gallery.innerHTML='<p>没有符合条件的牌。</p>';return}
   const artOnly=viewPicker.value==='art'
   gallery.innerHTML='<div class="cards art-grid'+(artOnly?' art-only':'')+'">'+results.map(id=>artOnly?

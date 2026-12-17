@@ -6,6 +6,7 @@ import {keepers,keeperOf,chapter,chapters} from './keepers.js'
 import {upgraded,eventText,relicTier} from './expansion.js'
 import {battleStage,cardIllustration,heroArt,routeSheet} from './illustrated.js'
 import {worldArt} from './world-art.js'
+import {isRoses,rosesWorld,rosesReference} from './art-edition.js'
 import {availableRooms,branchHighlights,branchLoad,hasBranches} from './routes.js'
 import {burstDamage,debtCost,forecast,paths,canExchange,eventCard,drainGain,limits,healRoom,endPreview,cardIds,furyPower,odds,raiseOdds,hexCount,fatigueDamage,fatigueStart,roles,roleOf,canRemove,actualCost,cards,activeKeeper,restore,practice,create,act,preview,roomName,card,relics,intent,playable,restGain,events,eventAllowed} from './game.js'
 
@@ -40,7 +41,7 @@ function deckReadout(s){
   return `<div class="deck-readout" aria-label="牌组用途"><span>牌组 ${s.deck.length} 张</span>${jobLabels(cardJobs,deckJobs(s.deck))}
     <small>一张牌可承担多种用途</small></div>`
 }
-export function face(id,i,action,disabled=false,compare=false,cost,state,selectable=false,frameTier) {
+export function face(id,i,action,disabled=false,compare=false,cost,state,selectable=false,frameTier,roses=isRoses()) {
   const c=card(id)
   const value=compare?`<em class="upgrade-diff">${c.base} → <strong>${c.v}</strong></em>`:`<strong>${c.v}</strong>`
   const effect=upgraded(id)?c.template.replace('#',value):c.text
@@ -69,7 +70,7 @@ export function face(id,i,action,disabled=false,compare=false,cost,state,selecta
   const secondary=colors[c.partner]||primary
   const edge=`<i class="origin" style="--job-primary:${primary};--job-secondary:${secondary}" aria-hidden="true"></i>`
   const jobs=inHand?[]:cardJobsOf(c)
-  const copy=head+cardIllustration(id,purpose)+`<span class="rank-crest" aria-hidden="true"></span><span class="card-rule">${body}${jobs.length?jobLabels(jobs):''}</span>`+edge
+  const copy=head+cardIllustration(id,purpose,roses)+`<span class="rank-crest" aria-hidden="true"></span><span class="card-rule">${body}${jobs.length?jobLabels(jobs):''}</span>`+edge
   const cls='card tarot-card tier-'+(frameTier??c.rarity)+(c.checks?' fate':'')
   const traits=`data-purpose="${purpose}"${upgraded(id)&&!c.pollution?' data-upgraded':''}`
   const palette=`--career-left:${primary};--career-right:${secondary};--school-tint:${schoolTints[c.school]||primary};`
@@ -434,9 +435,14 @@ function homePage(s,started,saved,close,illustrated,artPreview){
   const active=started&&!finished
   const status=active?chapters[chapter(s.floor)]+'　·　第 '+s.floor+' 层　·　生命 '+s.hp+' / '+s.max:
     finished?(s.phase==='won'?'上局通关':'上局止步')+'　·　第 '+s.floor+' 层':'七职业　◆　三章旅程　◆　四十八位守关者'
+  const printedSpread=isRoses()&&rosesWorld('tarot-spread')
+  const coverSpread=printedSpread?`<div class="home-tarot" aria-hidden="true"><img src="${printedSpread}" width="600" height="470" alt=""></div>`:
+    isRoses()?`<div class="home-tarot roses-spread" aria-hidden="true">
+      ${['wheel','priestess','tower'].map(name=>`<img src="${rosesReference(name)}" width="290" height="505" alt="">`).join('')}
+    </div>`:`<div class="home-tarot" aria-hidden="true"><img src="${worldArt('tarot-spread')}" width="640" height="640" alt=""></div>`
   return `<section class="cover">
     <div class="cover-top"><small>52D MEME　 /　${illustrated?'动画版':'文字版'}</small><div>${modeButton(illustrated)} ${windowButtons(close)}</div></div>
-    ${illustrated&&artPreview?`<div class="home-tarot" aria-hidden="true"><img src="${worldArt('tarot-spread')}" width="640" height="640" alt=""></div>`:coverArt()}
+    ${illustrated&&artPreview?coverSpread:coverArt()}
     <div class="home-body">
       <div class="arcana-title" aria-hidden="true">XVI　✦　THE TOWER</div>
       <h1>草饲高塔</h1>
@@ -451,7 +457,7 @@ function homePage(s,started,saved,close,illustrated,artPreview){
     </div>
   </section>`
 }
-export function mount(host,uid,close,onPlaying,challenge,{artPreview=false,demo}={}) {
+export function mount(host,uid,close,onPlaying,challenge,{artPreview=false,demo,resume=false}={}) {
   const root=host.attachShadow({mode:'open'})
   const doc=host.ownerDocument
   const css=doc.createElement('link')
@@ -462,6 +468,11 @@ export function mount(host,uid,close,onPlaying,challenge,{artPreview=false,demo}
     const visual=doc.createElement('link')
     visual.rel='stylesheet';visual.href=new URL('./art-preview.css',import.meta.url).href
     css.after(visual)
+    if(isRoses()){
+      const ink=doc.createElement('link')
+      ink.rel='stylesheet';ink.href=new URL('./roses-preview.css',import.meta.url).href
+      visual.after(ink)
+    }
   }
   const disposeHand=bindBattleHand(panel)
   const viewport=host.closest('dialog')||doc.scrollingElement
@@ -470,7 +481,7 @@ export function mount(host,uid,close,onPlaying,challenge,{artPreview=false,demo}
   viewport.style.overflowAnchor='none'
   const scope=onPlaying?.group??'local'
   const legacyKey='52dmeme.ascent.1.'+uid
-  const displayKey=legacyKey+'.display'
+  const displayKey=legacyKey+(artPreview&&isRoses()?'.roses.display':'.display')
   let illustrated=true,fast=false,muted=true,disposed=false,sceneAnimation=null
   let audio=null
   const reduce=doc.defaultView.matchMedia('(prefers-reduced-motion: reduce)')
@@ -535,12 +546,13 @@ export function mount(host,uid,close,onPlaying,challenge,{artPreview=false,demo}
   if(!started)s=fresh()
   restore(s)
   let ordinary=s
+  if(resume&&started&&!['won','lost'].includes(s.phase))home=false
   if(demo){
     selected=roles.find(r=>r.id===demo.role)||roles[0]
     if(demo.screen==='roles'){view='roles';illustrated=true}
     else if(demo.screen==='battle'){
       mainRun=s
-      s=practice(create(52,selected.id),[0,16,32,47][demo.backdrop]??0)
+      s=practice(create(52,selected.id),demo.boss??[0,16,32,47][demo.backdrop]??0)
       illustrated=true
       if(s.role==='berserker')s.fight.fury=4
       if(s.role==='reaper')s.fight.souls=3
@@ -606,6 +618,7 @@ export function mount(host,uid,close,onPlaying,challenge,{artPreview=false,demo}
     panel.classList.remove('in-battle')
     panel.classList.toggle('illustrated',illustrated)
     panel.classList.toggle('art-preview',illustrated&&artPreview)
+    panel.classList.toggle('roses-preview',illustrated&&artPreview&&isRoses())
     const previousHand=panel.querySelector('.battle-hand')?.scrollLeft||0
     const activeHand=root.activeElement?.closest('.battle-hand button[data-act="play"]')
     const handIndex=activeHand?Number(activeHand.dataset.i):null

@@ -1,0 +1,71 @@
+/* Separate lab edition, inspired only by the 1909 Roses & Lilies printing. */
+.roses-preview{--paper:#efe2bf;--ink:#29251f;--blue-ink:#253b51;--warm-gold:#91672b;--gold:#9a5e25;color:#29251f}
+.art-preview.roses-preview{background:#e7d4ac url('./roses-world/paper.webp') center/cover fixed;color:var(--ink)}
+.roses-preview .gold,.roses-preview strong{color:#713e12}.roses-preview p,.roses-preview .sub,.roses-preview li{color:#3d352a}
+.roses-preview :is(h1,h2,h3){color:#241d18;font-family:"Songti SC",SimSun,serif}
+.roses-preview :is(.menu-view,.role-info,.layout aside section){color:#27231d;background:#eeddb7;border-color:#594832}
+.roses-preview .menu-view details{background:#efe1bd;border-color:#8d7957}.roses-preview .menu-view summary{color:#554426}
+.roses-preview .role-art{background:#e3cfac url('./roses-world/role-stage.webp') center/cover;border-color:#4f4436;box-shadow:0 3px 0 #98875e}
+.roses-preview :is(.tarot-caption,.tarot-index,.arcana){color:#36291c;text-shadow:none}
+.roses-preview .role-art p{color:#2f251d;text-shadow:0 0 3px #f2e0b3}
+.roses-preview .cover{min-height:min(810px,88dvh);background:#dbc699}
+.roses-preview .cover::before{background:linear-gradient(90deg,#eadab218 34%,#efe2bbbb 70%,#eee1bdd9),url('./roses-world/cover.webp') center/cover}
+.roses-preview .cover::after{border-color:#473d2d;outline:1px solid #4a3b284f;outline-offset:-4px}
+.roses-preview .cover-top small,.roses-preview .arcana-title{color:#4e3425}
+.roses-preview .home-body h1{color:#30221a;text-shadow:0 1px 0 #fff1ce}
+.roses-preview .home-body :is(.motto,.save-note,.progress){color:#493626}
+.roses-preview .roses-spread{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;min-height:0;transform:translateY(-4%)}
+.roses-preview .roses-spread img{position:relative;width:114%;max-width:none;height:auto;filter:none;border:1px solid #473c31;border-radius:3px;box-shadow:2px 5px 6px #45331b59}
+.roses-preview .roses-spread img:nth-child(1){rotate:-10deg;translate:4% 5%}
+.roses-preview .roses-spread img:nth-child(2){rotate:11deg;translate:50% 5%;z-index:1}
+.roses-preview .roses-spread img:nth-child(3){rotate:-2deg;translate:-87% -4%;z-index:2}
+.roses-preview .battle-canvas{background:#d6bd93;border:1px solid #66533c;box-shadow:0 3px 0 #a58b65;min-height:calc(100dvh - 130px)}
+.roses-preview .battle-canvas::before{background:linear-gradient(#e3cba62b,transparent 21%,transparent 85%,#4d453120)}
+.roses-preview .battle-canvas .combat-painting{filter:none}
+.roses-preview .battle-canvas .battle-supplies{color:#29221a;text-shadow:0 0 4px #f8e4b5;background:#f3e3bb6e}
+.roses-preview .battle-canvas :is(.arena-title,.battle-readout,.battle-intent,.battle-mechanism span,.battle-ticker){color:#302720;background:#f2dfb9e8;border:1px solid #6f5841;text-shadow:none;box-shadow:none;border-radius:4px}
+.roses-preview .battle-canvas .battle-readout .battle-label strong{color:#2e2419;text-shadow:none}
+.roses-preview .battle-canvas .battle-gauge{border-color:#47392c;background:#443b34}
+.roses-preview .battle-canvas .battle-gauge i{background:#60705a}
+.roses-preview .battle-canvas .battle-readout.enemy .battle-gauge i{background:#a74036}
+.roses-preview .battle-canvas .battle-career{color:#2a2823;text-shadow:0 1px #f1e2be}
+.roses-preview .battle-canvas .hand-tip{color:#f8ecd0;background:#4a3b2dbf;padding:1px 4px;border-radius:3px;text-shadow:none}
+.roses-preview .battle-canvas .battle-orb-group{color:#f5e8cd;background:#263747;border:0}
+.roses-preview .battle-canvas .battle-forecast{color:#492622;text-shadow:0 1px 3px #f0d49c}
+.roses-preview .battle-board .arena-unit .arena-portrait{filter:drop-shadow(0 2px 2px #382d235e)}
+.roses-preview .battle-canvas :is(.battle-stack i,.battle-travel .card-back){background-image:url('./roses-world/cardback.webp')}
+.roses-preview .ink-map .ink-page{background:#e3ceaa url('./roses-world/paper.webp') center/cover}
+.roses-preview.illustrated .tarot-card{
+  --print-border:#594b3a;--print-accent:#776951;--print-paper:#efe2bb;
+  color:#272019;background:var(--print-paper);border-radius:4px;box-shadow:0 3px 6px #342d2170
+}
+.roses-preview.illustrated .tarot-card.tier-普通{--print-accent:#8b5c34}
+.roses-preview.illustrated .tarot-card.tier-罕见{--print-accent:#426075}
+.roses-preview.illustrated .tarot-card.tier-稀有{--print-accent:#9c6927}
+.roses-preview.illustrated .tarot-card.tier-传说{--print-accent:#852b22}
+.roses-preview.illustrated .tarot-card.tier-诅咒{--print-accent:#593b62;--print-paper:#e3d6be}
+.roses-preview.illustrated .tarot-card::before{
+  inset:4px;border-radius:2px;background:color-mix(in srgb,var(--career-left,#b7b6b0) 12%,var(--print-paper));
+  box-shadow:inset 2px 0 color-mix(in srgb,var(--career-left,#746b5a) 52%,var(--print-paper)),inset -2px 0 color-mix(in srgb,var(--career-right,#746b5a) 52%,var(--print-paper))
+}
+.roses-preview.illustrated .tarot-card::after{
+  inset:2px;border:1px solid var(--print-border);border-image:none;border-radius:2px;box-shadow:inset 0 0 0 1px var(--print-accent);filter:none
+}
+.roses-preview.illustrated .tarot-card:is(.tier-稀有,.tier-传说,.tier-诅咒)::after{box-shadow:inset 0 0 0 1px var(--print-paper),inset 0 0 0 3px var(--print-accent)}
+.roses-preview.illustrated .tarot-card .rank-crest{display:none}
+.roses-preview.illustrated .tarot-card .card-title b{color:#28211a;text-shadow:none}
+.roses-preview.illustrated .tarot-card[data-upgraded] .card-title b{color:#6d281d}
+.roses-preview.illustrated .tarot-card :is(.purpose-name,.card-title .sigil){color:#514335}
+.roses-preview.illustrated .tarot-card .cost{width:calc(var(--pin) - 4px);height:calc(var(--pin) - 4px);left:calc(6px - var(--pin));border:2px double var(--print-accent);border-radius:50%;background:#f5e5ba;color:#2b2118;text-shadow:none;filter:none}
+.roses-preview.illustrated .tarot-card .cost.reduced{color:#345237;border-color:#345237}
+.roses-preview.illustrated .battle-hand .tarot-card[data-low-energy="true"] .cost{color:#89241f;background:#f2d3bd;filter:none}
+.roses-preview.illustrated .tarot-card .engraving{outline:1px solid #594b3a55;outline-offset:-1px}
+.roses-preview.illustrated .tarot-card .card-rule{border-color:#857558;color:#2c2319;background:var(--print-paper);box-shadow:none}
+.roses-preview.illustrated .tarot-card .card-rule .card-affinity{color:#584328}
+.roses-preview.illustrated .tarot-card .card-jobs span{color:#3c2e20;background:#e2cc9f;border-color:#ac986f}
+.roses-preview.illustrated .hand-lift .tarot-card{box-shadow:0 9px 24px #392916b5}
+@media(max-width:710px){
+ .roses-preview .cover::before{background:linear-gradient(#e3d0a165,#ebd9ac 68%),url('./roses-world/cover.webp') center/cover}
+ .roses-preview .roses-spread{max-width:min(65vw,32vh,300px)}
+ .roses-preview .battle-canvas{min-height:calc(100dvh - 141px)}
+}

@@ -4,6 +4,7 @@ import {battleHud} from './battle-view.js'
 import {hasBranches,mapTrails} from './routes.js'
 import {baseId} from './expansion.js'
 import {generatedArtIds,artRevision} from './generated-art.js'
+import {isRoses,rosesCard,rosesWorld} from './art-edition.js'
 
 import {worldArt,arenaArt,combatArt} from './world-art.js'
 export function heroArt(role,artPreview){
@@ -38,12 +39,14 @@ function emblem(key,cls=''){
 }
 
 const generatedArt=new Set(generatedArtIds)
-export function cardIllustration(id,purpose){
+export function cardIllustration(id,purpose,roses=isRoses()){
   const base=baseId(id)
   if(generatedArt.has(base)){
-    const url=new URL(`./painted/${base}-gpt.webp`,import.meta.url)
-    url.searchParams.set('v',artRevision)
-    return `<span class="engraving painted-card${purpose?' purpose-window window-'+purpose:''}" aria-hidden="true"><img src="${url.href}" width="640" height="404" alt="" draggable="false" decoding="async" loading="lazy"></span>`
+    const original=new URL(`./painted/${base}-gpt.webp`,import.meta.url)
+    original.searchParams.set('v',artRevision)
+    const selected=roses&&rosesCard(base)
+    const url=selected||original
+    return `<span class="engraving painted-card${purpose?' purpose-window window-'+purpose:''}"${selected?' data-roses-card':''} aria-hidden="true"><img src="${url.href}" width="640" height="404" alt="" draggable="false" decoding="async" loading="lazy"></span>`
   }
   return ''
 }
@@ -164,12 +167,13 @@ function arenaLandscape(floor){
 const masks=['shield','sword','wheel','bag','dice','question','lamp','bolt','heart','curse','hand','scroll']
 function enemyFigure(run,artPreview){
   const {room,fight}=run
+  const keeper=keeperOf(room)
   if(artPreview){
     const figure=[12,13].includes(fight.id)?'dealer':room.kind==='boss'?'enemy-keeper':room.kind==='elite'?'enemy-elite':'enemy-street'
-    return `<img class="arena-portrait opponent" src="${worldArt(figure)}" alt="" width="512" height="576" draggable="false">`
+    const special=isRoses()&&(fight.id===13?rosesWorld('dealer-final'):keeper&&rosesWorld('keeper-'+keeper.id))
+    return `<img class="arena-portrait opponent" src="${special||worldArt(figure)}" alt="" width="512" height="576" draggable="false">`
   }
   if(fight.id===12||fight.id===13)return `<img class="arena-portrait dealer" src="${dealerArt}" alt="" width="320" height="330" draggable="false">`
-  const keeper=keeperOf(room)
   const seed=keeper?.id??fight.id
   const highlight=[inks.copper,inks.blue,inks.green,inks.violet,inks.gold,inks.purple][seed%6]
   const kind=keeper?masks[keeper.kind]:room.kind==='boss'?'crown':room.kind==='elite'?'skull':['lamp','bag','shield','sword','bag','curse','mirror','wheel'][seed%8]

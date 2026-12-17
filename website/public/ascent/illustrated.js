@@ -205,8 +205,10 @@ export function battleStage(run){
   const scene=arenaLandscape(run.floor)
   return `<figure class="ascent-arena" data-chapter="${chapter(run.floor)}" data-theme="${br?.[2]||'arch'}" aria-label="第 ${run.floor} 层 · ${scene.name}">
     ${scene.art}<figcaption>${scene.name}</figcaption>
-    <div class="arena-unit hero"><img class="arena-portrait" src="${heroArt(job.id)}" alt="" width="320" height="330" draggable="false"></div>
-    <div class="arena-unit enemy">${enemyFigure(run)}</div>
+    <div class="arena-unit hero"><img class="arena-portrait" src="${heroArt(job.id)}" alt="" width="320" height="330" draggable="false">
+      <button type="button" class="arena-confirm-target" data-confirm-target="hero" aria-label="对自己出牌" hidden>确认出牌</button></div>
+    <div class="arena-unit enemy">${enemyFigure(run)}
+      <button type="button" class="arena-confirm-target" data-confirm-target="enemy" aria-label="对敌人出牌" hidden>确认出牌</button></div>
     ${battleHud(run,name)}
   </figure>`
 }

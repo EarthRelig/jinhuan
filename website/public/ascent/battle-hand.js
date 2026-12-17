@@ -2,8 +2,42 @@
 export function bindBattleHand(panel){
   const doc=panel.ownerDocument
   const cardAt=target=>target?.closest?.('.illustrated .battle-hand .card')
-  let preview,held,drag,press,cancelClick=false
+  let preview,held,drag,press,selection,cancelClick=false
   const clearPreview=()=>{preview?.remove();preview=null}
+  function clearSelection(){
+    if(!selection)return
+    const {card,arena,target,ticker,label}=selection
+    card.classList.remove('hand-selected')
+    card.setAttribute('aria-pressed','false')
+    target.closest('.arena-unit').classList.remove('aimed-at')
+    target.hidden=true
+    delete arena.dataset.aim
+    ticker.textContent=label
+    selection=null
+  }
+  function select(card){
+    clearSelection()
+    const arena=panel.querySelector('.ascent-arena')
+    const target=arena?.querySelector(`[data-confirm-target="${card.dataset.aim}"]`)
+    if(!target)return
+    const ticker=arena.querySelector('[data-ticker]')
+    selection={card,arena,target,ticker,label:ticker.textContent}
+    card.classList.add('hand-selected')
+    card.setAttribute('aria-pressed','true')
+    arena.dataset.aim=card.dataset.aim
+    target.closest('.arena-unit').classList.add('aimed-at')
+    target.hidden=false
+    ticker.textContent=`已选「${card.querySelector('.card-title b').textContent}」 · 点目标或再次点牌确认`
+  }
+  function playSelected(){
+    const card=selection?.card
+    clearSelection()
+    clearPreview()
+    if(card?.isConnected&&!card.disabled){
+      card.focus({preventScroll:true})
+      card.click()
+    }
+  }
   function inspect(card){
     clearPreview()
     if(!card||drag||!card.isConnected||panel.hasAttribute('data-resolving'))return
@@ -66,6 +100,7 @@ export function bindBattleHand(panel){
     clearTimeout(held);clearPreview()
     if(press.touch||press.card.disabled)return
     if(!drag){
+      clearSelection()
       const {card,arena}=press
       const ghost=doc.createElement('div')
       const wantsEnemy=card.dataset.aim==='enemy'
@@ -95,14 +130,30 @@ export function bindBattleHand(panel){
     if(cancelClick&&e.isTrusted&&(e.pointerType||e.detail||e.sourceCapabilities?.firesTouchEvents)){
       cancelClick=false
       e.preventDefault();e.stopImmediatePropagation()
-    }else clearPreview()
+      return
+    }
+    clearPreview()
+    if(panel.hasAttribute('data-resolving'))return
+    if(e.target.closest?.('[data-confirm-target]')){
+      e.preventDefault();e.stopImmediatePropagation()
+      if(selection?.target===e.target.closest('[data-confirm-target]'))playSelected()
+      return
+    }
+    const card=cardAt(e.target)
+    if(!e.isTrusted||!card||card.disabled){
+      clearSelection()
+      return
+    }
+    e.preventDefault();e.stopImmediatePropagation()
+    if(selection?.card===card)playSelected()
+    else select(card)
   }
-  const key=e=>{if(e.key==='Escape'&&(drag||preview)){e.preventDefault();e.stopPropagation();cancelDrag();clearPreview()}}
+  const key=e=>{if(e.key==='Escape'&&(drag||preview||selection)){e.preventDefault();e.stopPropagation();cancelDrag();clearPreview();clearSelection()}}
   const beginInspect=e=>{if(e.pointerType==='mouse'&&cardAt(e.target)!==cardAt(e.relatedTarget))inspect(cardAt(e.target))}
   const endInspect=e=>{if(e.pointerType==='mouse'&&cardAt(e.target)!==cardAt(e.relatedTarget))clearPreview()}
   const focus=e=>{if(e.target.matches(':focus-visible'))inspect(cardAt(e.target))}
   const events=[['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',cancelDrag],['lostpointercapture',cancelDrag],
     ['pointerover',beginInspect],['pointerout',endInspect],['focusin',focus],['focusout',clearPreview],['keydown',key],['click',click,true]]
   for(const [type,handler,capture] of events)panel.addEventListener(type,handler,capture)
-  return ()=>{cancelDrag();clearPreview();for(const [type,handler,capture] of events)panel.removeEventListener(type,handler,capture)}
+  return ()=>{cancelDrag();clearPreview();clearSelection();for(const [type,handler,capture] of events)panel.removeEventListener(type,handler,capture)}
 }

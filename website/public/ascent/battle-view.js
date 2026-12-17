@@ -140,6 +140,7 @@ function sequence(events){
       last.count+=event.type==='discard'?event.detail.ids.length:1
       last.state=event.state
       if(event.type==='note')last.detail=event.detail
+      if(event.type==='discard')last.detail={ids:[...last.detail.ids,...event.detail.ids]}
     }else out.push({...event,count:event.type==='discard'?event.detail.ids.length:1})
   }
   return out
@@ -157,6 +158,7 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
   const hero=stage.querySelector('.arena-unit.hero'),enemy=stage.querySelector('.arena-unit.enemy')
   const animated=new Set()
   let showing=initial,played=null
+  const picked=source?.matches('.card')?source.getBoundingClientRect():null
   let turnBadge=initial.turn
   function animate(el,frames,ms,fade=false){
     if(!el||signal.aborted)return Promise.resolve()
@@ -200,7 +202,7 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
     ticker.textContent=text
     if(endButton)endButton.textContent=text
     const forecast=table.querySelector('.battle-turn-controls .battle-forecast')
-    if(forecast)forecast.hidden=true
+    if(forecast)forecast.style.visibility='hidden'
   }
   function pileFlight(type,count,ids){
     const draw=['draw','retrieve'].includes(type)
@@ -217,6 +219,7 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
     const middle={x:(from.x+to.x)/2,y:(from.y+to.y)/2-70}
     return Promise.all(Array.from({length:Math.min(count,5)},(_,i)=>{
       const el=floatText(travel,'card-back',ids?.[i]==null?'':card(ids[i]).name)
+      el.dataset.cardMotion=type
       if(type==='shuffle')el.classList.add('shuffle-card')
       return animate(el,[
         {opacity:0,transform:`translate(${from.x}px,${from.y}px) rotate(-16deg) scale(.66)`},
@@ -229,12 +232,25 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
   signal.addEventListener('abort',stop,{once:true})
   function cardFlight(id){
     const info=card(id)
-    played=source?.matches('.card')?source.cloneNode(true):floatText(layer,'flight',info.name)
-    played.classList.add('flight');played.removeAttribute('data-act');played.removeAttribute('data-i');played.tabIndex=-1;played.setAttribute('aria-hidden','true')
-    layer.append(played)
-    const origin=source?.getBoundingClientRect(),target=played.getBoundingClientRect()
+    played=picked?source.cloneNode(true):floatText(travel,'flight',info.name)
+    played.classList.add('flight')
+    played.dataset.cardMotion='play'
+    played.classList.remove('hand-selected')
+    played.removeAttribute('data-act')
+    played.removeAttribute('data-i')
+    played.inert=true
+    travel.append(played)
+    const bounds=stage.getBoundingClientRect(),win=stage.ownerDocument.defaultView,modal=stage.closest('dialog')?.getBoundingClientRect()
+    const low=Math.max(0,modal?.top??0)+8,high=Math.min(win.innerHeight,modal?.bottom??win.innerHeight)-8
+    const handY=picked?.top??high
+    const visibleTop=Math.max(bounds.top,low),visibleBottom=Math.min(bounds.bottom,high)
+    const top=visibleBottom-visibleTop>130?visibleTop+(visibleBottom-visibleTop)*.18:handY-played.offsetHeight-12
+    played.style.left=Math.round(bounds.left+bounds.width/2)+'px'
+    played.style.top=Math.max(low,Math.min(high-played.offsetHeight,top))+'px'
+    const target=played.getBoundingClientRect()
     if(source)source.classList.add('in-flight')
-    return animate(played,[{opacity:.55,transform:origin?`translate(${origin.x-target.x}px,${origin.y-target.y}px) scale(.65) rotate(-12deg)`:'scale(.55)'},{opacity:1,transform:'none'}],180)
+    const transform=picked?`translate3d(${picked.x+(picked.width-target.width)/2-target.x}px,${picked.y+(picked.height-target.height)/2-target.y}px,0) scale(${picked.width/target.width},${picked.height/target.height})`:'scale(.7)'
+    return animate(played,[{transform,opacity:.95},{transform:'translate3d(0,0,0) scale(1)',opacity:1}],195)
   }
   async function perform(event){
     const {type,detail,state,count}=event
@@ -245,10 +261,11 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
         showDelta(state)
         if(played){
           const flight=played;played=null
+          flight.dataset.cardMotion=type==='exhaust'?'exhaust':'discard'
           const from=flight.getBoundingClientRect(),discard=table.querySelector('[data-pile="discard"]')?.getBoundingClientRect()
           const dx=discard?discard.left+discard.width/2-(from.left+from.width/2):from.width*.62
           const dy=discard?discard.top-(from.top+from.height/2):from.height*.37
-          await animate(flight,[{opacity:1},{opacity:0,transform:type==='exhaust'?'translateY(-30%) scale(.65)':`translate(${dx}px,${dy}px) scale(.28) rotate(17deg)`}],155,true)
+          await animate(flight,[{opacity:1,transform:'translate3d(0,0,0) scale(1)'},{opacity:0,transform:type==='exhaust'?'translate3d(0,-30%,0) scale(.65)':`translate3d(${dx}px,${dy}px,0) scale(.24) rotate(12deg)`}],155,true)
         }
         if(type==='exhaust')ticker.textContent='消耗 · 本场移除'
         break
@@ -268,13 +285,14 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
         showDelta(state);sound?.(amount<0?'armor':'hit')
         const target=strike?enemy:hero
         void popup(`${detail.side} cut${detail.hits>1?' multi':''}`,'', [{opacity:1,scale:.5},{opacity:0,scale:1.3}],205)
-        await animate(target,amount<0?motions.guard:motions.impact,170);break
+        if(amount<0)await animate(target,motions.guard,140)
+        break
       }
       case 'life':case 'poison':{
         const change=showDelta(state)
         if(type==='poison')ticker.textContent='中毒发作'
         const target=change.some(x=>x.side==='hero'&&x.kind==='生命')?hero:enemy
-        if(change.some(x=>x.kind==='生命'&&x.change<0)){sound?.(type==='poison'?'magic':'hit');await animate(target,motions.impact,245)}
+        if(change.some(x=>x.kind==='生命'&&x.change<0)){sound?.(type==='poison'?'magic':'hit');await animate(target,motions.impact,165)}
         break
       }
       case 'roll':{

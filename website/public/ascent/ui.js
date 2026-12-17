@@ -39,7 +39,7 @@ function deckReadout(s){
   return `<div class="deck-readout" aria-label="牌组用途"><span>牌组 ${s.deck.length} 张</span>${jobLabels(cardJobs,deckJobs(s.deck))}
     <small>一张牌可承担多种用途</small></div>`
 }
-function face(id,i,action,disabled=false,compare=false,cost,state) {
+function face(id,i,action,disabled=false,compare=false,cost,state,selectable=false) {
   const c=card(id)
   const value=compare?`<em class="upgrade-diff">${c.base} → <strong>${c.v}</strong></em>`:`<strong>${c.v}</strong>`
   const effect=upgraded(id)?c.template.replace('#',value):c.text
@@ -74,7 +74,7 @@ function face(id,i,action,disabled=false,compare=false,cost,state) {
     const fan=Math.max(-3,Math.min(3,i-(f.hand.length-1)/2))
     const exhausted=cost==='X'?!f.energy:f.energy<cost
     return `<button type="button" class="${cls}" data-act="play" data-i="${i}" data-aim="${offense?'enemy':'hero'}"
-      data-rule="${attribute(c.text)}" aria-description="${attribute(c.text)}" data-low-energy="${exhausted}" style="--card-angle:${fan*1.65}deg;--card-rise:${Math.abs(fan)*2}px" ${disabled?'disabled':''}>${copy}</button>`
+      data-rule="${attribute(c.text)}" aria-description="${attribute(c.text)}"${selectable?' aria-pressed="false"':''} data-low-energy="${exhausted}" style="--card-angle:${fan*1.65}deg;--card-rise:${Math.abs(fan)*2}px" ${disabled?'disabled':''}>${copy}</button>`
   }
   return action?button(action,copy,i,cls,disabled):`<span class="${cls}">${copy}</span>`
 }
@@ -231,7 +231,7 @@ function battle(s,illustrated){
   const forecast=victory?'结束回合即可赢得战斗':lost?'若现在结束，本局将落败':revived?'若现在结束，将触发保命效果':damage?'若现在结束，将损失 '+damage+' 点生命':'本回合预计不会受伤'
   const curses=f.haunts.map(card)
   const playableNow=f.hand.some((id,i)=>playable(s,id,i))
-  const hand=list(f.hand,(id,i)=>face(id,i,'play',!playable(s,id,i),false,actualCost(s,id,i),s))
+  const hand=list(f.hand,(id,i)=>face(id,i,'play',!playable(s,id,i),false,actualCost(s,id,i),s,illustrated))
   const measures=`<div class="encounter">
     <div><small>第 ${f.turn} 回合　/　${kinds[s.room.kind]}</small><h2>${roomName(s.room)}</h2>
     <b class="red">生命 ${f.hp} / ${f.max}</b>　${bar(f.hp,f.max,f.armor,'敌人生命')}
@@ -268,7 +268,7 @@ function battle(s,illustrated){
       <ul aria-label="${label}堆">${peek}${list.join('')||'<li>空</li>'}</ul></details>`
   }
   return board(`<section class="battle-table" aria-label="出牌区">
-    <p class="hand-tip"><span>拖到战场或点击出牌</span><span>点牌出牌，长按查看效果</span></p>
+    <p class="hand-tip"><span>点牌选定后点目标，或直接拖牌</span><span>点牌选定后点目标，长按查看效果</span></p>
     <div class="battle-hand" tabindex="0" aria-label="手牌，可横向滚动">${hand}</div>
     <div class="battle-table-bar">${pile('draw','抽牌',f.pile)}
     <span class="battle-orb-group${f.energy?'':' empty'}"><span>能量 <b data-battle-count="energy">${f.energy}</b></span><span class="battle-orbs" aria-hidden="true">${orbs}</span></span>
@@ -446,6 +446,10 @@ export function mount(host,uid,close,onPlaying,challenge) {
   const panel=doc.createElement('article')
   root.append(css,panel)
   const disposeHand=bindBattleHand(panel)
+  const viewport=host.closest('dialog')||doc.scrollingElement
+  const priorAnchor=viewport.style.overflowAnchor
+  // Line-height and hand size change during combat. The browser must not pick a new scroll anchor.
+  viewport.style.overflowAnchor='none'
   const scope=onPlaying?.group??'local'
   const legacyKey='52dmeme.ascent.1.'+uid
   const displayKey=legacyKey+'.display'
@@ -564,8 +568,10 @@ export function mount(host,uid,close,onPlaying,challenge) {
       scroll.scrollTop+=offset-(scroll.clientHeight-current.offsetHeight)/2
     }
   }
-  function render(){
+  function render(keepScroll=false){
     if(disposed||sceneAnimation)return
+    const previousTop=keepScroll?viewport.scrollTop:0
+    panel.style.minHeight=''
     panel.classList.remove('in-battle')
     panel.classList.toggle('illustrated',illustrated)
     const previousHand=panel.querySelector('.battle-hand')?.scrollLeft||0
@@ -637,6 +643,12 @@ export function mount(host,uid,close,onPlaying,challenge) {
         const cards=[...hand.querySelectorAll('button[data-act="play"]:enabled')]
         const toFocus=cards.find(card=>Number(card.dataset.i)>=handIndex)||cards.at(-1)||panel.querySelector('[data-act="end"]')
         toFocus?.focus({preventScroll:true})
+      }
+      if(keepScroll){
+        // A shorter hand can shrink the page below the current scroll position.
+        const extra=previousTop-(viewport.scrollHeight-viewport.clientHeight)
+        if(extra>0)panel.style.minHeight=Math.ceil(panel.getBoundingClientRect().height+extra)+'px'
+        if(viewport.scrollTop!==previousTop)viewport.scrollTop=previousTop
       }
     }
     if(showMap)centerMap()
@@ -799,7 +811,7 @@ export function mount(host,uid,close,onPlaying,challenge) {
       save()
     }
     function finish(){
-      render()
+      render(old==='battle'&&s.phase==='battle'&&prior===view&&wasHome===home)
       if(view==='codex')filterRoster()
       if(old!==s.phase||prior!==view||wasHome!==home)host.scrollIntoView({block:'start'})
     }
@@ -807,20 +819,14 @@ export function mount(host,uid,close,onPlaying,challenge) {
       const controller=new AbortController()
       sceneAnimation=controller
       panel.setAttribute('data-resolving','')
-      panel.querySelector('.layout')?.setAttribute('inert','')
+      panel.querySelector('.layout')?.setAttribute('aria-busy','true')
       panel.insertAdjacentHTML('beforeend',button('skipMotion','跳过演出',0,'battle-skip'))
-      const container=host.closest('dialog')||doc.scrollingElement
-      if(container){
-        const bounds=arena.getBoundingClientRect(),outer=container.getBoundingClientRect()
-        const top=container===doc.scrollingElement?0:outer.top
-        if(bounds.bottom<top+75)container.scrollTop+=bounds.top-top-12
-      }
       void playBattlePresentation(arena,s,tape,a,b,{speed:fast?2:1,signal:controller.signal,sound,entry}).catch(error=>{
         console.error('高塔战斗演出',error)
       }).finally(()=>{
         sceneAnimation=null
         panel.removeAttribute('data-resolving')
-        panel.querySelector('.layout')?.removeAttribute('inert')
+        panel.querySelector('.layout')?.removeAttribute('aria-busy')
         panel.querySelector('.battle-skip')?.remove()
         if(!disposed){
           finish()
@@ -838,5 +844,12 @@ export function mount(host,uid,close,onPlaying,challenge) {
   })
   render()
   sync()
-  return ()=>{disposed=true;clearTimeout(hold);disposeHand();sceneAnimation?.abort();void audio?.close().catch(()=>{})}
+  return ()=>{
+    disposed=true
+    viewport.style.overflowAnchor=priorAnchor
+    clearTimeout(hold)
+    disposeHand()
+    sceneAnimation?.abort()
+    void audio?.close().catch(()=>{})
+  }
 }

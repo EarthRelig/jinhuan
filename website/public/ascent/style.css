@@ -686,11 +686,10 @@ article:has(.last-bet){background:linear-gradient(150deg,#401b1c,#141519 65%)}
 .battle-details .profession,.battle-details .wager,.battle-details .fury{margin:5px 0;padding:7px 10px}
 .battle-forecast{color:#efd6ae;font-size:12px;margin:2px 0}
 .battle-overlay{position:absolute;z-index:4;inset:0;pointer-events:none;overflow:hidden}
-.battle-overlay .flight{position:absolute;z-index:1;top:28%;left:50%;translate:-50% 0;width:143px;height:auto;min-height:142px;display:flex;
-  flex-direction:column;justify-content:start;color:#fff1c8;box-shadow:0 6px 22px #130f25ce;pointer-events:none;}
-.battle-overlay .flight .engraving{height:47px}
-.battle-overlay .flight .description,.battle-overlay .flight .prediction{font-size:11px}
-.battle-overlay .flight .rank{transform:translateX(-50%)}
+.battle-travel .flight{position:absolute;z-index:1;top:0;left:50%;translate:-50% 0;width:143px;height:auto;min-height:142px;display:flex;
+  will-change:transform,opacity;flex-direction:column;justify-content:start;color:#fff1c8;box-shadow:0 6px 22px #130f25ce;pointer-events:none;}
+.battle-travel .flight .engraving{height:47px}
+.battle-travel .flight .description,.battle-travel .flight .prediction{font-size:11px}
 .battle-popup{position:absolute;z-index:3;left:50%;top:34%;translate:-50% 0;max-width:70%;width:max-content;text-align:center;
   color:#ffe7b6;font:800 clamp(12px,2vw,18px)/1.32 system-ui;text-shadow:0 2px 2px #211524;background:#2a1b2ae8;
   border:1px solid #b29067;border-radius:6px;padding:4px 9px;pointer-events:none;}
@@ -716,7 +715,8 @@ article:has(.last-bet){background:linear-gradient(150deg,#401b1c,#141519 65%)}
   box-shadow:inset 0 0 16px #8fd8e570,0 0 18px #8fd8e580;
 }
 .battle-popup.fury-effect{color:#ffe2bb;border-color:#e49b69;background:#593040;box-shadow:0 0 16px #d06c60a3}
-.battle-skip{position:sticky;bottom:9px;z-index:7;margin:0 0 0 auto;display:block;background:#493c4d;border-color:#bf9c72;color:#fff1d6;min-height:42px}
+.battle-skip{position:fixed;right:max(12px,calc((100vw - 1080px)/2));bottom:max(10px,env(safe-area-inset-bottom));z-index:20;
+  background:#493c4d;border-color:#bf9c72;color:#fff1d6;min-height:42px}
 [data-resolving] .battle-table button{cursor:progress}
 @media(max-width:540px){
   .ascent-arena{height:248px}.battle-hud{left:6px;right:6px;gap:4px;top:34px;grid-template-columns:minmax(0,1fr) minmax(69px,auto) minmax(0,1fr)}
@@ -727,7 +727,7 @@ article:has(.last-bet){background:linear-gradient(150deg,#401b1c,#141519 65%)}
   .battle-table-bar{gap:4px 7px;padding:5px 6px}.battle-table-bar button{font-size:12px;min-height:40px}.battle-pile,.battle-orb-group{font-size:10px}
   .battle-pile i{width:11px;height:15px}.battle-orbs i{width:8px;height:8px}
   .battle-hand .card{width:132px;min-height:163px;display:flex}.battle-hand .card .engraving{height:40px}
-  .battle-overlay .flight{width:131px;min-height:132px}.battle-overlay .flight .engraving{height:33px}
+  .battle-travel .flight{width:131px;min-height:132px}.battle-travel .flight .engraving{height:33px}
 }
 @media(prefers-reduced-motion:reduce){.battle-gauge i,.battle-orbs i{transition:none}}
 
@@ -854,3 +854,19 @@ article:has(.last-bet){background:linear-gradient(150deg,#401b1c,#141519 65%)}
 .battle-board .battle-prompt .title{margin:0 0 9px}
 .battle-layout .battle-details{margin-top:5px}
 @media(max-width:540px){.battle-board .battle-table{padding-inline:1px}.battle-board .ascent-arena{height:234px}}
+.battle-hand .card.hand-selected{
+  position:relative;z-index:4;rotate:0deg;translate:0 -7px;outline:2px solid #fad89c;outline-offset:-2px;
+  box-shadow:0 0 11px #f9bd6e85;animation:hand-select .22s ease-out;
+}
+@keyframes hand-select{
+  from{filter:brightness(1.32);transform:scale(.99)}
+  to{filter:none;transform:scale(1)}
+}
+.arena-confirm-target{
+  position:absolute;inset:0;width:100%;height:100%;pointer-events:auto;z-index:3;display:grid;place-items:end center;
+  border:0;border-radius:9px;background:transparent;color:#ffe5af;text-shadow:0 1px 3px #201723;
+  font-size:12px;padding:4px 6px;
+}
+.arena-confirm-target[hidden]{display:none}
+.arena-confirm-target:is(:hover,:focus-visible){background:#ffe49822;outline:1px solid #e7bf7b;outline-offset:-3px}
+@media(prefers-reduced-motion:reduce){.battle-hand .card.hand-selected{animation:none}}

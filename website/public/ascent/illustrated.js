@@ -3,6 +3,7 @@ import {roleOf,roomName} from './game.js'
 import {baseId} from './expansion.js'
 import {battleHud} from './battle-view.js'
 import {hasBranches,mapTrails} from './routes.js'
+import {paintedPlate} from './card-art.js'
 
 export function heroArt(role){
   return new URL(`./illustrations/hero-${role}.svg`,import.meta.url).href
@@ -40,28 +41,13 @@ const cardMotifs={attack:['sword','bolt','hand'],guard:['shield','crown','shield
 const specialMotifs={jackpot:'wheel',coin:'dice',exorcise:'lamp',chipAll:'bag',grandPrize:'crown',allIn:'hand',fortune:'flask',
   guard:'shield',hit:'sword',pollution:'curse',draw:'scroll',mute:'bolt',poison:'flask',stun:'bolt',
   summon:'skull',fix:'dice',nightmare:'curse'}
-const cardInks={attack:inks.red,guard:inks.blue,toxin:inks.green,blood:inks.red,curse:inks.violet,luck:inks.gold,skill:inks.purple}
-const vignettes=[
-  'M1 50Q19 35 44 42T96 42M4 43q7-9 18-12m55-8q12 2 19 10M2 51l12-14 17 7m45-2 11-6 11 14',
-  'M2 48q20-22 44-13t51 4M1 52q31-12 47-8t49 0M6 28q10 6 17 3m60 15q12-5 14-10',
-  'M18 52Q25 7 49 4q25 3 32 48M12 50q9-9 22-8m30 0q15-2 24 7M11 19l10 4m56 0 11-6',
-  'M17 48l-8-9 12-10 10 4M82 48l11-9-10-10-11 4M5 51q6-24 24-32m65 32Q84 28 68 19',
-  'M4 45q18-20 32-8 14 12 29 0T97 42m-92 7q21-8 29-3t32 0 30 3M20 41V18m63 23V15',
-  'M4 48Q9 26 27 34m46 0q18-8 23 14M9 46L4 28l13 8 1-14 12 13m41 1 11-14 1 13 14-9-7 24',
-]
+const namedMotifs={'满堂彩':'wheel','掷骰子':'dice','出老千':'dice','幸运毒印':'flask','拆台':'bolt','看穿':'curse',
+  '白骨哨':'skull','招魂幡':'skull','守墓':'skull','送终':'skull','飞刀':'sword','安魂曲':'skull','火焰瓶':'fire'}
 export function cardIllustration(card,id,kind){
-  const base=baseId(id)
-  const choices=cardMotifs[kind]||cardMotifs.skill
-  const motif=specialMotifs[card.type]||choices[base%choices.length]
-  const secondary=choices.find(key=>key!==motif)||'wheel'
-  const background=vignettes[Math.floor(base/3)%vignettes.length]
-  return `<span class="engraving" style="--plate-ink:${cardInks[kind]||inks.grey}" data-art="${motif}" aria-hidden="true">
-    <svg viewBox="0 0 100 54"><path class="plate-back" d="${background}"/>
-      <path class="plate-etch" d="M9 12l4 1 2-5 1 5 4 1-5 2-1 4-2-4Z M80 8l3 3-1 5 4-2 4 1-2-4 2-4-5 2Z M24 44l-4 3 6 2M79 43l4 2-4 5"/>
-      <g transform="translate(4 15) rotate(-13 11 11) scale(.32)"><path class="plate-etch" d="${glyphs[secondary]}"/></g>
-      <g transform="translate(73 14) rotate(13 11 11) scale(.32)"><path class="plate-etch" d="${glyphs[secondary]}"/></g>
-      <g transform="translate(29 4) scale(.66)"><path d="${glyphs[motif]}"/></g>
-    </svg></span>`
+  const base=baseId(id),choices=cardMotifs[kind]||cardMotifs.skill
+  const name=card.name.replace(/⁺$/,'')
+  const motif=namedMotifs[name]||specialMotifs[card.type]||(/随从|召唤/.test(card.template)?'skull':/注入[^。]*火焰/.test(card.template)?'fire':choices[base%choices.length])
+  return `<span class="engraving" data-art="${motif}" aria-hidden="true">${paintedPlate(motif,kind,base)}</span>`
 }
 
 const roomGlyph={fight:'sword',elite:'skull',boss:'crown',rest:'fire',shop:'bag',thief:'hand',event:'question'}

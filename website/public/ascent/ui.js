@@ -15,6 +15,7 @@ import {gameWindow} from '../game-window.js'
 export function openAscent(doc,uid,onPlaying,challenge) {
   gameWindow(doc,'ascent','草饲高塔',onPlaying,(dialog,minimize)=>{
     dialog.style.cssText='box-sizing:border-box;width:min(1120px,96%);height:min(870px,96dvh);max-width:100vw;max-height:100dvh;border:1px solid #6a5a40;padding:0;background:#101416;color:#efe6d4;box-shadow:0 0 0 100vmax #000b'
+    dialog.style.setProperty('--battle-window-bottom','calc((100dvh - min(870px, 96dvh)) / 2)')
     const host=doc.createElement('div')
     dialog.append(host)
     const close=()=>dialog.close()
@@ -144,7 +145,7 @@ function route(s,illustrated){
   return illustrated?`<div class="illustrated-route">${routeSheet(s)}<section class="route-choices">${choices}</section></div>`:
     (branches?'<details class="text-route"><summary>查看路线</summary>'+routeSheet(s)+'</details>':'')+choices
 }
-function furyPanel(s){
+function furyPanel(s,compact){
   const f=s.fight
   const price=s.awake==='嗜血之王'?3:4
   const locked=f.spent||f.fury<price
@@ -152,14 +153,14 @@ function furyPanel(s){
     <div><b>血怒　${f.fury} / 12</b>　每段伤害 +${furyPower(s)}
       <div class="rage-meter">${Array.from({length:12},(_,i)=>'<i class="'+(i<f.fury?'lit':'')+'"></i>').join('')}</div>
     </div>
-    <p aria-live="polite">${f.burst?'狂击就绪 · 本回合下次攻击 +'+f.burst:f.burstUsed?'狂击已结算':f.spent?'饮血已用 · 恢复生命':'狂击需 '+price+' 血怒，饮血需 4 · 饮血每 3 伤回 1，整场一次。'}</p>
+    ${compact&&!f.burst?'':`<p aria-live="polite">${f.burst?'狂击就绪 · 本回合下次攻击 +'+f.burst:f.burstUsed?'狂击已结算':f.spent?'饮血已用 · 恢复生命':'狂击需 '+price+' 血怒，饮血需 4 · 饮血每 3 伤回 1，整场一次。'}</p>`}
     <div>${button('burst','狂击 +'+burstDamage(s),0,'',locked)} ${button('drain',f.drained?'饮血已用':'饮血 +'+drainGain(s),0,'',locked||f.fury<4||!drainGain(s))}</div>
   </div>`
 }
-function professionPanel(s){
+function professionPanel(s,compact=false){
   const f=s.fight
   if(s.role==='gambler')return ''
-  if(s.role==='berserker')return furyPanel(s)
+  if(s.role==='berserker')return furyPanel(s,compact)
   let line='',controls='',tip=''
   const blocked=f.used>=24||f.jobUsed
   if(s.role==='sentinel'){
@@ -187,9 +188,9 @@ function professionPanel(s){
   }
   if(s.awake)tip+=' '+s.awake+' · '+awakenings[s.role].find(([name])=>name===s.awake)?.[1]
   if(s.inverse)tip=inversions[s.role]+' '+tip
-  return `<section class="profession" style="--job:${colors[s.role]}"><b>${line}</b><div>${controls}</div><details><summary>${roleOf(s).talent.name} · 规则</summary>${tip}</details></section>`
+  return `<section class="profession" style="--job:${colors[s.role]}"><b>${line}</b><div>${controls}</div>${compact?'':`<details><summary>${roleOf(s).talent.name} · 规则</summary>${tip}</details>`}</section>`
 }
-function wager(s){
+function wager(s,compact=false){
   const f=s.fight
   if(s.role!=='gambler'&&!s.items.includes(86))return ''
   const available=f.hand.some((id,i)=>card(id).checks&&playable(s,id,i))
@@ -198,12 +199,12 @@ function wager(s){
   const result=[...(f.lastCheck||'')].map(die).join('')
   return `<div class="bankroll">
     <b class="tokens" aria-live="polite" title="仅本场使用。自然判定成功 +2，加注成功 +3，必胜和改判不产筹码。">筹码 ${f.chips} / ${limits.chips}</b>
-    <small>${f.exchanged?'本回合已兑换':s.awake==='赌场大亨'?'剩余兑换 '+(2-f.exchanges)+' 次':'每回合二选一'}</small>
+    ${compact?'':`<small>${f.exchanged?'本回合已兑换':s.awake==='赌场大亨'?'剩余兑换 '+(2-f.exchanges)+' 次':'每回合二选一'}</small>`}
     <div>${button('buyFix','6 枚换 2 次必胜',0,'',!canExchange(s,'buyFix'))}
     ${button('buyEnergy','8 枚换 1 能量',0,'',!canExchange(s,'buyEnergy'))}</div>
   </div>`+(s.role!=='gambler'?'':`<div class="wager${f.raising?' raised':''}">
-    <div><b class="gold">♠ 赌徒</b>　下次判定 <strong>${odds(s)}</strong>${result?'<span class="dice history-dice" aria-label="上次判定">上次 '+result+'</span>':''}</div>
-    <p aria-live="polite">${f.wagerResult||(f.raising?'只押第一枚，保留必胜和骰盅。':'')+(s.awake==='命运赌徒'?'押中 +'+6*chipMultiplier+' 筹码、2 能量并抽 2 张。押输最多丢 4 枚，下回合少抽 1 张，敌人进攻 +6，立即获得 1 次必胜。':'押中 +'+(s.awake==='赌场大亨'?4:3)*chipMultiplier+' 筹码、1 能量并抽 1 张。押输最多丢 2 枚，下回合少抽 1 张，'+risk+'。')}</p>
+    <div>${compact?'':'<b class="gold">♠ 赌徒</b>　'}下次判定 <strong>${odds(s)}</strong>${result?'<span class="dice history-dice" aria-label="上次判定">上次 '+result+'</span>':''}</div>
+    ${compact&&!f.wagerResult?'':`<p aria-live="polite">${f.wagerResult||(f.raising?'只押第一枚，保留必胜和骰盅。':'')+(s.awake==='命运赌徒'?'押中 +'+6*chipMultiplier+' 筹码、2 能量并抽 2 张。押输最多丢 4 枚，下回合少抽 1 张，敌人进攻 +6，立即获得 1 次必胜。':'押中 +'+(s.awake==='赌场大亨'?4:3)*chipMultiplier+' 筹码、1 能量并抽 1 张。押输最多丢 2 枚，下回合少抽 1 张，'+risk+'。')}</p>`}
     ${button('raise',f.wagerResult?'本回合已押':f.raising?'撤销加注':'加注 · '+raiseOdds(s)+'%',0,f.raising?'primary':raiseOdds(s)<50?'raise-low':raiseOdds(s)>=75?'raise-high':'',!!f.wagerResult||(!available&&!f.raising))}
   </div>`)
 }
@@ -248,7 +249,7 @@ function battle(s,illustrated){
       ${effects(s,false)}
     </section>`:''}
     <details class="ledger"><summary>本回合计数与触发记录</summary>已出 ${f.used} 张 · 攻击 ${f.attacks} 次 · 弃牌 ${f.dropped} 张 · 累计洗牌 ${f.shuffles||0} 次 · 牌组诅咒 ${hexCount(s)} · 被动施毒 ${f.passiveDebt||0}/${limits.passiveDebt} · 幸运毒印 ${f.fortuneProcs||0}/3</details>
-    ${professionPanel(s)}${wager(s)}
+    ${!illustrated?professionPanel(s)+wager(s):''}
     ${f.healed||f.block>=limits.block||f.paid>=7?'<p class="gold">本回合还可治疗 '+healRoom(f)+' · 本场剩余治疗 '+((f.healLimit??limits.heal)-(f.healed||0))+' · 护甲 '+f.block+'/'+limits.block+' · 已耗能量 '+(f.paid||0)+'/'+limits.energy+'</p>':''}
     ${!illustrated?`<p class="sub">牌面 → 实际 · ↑ 增加，↓ 减少 · 点击出牌　抽牌堆 ${f.pile.length} / 弃牌堆 ${f.discard.length}　洗牌 ${f.turnShuffles||0}/2</p>`:''}
     ${!illustrated&&s.items.includes(21)&&f.sealed!==21?'<p class="sub">义眼 · '+(f.pile.slice(-3).reverse().map(id=>card(id).name).join(' → ')||'抽牌堆已空')+'</p>':''}
@@ -268,6 +269,9 @@ function battle(s,illustrated){
       <ul aria-label="${label}堆">${peek}${list.join('')||'<li>空</li>'}</ul></details>`
   }
   return board(`<section class="battle-table" aria-label="出牌区">
+    <div class="battle-career" data-career="${s.role}" aria-label="${roleOf(s).name}职业操作">
+      ${professionPanel(s,true)}${wager(s,true)}
+    </div>
     <p class="hand-tip"><span>点牌选定后点目标，或直接拖牌</span><span>点牌选定后点目标，长按查看效果</span></p>
     <div class="battle-hand" tabindex="0" aria-label="手牌，可横向滚动">${hand}</div>
     <div class="battle-table-bar">${pile('draw','抽牌',f.pile)}

@@ -1,6 +1,7 @@
 import {battleState} from './combat-events.js'
 import {card,intent,roleOf} from './game.js'
 import {materials,spirits,stanceNames} from './careers.js'
+import {careerGlyph,careerMotion} from './career-motion.js'
 
 const companionNames=[...spirits,'纸鸦']
 const companionArt=[
@@ -176,9 +177,18 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
   function ward(side){
     void popup(`${side} ward-ring`,'',[{opacity:0,scale:.54},{opacity:1,scale:1,offset:.45},{opacity:0,scale:1.22}],255)
   }
+  function careerCue(kind,caption,side='hero'){
+    const el=floatText(layer,`${side} career-cue`,caption)
+    el.dataset.careerEffect=kind
+    el.insertAdjacentHTML('afterbegin',careerGlyph(kind))
+    void animate(el.querySelector('svg'),careerMotion(kind),360)
+    return animate(el,[{opacity:0,scale:.58,translate:'-50% 12px'},{opacity:1,scale:1.05,translate:'-50% 0',offset:.35},
+      {opacity:1,scale:1,translate:'-50% -5px',offset:.68},{opacity:0,scale:.97,translate:'-50% -15px'}],390,true)
+  }
   function show(state){renderState(stage,run,state);showing=state}
   function showDelta(state){
     const changes=delta(showing,state),resources=trayDelta(showing,state),priorEnergy=showing.energy
+    if(state.fury>showing.fury)void careerCue('fury','血怒 +'+(state.fury-showing.fury))
     const statusChanges=[]
     for(const [side,key,label] of [['hero','str','力量'],['hero','haunts','附身'],['enemy','weak','虚弱'],['enemy','mark','易伤'],['enemy','stun','冻结'],['enemy','rage','狂怒']]){
       if(state[key]!==showing[key])statusChanges.push([side,label,state[key],state[key]>showing[key]])
@@ -214,8 +224,9 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
       const arena=stage.getBoundingClientRect()
       return {x:arena.left+arena.width*x,y:arena.top+arena.height*y}
     }
-    const from=point(draw||type==='shuffle'?`[data-pile="${fromPile}"]`:'.battle-hand',.2,.73)
-    const to=point(draw?'.battle-hand':`[data-pile="${toPile}"]`,.78,.73)
+    const sleeve='.battle-career[data-career="magician"]'
+    const from=point(type==='retrieve'?sleeve:draw||type==='shuffle'?`[data-pile="${fromPile}"]`:'.battle-hand',.2,.73)
+    const to=point(type==='stash'?sleeve:draw?'.battle-hand':`[data-pile="${toPile}"]`,.78,.73)
     const middle={x:(from.x+to.x)/2,y:(from.y+to.y)/2-70}
     return Promise.all(Array.from({length:Math.min(count,5)},(_,i)=>{
       const el=floatText(travel,'card-back',ids?.[i]==null?'':card(ids[i]).name)
@@ -299,6 +310,7 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
         showDelta(state);sound?.('dice')
         ticker.textContent=detail.raised?'加注判定':'判定'
         const result=detail.result
+        if(detail.raised)void careerCue('chips',result==='反'?'加注未中':'加注命中')
         await popup(`roll ${result==='反'?'failure':'success'}`,result,[{rotate:'-160deg',scale:.45},{rotate:'16deg',scale:1.24,offset:.64},{rotate:'0deg',scale:1}],270)
         ticker.textContent={必:'必胜',改:'骰盅改判',正:'判定成功',反:'判定失败'}[result]
         break
@@ -308,6 +320,7 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
         ticker.textContent=text;showDelta(state);sound?.('card')
         const ids=type==='draw'?state.hand.slice(-count):detail.ids||[detail.id]
         if(type==='discard'&&action==='end')for(const card of stage.closest('main').querySelectorAll('.battle-hand .card'))card.classList.add('in-flight')
+        if(type==='stash'||type==='retrieve')void careerCue('sleeve',text)
         await pileFlight(type,type==='shuffle'?3:count,ids);break
       }
       case 'summon':case 'follower':case 'expire':{
@@ -315,12 +328,14 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
         const label=companionNames[detail.kind]
         if(type==='expire'){
           ticker.textContent=`${label}离场 · 回收灵魂`
+          void careerCue('soul','回收灵魂')
           await animate(actor(),motions.expire,205);showDelta(state)
         }else{
           ticker.textContent=type==='summon'?`召唤 · ${label}`:`${label}${detail.kind===2?'护卫': '出手'}`
           showDelta(state)
           if(type==='follower'&&detail.kind!==2)void animate(enemy,motions.impact,218)
           sound?.(type==='summon'?'magic':detail.kind===2?'armor':'swing')
+          if(type==='summon')void careerCue('soul',label+'登场')
           if(actor())await animate(actor(),type==='summon'?motions.summon:motions.heroLunge,235)
           else await popup('spirit',label)
         }
@@ -329,14 +344,18 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
       case 'brew':case 'ingredient':case 'contract':case 'curse':{
         const text=type==='brew'?detail.batch.map(index=>materials[index]).join(' ＋ '):type==='ingredient'?materials[detail.kind]:type==='contract'?'契约生效':`${card(detail.id).name}反噬`
         ticker.textContent=type==='brew'?`蒸馏 · ${text}`:text
-        showDelta(state);sound?.('magic');await popup(type==='curse'?'curse':'magic',text);break
+        showDelta(state);sound?.('magic')
+        if(type==='brew'||type==='ingredient')await careerCue('brew',text,type==='brew'&&state.enemy<initial.enemy?'enemy':'hero')
+        else await careerCue('contract',text,type==='curse'?'hero':undefined)
+        break
       }
       case 'turn':turnBadge=state.turn;turnCaption(`第 ${turnBadge} 回合`);showDelta(state);await popup('turn','你的回合',undefined,285);break
       case 'defeat':ticker.textContent=detail.side==='enemy'?'敌人倒下':'本局落败';showDelta(state);sound?.(detail.side==='enemy'?'win':'hit');await animate(detail.side==='enemy'?enemy:hero,motions.defeat,300);break
       case 'note':{
         ticker.textContent=detail.line
         const changes=showDelta(state)
-        if(changes.length)await popup('note',detail.line,undefined,280)
+        if(detail.line.startsWith('偿债'))await careerCue('contract','偿债')
+        else if(changes.length)await popup('note',detail.line,undefined,280)
         else if(/反噬|觉醒|封印|复活|阶段|跳过行动|敌方蓄力|改判|偿债|转嫁|镜像|护甲|狂怒|进攻 \+/.test(detail.line))await popup('note',detail.line,undefined,245)
         break
       }
@@ -357,7 +376,11 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
         if(['raise','buyFix','buyEnergy'].includes(action))sound?.('dice')
         if(action==='stance'){ward('hero');sound?.('armor')}
         if(action==='burst'||action==='drain')void animate(hero,motions.guard,260)
-        await popup(`magic ${['burst','drain'].includes(action)?'fury-effect':''}`,actions[action],undefined,155)
+        if(['raise','buyFix','buyEnergy'].includes(action))await careerCue('chips',action==='raise'&&initial.raising?'撤销加注':actions[action])
+        else if(action==='stance')await careerCue('stance',stanceNames[tape.end?.stance??initial.stance])
+        else if(action==='burst'||action==='drain')await careerCue('fury',actions[action])
+        else if(action==='redeem')await careerCue('contract','赎契', 'enemy')
+        else if(['bet','seal'].includes(action))await popup('magic',actions[action],undefined,155)
       }
       for(const event of sequence(tape.events)){
         if(signal.aborted)break

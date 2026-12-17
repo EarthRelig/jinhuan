@@ -66,7 +66,7 @@ gameBoard.get(path,async c=>{
     db.prepare(`SELECT u.id,u.username,coalesce(nullif(u.nick,''),u.name) AS name,r.expires_at,r.remaining
       FROM abyss_roulette_grants r JOIN users u ON u.id=r.user_id
       JOIN chat_members cm ON cm.group_id=r.group_id AND cm.user_id=r.user_id
-      WHERE r.group_id=? AND r.expires_at>unixepoch() AND r.remaining>0 AND u.disabled=0 AND u.kind='user'
+      WHERE r.group_id=? AND r.expires_at>unixepoch() AND u.disabled=0 AND u.kind='user'
         AND NOT EXISTS(SELECT 1 FROM chat_bans b WHERE b.group_id=r.group_id AND b.user_id=r.user_id)
       ORDER BY r.expires_at,u.id`).bind(gid)
   ])

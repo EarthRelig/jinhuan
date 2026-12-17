@@ -1,5 +1,6 @@
 -- 飞升狱印按发放批次限制次数。升级前仍有效的狱印沿用原有到期时间。
-ALTER TABLE abyss_roulette_grants ADD COLUMN remaining INTEGER NOT NULL DEFAULT 10 CHECK(remaining BETWEEN 0 AND 10);
+ALTER TABLE abyss_roulette_grants ADD COLUMN remaining INTEGER NOT NULL DEFAULT 5 CHECK(remaining>=0);
+CREATE INDEX abyss_roulette_grants_user ON abyss_roulette_grants(user_id,expires_at DESC,group_id);
 
 -- 旧连胜按不同对手计数，无法用于困难守门人挑战。
 DELETE FROM abyss_roulette_opponents;
@@ -32,11 +33,11 @@ END;
 CREATE TRIGGER abyss_roulette_ascend AFTER UPDATE OF departure_tier ON abyss_roulette_rewards
 WHEN NEW.departure_tier=3 AND OLD.departure_tier<>3 BEGIN
   INSERT INTO abyss_roulette_grants(group_id,user_id,match_id,expires_at,remaining)
-    SELECT NEW.origin,NEW.user_id,NEW.match_id,unixepoch()+600,10
-    ON CONFLICT(group_id,user_id) DO UPDATE SET match_id=excluded.match_id,expires_at=excluded.expires_at,remaining=10;
+    SELECT NEW.origin,NEW.user_id,NEW.match_id,unixepoch()+600,5
+    ON CONFLICT(group_id,user_id) DO UPDATE SET match_id=excluded.match_id,expires_at=excluded.expires_at,remaining=excluded.remaining;
   INSERT INTO chat_messages(group_id,user_id,body,created_at,updated_at,system_kind,system_ref)
     SELECT NEW.origin,NEW.user_id,'三狱尽断｜冥钟三响，狱门尽碎。'||NEW.departure_label||
-      ' 连克困难守门人三场，执十道狱印还朝！未来十分钟内，可在本群免投票直接放逐其他群成员，最多十次。每道狱印禁言十分钟，无视轮盘胜利保护。狱印有效至 '||
+      ' 连克困难守门人三场，执五道狱印还朝！每道狱印可在本群免投票直接放逐一人，追加十分钟禁言。无视保护，同一人可重复放逐。有效期内再胜困难守门人一场，加赐一道。狱印有效至 '||
       strftime('%Y-%m-%d %H:%M:%S',unixepoch()+600,'unixepoch','+8 hours')||'（UTC+8）。',
       unixepoch(),unixepoch(),'roulette_ascension',NEW.match_id;
   UPDATE abyss_roulette_rewards SET streak=0,streak_until=0 WHERE user_id=NEW.user_id;
@@ -56,6 +57,20 @@ CREATE TRIGGER abyss_roulette_spend_grant AFTER INSERT ON abyss_roulette_exiles 
     WHERE group_id=NEW.group_id AND user_id=NEW.actor_id AND expires_at>NEW.created_at AND remaining>0;
   SELECT CASE WHEN changes()=0 THEN RAISE(ABORT,'roulette_grant_unavailable') END;
   INSERT INTO chat_realtime_user_events(user_id,group_id,kind) VALUES(NEW.actor_id,NEW.group_id,'group');
+END;
+
+DROP TRIGGER abyss_roulette_direct_exile;
+CREATE TRIGGER abyss_roulette_direct_exile AFTER INSERT ON abyss_roulette_exiles BEGIN
+  INSERT INTO chat_exile_mutes(group_id,user_id,until_at) VALUES(NEW.group_id,NEW.target_id,NEW.created_at+600)
+    ON CONFLICT(group_id,user_id) DO UPDATE SET until_at=max(until_at,NEW.created_at)+600;
+  UPDATE chat_messages SET updated_at=NEW.created_at WHERE system_kind='chat_exile' AND deleted=0
+    AND system_ref IN (SELECT id FROM chat_exile_proposals WHERE group_id=NEW.group_id AND target_id=NEW.target_id AND state='open');
+  INSERT INTO chat_realtime_events(group_id,message_id,kind)
+    SELECT group_id,id,'update' FROM chat_messages WHERE system_kind='chat_exile' AND deleted=0
+      AND system_ref IN (SELECT id FROM chat_exile_proposals WHERE group_id=NEW.group_id AND target_id=NEW.target_id AND state='open');
+  UPDATE chat_exile_proposals SET state='expired' WHERE group_id=NEW.group_id AND target_id=NEW.target_id AND state='open';
+  INSERT INTO chat_messages(group_id,user_id,body,created_at,updated_at,system_kind,system_ref)
+    VALUES(NEW.group_id,NEW.actor_id,'狱印落下！'||NEW.target_label||' 被直接放逐，本群禁言追加十分钟。',NEW.created_at,NEW.created_at,'roulette_exile',NEW.id);
 END;
 
 DROP TRIGGER abyss_roulette_accept;
@@ -96,7 +111,8 @@ WHEN OLD.status='playing' AND NEW.status='finished' AND NEW.winner IS NOT NULL B
         AND streak_until>NEW.finished_at),0) ELSE 0 END,
       CASE WHEN hard_win THEN NEW.finished_at+3600 ELSE 0 END
     FROM (SELECT NEW.mode='pc' AND json_extract(NEW.board,'$.aiLevel')='death'
-      AND EXISTS(SELECT 1 FROM abyss_chat WHERE group_id=NEW.group_id) AS hard_win)
+      AND EXISTS(SELECT 1 FROM abyss_chat WHERE group_id=NEW.group_id)
+      AND NOT EXISTS(SELECT 1 FROM abyss_roulette_grants WHERE user_id=NEW.winner_id AND expires_at>NEW.finished_at) AS hard_win)
     WHERE NEW.winner_id IS NOT NULL
     ON CONFLICT(user_id) DO UPDATE SET match_id=excluded.match_id,match_group=excluded.match_group,
       day=excluded.day,protected_until=excluded.protected_until,origin=excluded.origin,in_hell=excluded.in_hell,
@@ -128,6 +144,26 @@ WHEN OLD.status='playing' AND NEW.status='finished' AND NEW.winner IS NOT NULL B
       NEW.finished_at,NEW.finished_at,'roulette_result',NEW.id FROM (
       SELECT CASE NEW.winner WHEN 0 THEN NEW.host_name ELSE NEW.guest_name END AS w,
              CASE NEW.winner WHEN 0 THEN NEW.guest_name ELSE NEW.host_name END AS l);
+
+  -- 同一有效期内的困难胜局只补一道狱印，零余额也可以补。
+  UPDATE abyss_roulette_grants SET remaining=remaining+1
+  WHERE user_id=NEW.winner_id AND NEW.mode='pc' AND json_extract(NEW.board,'$.aiLevel')='death'
+    AND EXISTS(SELECT 1 FROM abyss_chat WHERE group_id=NEW.group_id)
+    AND group_id=(SELECT group_id FROM abyss_roulette_grants WHERE user_id=NEW.winner_id AND expires_at>NEW.finished_at
+      ORDER BY expires_at DESC,group_id LIMIT 1);
+  INSERT INTO chat_messages(group_id,user_id,body,created_at,updated_at,system_kind,system_ref)
+    SELECT r.group_id,r.user_id,'狱火再燃｜'||CASE WHEN r.group_id=NEW.host_origin THEN NEW.host_name ELSE '本群飞升者' END||
+      ' 再克困难守门人，追加一道狱印！剩余 '||r.remaining||' 道，有效至 '||
+      strftime('%H:%M:%S',r.expires_at,'unixepoch','+8 hours')||'（UTC+8）。',
+      unixepoch(),unixepoch(),'roulette_seal_bonus',NEW.id FROM abyss_roulette_grants r
+    WHERE changes()>0 AND r.user_id=NEW.winner_id
+      AND r.group_id=(SELECT group_id FROM abyss_roulette_grants WHERE user_id=NEW.winner_id AND expires_at>NEW.finished_at
+        ORDER BY expires_at DESC,group_id LIMIT 1);
+  INSERT INTO chat_realtime_user_events(user_id,group_id,kind)
+    SELECT NEW.winner_id,group_id,'group' FROM chat_game_notices
+    WHERE system_kind='roulette_seal_bonus' AND system_ref=NEW.id
+      AND group_id=(SELECT group_id FROM abyss_roulette_grants WHERE user_id=NEW.winner_id AND expires_at>NEW.finished_at
+        ORDER BY expires_at DESC,group_id LIMIT 1);
 
   -- 第三场有效胜局发狱印。仅客户端切回原群，保留地狱成员与入桌资格。
   UPDATE abyss_roulette_rewards SET choice='stay',departure_tier=3,

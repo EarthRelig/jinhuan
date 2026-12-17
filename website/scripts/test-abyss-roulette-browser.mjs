@@ -122,9 +122,9 @@ export async function rouletteBrowser({address,tickets,admin,feeder,watcher,hero
         await champion.waitForURL(address+'/chat/8')
         await champion.locator('.roulette-notice.roulette_ascension').filter({hasText:'三狱尽断'}).first().waitFor()
         assert.equal(await champion.locator('.cm-game-news [data-kind="roulette_ascension"]').count(),0)
-        await champion.locator('.cm-game-seal').filter({hasText:/狱印 10 次 · \d+:\d{2}/}).waitFor()
+        await champion.locator('.cm-game-seal').filter({hasText:/狱印 5 次 · \d+:\d{2}/}).waitFor()
         await audience.getByRole('dialog',{name:'三连胜飞升公告'}).waitFor()
-        assert.match(await audience.getByRole('dialog',{name:'三连胜飞升公告'}).innerText(),/免投票.*十次/)
+        assert.match(await audience.getByRole('dialog',{name:'三连胜飞升公告'}).innerText(),/五道狱印.*免投票/)
         await audience.getByRole('button',{name:'收起公告',exact:true}).click()
         const winnerCrown=champion.getByRole('dialog',{name:'三连胜飞升公告'})
         if(await winnerCrown.isVisible()) await winnerCrown.getByRole('button',{name:'收起公告',exact:true}).click()
@@ -139,6 +139,11 @@ export async function rouletteBrowser({address,tickets,admin,feeder,watcher,hero
         await button(returnTable,'关闭').click()
         assert.deepEqual(pageErrors,[])
         console.log('Passed Chromium: desktop and mobile tables, spectator text, ranks, automatic return, continued hell access, public ascension message, online overlay deduplication and seal countdown.')
+      },
+      async checkSealBonus() {
+        await champion.locator('.cm-game-news [data-kind="roulette_seal_bonus"]').filter({hasText:'剩余 7 道'}).waitFor()
+        await champion.locator('.cm-game-seal').filter({hasText:/狱印 7 次 · \d+:\d{2}/}).waitFor()
+        assert.equal(await champion.locator('dialog.roulette-crown').count(),0)
       },
       async exileMember(uid) {
         await button(champion,'群设置').first().click()

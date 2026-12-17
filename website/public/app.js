@@ -6705,7 +6705,7 @@ function openRoulette(groupId,tableId,replace=false,resume=null) {
     if(S.me?.id!==userId)return
     if(result.origin&&findGroup(result.origin)) openGroup(result.origin)
     else navigate('/chat')
-    toast(result.ascended?'三狱尽断！十道狱印已到账，还能随时回地狱开桌。':'已离开地狱','ok')
+    toast(result.ascended?'三狱尽断！五道狱印已到账，还能随时回地狱开桌。':'已离开地狱','ok')
   }
   mountRoulette(session.host,{h,api,onRemoval,groupId,tableId,groups:()=>CHAT.groups,
     onMinimize:session.minimize,onTableState:data=>{
@@ -12419,7 +12419,7 @@ async function startChatExile(gid,target,grant=null,pane=null) {
       Object.assign(body,{direct:true,grant:grant.id,command_id:crypto.randomUUID().replaceAll('-','')})
     }
     await api('/chat/groups/'+gid+'/exile',{method:'POST',body})
-    toast(grant?'已直接放逐，本群禁言十分钟':'已发起驱逐投票','ok')
+    toast(grant?'已直接放逐，本群禁言追加十分钟':'已发起驱逐投票','ok')
     pane?.poll?.()
   } catch(e) { toast(e.message,'err') }
   finally {

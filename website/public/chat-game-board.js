@@ -49,7 +49,7 @@ export function mountGameBoard({stage,h,api,gid,viewer,active,openTable,doc,sync
   let folded=win.matchMedia('(max-width:760px)').matches
   try{const saved=localStorage.getItem(key);if(saved!=null)folded=saved==='1'}catch{}
   const labels={ascent_crown:'登顶',roulette_open:'开桌',roulette_join:'应战',roulette_result:'战报',roulette_probation:'翻盘机会',
-    roulette_probation_saved:'翻盘成功',roulette_exile_due:'放逐',roulette_exile:'放逐'}
+    roulette_probation_saved:'翻盘成功',roulette_exile_due:'放逐',roulette_exile:'放逐',roulette_seal_bonus:'狱印加赐'}
   const toggle=h('button',{type:'button',class:'cm-game-toggle'})
   const players=h('div',{class:'cm-game-players','aria-label':'正在游玩'})
   const seals=h('div',{class:'cm-game-seals','aria-label':'飞升狱印'})

@@ -2,7 +2,7 @@ import {chapter,chapters,keeperOf} from './keepers.js'
 import {roleOf,roomName} from './game.js'
 import {baseId} from './expansion.js'
 import {battleHud} from './battle-view.js'
-import {mapTrails,routeVersion} from './routes.js'
+import {hasBranches,mapTrails} from './routes.js'
 
 export function heroArt(role){
   return new URL(`./illustrations/hero-${role}.svg`,import.meta.url).href
@@ -66,21 +66,21 @@ export function cardIllustration(card,id,kind){
 
 const roomGlyph={fight:'sword',elite:'skull',boss:'crown',rest:'fire',shop:'bag',thief:'hand',event:'question'}
 const mapNames={fight:'战斗',elite:'精英',boss:'关主',rest:'篝火',shop:'夜市',event:'奇遇',thief:'窃贼'}
-const rowHeight=58
+const rowHeight=63
 
-function trailPath(from,to,y){
-  const x=to-from
-  const lower=from+x*.2,upper=to-x*.2
-  return `M${lower} ${y-19} Q${(from+to)/2+(x?1.5:0)} ${y-rowHeight/2} ${upper} ${y-rowHeight+19}`
+function trailPath({from,to,fromY,toY},y){
+  const a=y+fromY,b=y-rowHeight+toY
+  const bend=from===to?1.3:Math.sign(to-from)*2
+  return `M${from} ${a} C${from+bend} ${a-24} ${to-bend} ${b+24} ${to} ${b}`
 }
 
 export function routeSheet(run){
   const area=chapter(run.floor),start=area*10,floors=mapTrails(run)
-  const branched=run.mapVersion===routeVersion
+  const branched=hasBranches(run)
   const boss=floors.at(-1).nodes[0].room
   const height=floors.length*rowHeight
   const curves=floors.flatMap(({edges},i)=>edges.map(edge=>
-    `<path class="${edge.state}" data-branches="${edge.options.join(' ')}" d="${trailPath(edge.from,edge.to,height-(i+.5)*rowHeight)}"/>`
+    `<path class="${edge.state}" data-branches="${edge.options.join(' ')}" d="${trailPath(edge,height-(i+.5)*rowHeight)}"/>`
   )).join('')
   return `<section class="ink-map" aria-label="${chapters[area]}路线图">
     <header class="ink-heading"><div><small>第 ${area+1} 章 · ${start+1}–${start+floors.length} 层</small><b>${chapters[area]}</b></div>
@@ -89,12 +89,12 @@ export function routeSheet(run){
       <svg class="ink-route" viewBox="0 0 100 ${height}" preserveAspectRatio="none" aria-hidden="true">${curves}</svg>
       ${floors.map(({floor,nodes},row)=>`<div class="ink-row${floor===run.floor?' current':''}${row===floors.length-1?' summit':''}" data-floor="${floor}">
         <span class="ink-floor"${floor===run.floor?' aria-current="step"':''}>${floor}F</span>
-        ${nodes.map(({room,index,x,state,options})=>{
+        ${nodes.map(({room,index,x,dy,state,options})=>{
           const kind=room.kind
           const name=room.trial?'封印试炼':mapNames[kind]||'险境'
           const label=`${floor} 层 · ${roomName(room)}${room.trial?' · 封印试炼':''}${state==='blocked'?' · 不可达':state==='visited'?' · 已走':''}`
           const icon=emblem(roomGlyph[kind]||'question')
-          const attrs=`class="ink-node kind-${kind}${room.trial?' seal':''}" data-kind="${mapNames[kind]?kind:'event'}" data-node-state="${state}" data-branches="${options.join(' ')}" style="--x:${x}%" title="${label}"`
+          const attrs=`class="ink-node kind-${kind}${room.trial?' seal':''}" data-kind="${mapNames[kind]?kind:'event'}" data-node-state="${state}" data-branches="${options.join(' ')}" style="--x:${x}%;--dy:${dy}px" title="${label}"`
           const body=`${icon}<span class="ink-node-label" aria-hidden="true">${name}</span>`
           return state==='available'?`<button type="button" ${attrs} data-act="enter" data-i="${index}" aria-label="进入${label}">${body}</button>`:
             `<span ${attrs} role="img" aria-label="${label}">${body}</span>`
@@ -102,7 +102,7 @@ export function routeSheet(run){
     </div></div></div>
     <footer class="ink-legend">
       ${Object.entries(mapNames).map(([kind,name])=>`<button type="button" data-act="mapKind" data-kind="${kind}" class="kind-${kind}" aria-pressed="false">${emblem(roomGlyph[kind])}${name}</button>`).join('')}
-      ${branched&&floors.some(row=>row.nodes.some(node=>node.state==='blocked'))?'<button type="button" class="ink-full" data-act="mapFull" aria-pressed="false">看全图</button>':''}
+      ${branched?'<span class="ink-key"><i></i>已走路线</span>':''}
     </footer>
   </section>`
 }

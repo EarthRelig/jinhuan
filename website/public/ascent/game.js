@@ -4,7 +4,7 @@ import {professionState,jobAction,careerEffect,followers,infuse,borrow} from './
 import {baseId,cardIndex,upgraded,extraCards,additions,extraRelics,encounters,eventText,schoolOf,rarity,relicTier} from './expansion.js'
 import {keepers,keeperOf,chapter,bonus,adjustDamage,guard,recover} from './keepers.js'
 import {battleEvent} from './combat-events.js'
-import {branchChapter,enterRoute,routeVersion} from './routes.js'
+import {branchChapter,enterRoute,hasBranches,routeVersion} from './routes.js'
 
 // 随机数随局保存，读取界面不会改变下一抽。
 function roll(s,n){
@@ -234,7 +234,7 @@ function ascend(s){
   }else{
     // 新分岔和每日路线使用独立的章节种子。旧普通局沿用当时的随机序列。
     const prior=s.seed
-    const fixed=s.daily||s.mapVersion===routeVersion
+    const fixed=s.daily||hasBranches(s)
     if(fixed)s.seed=hash(s.initialSeed,floor)
     // 同局不重复题型。两章各有一次可跳过的试炼。
     const used=new Set(s.route.flat().filter(keeperOf).map(r=>keeperOf(r).kind))
@@ -252,7 +252,7 @@ function ascend(s){
     }
     if(fixed)s.seed=prior
     if(s.level!=null)s.route[floor+6].push(sideRoom(s.initialSeed,floor+7))
-    if(s.mapVersion===routeVersion)branchChapter(s,floor,events.length)
+    if(hasBranches(s))branchChapter(s,floor,events.length)
     heal(s,chapterHeal(s))
   }
   next(s)
@@ -293,8 +293,8 @@ export function create(seed,role='gambler',path=0,level=0,inverse=false,mapVersi
     return [fight,event]
   })
   s.route[1].push(sideRoom(seed,2))
-  if(mapVersion===routeVersion){
-    s.mapVersion=routeVersion
+  if(hasBranches({mapVersion})){
+    s.mapVersion=mapVersion
     s.routeVisits=[]
     branchChapter(s,0,events.length)
   }
@@ -654,6 +654,7 @@ function turn(s){
     hold=Math.min(hold,limits.retain)
   }
   const keep=Math.max(hold,Math.min(limits.retain,Math.floor(f.block*(f.bastion||0)/100)),has(s,24)?Math.min(15,Math.floor(f.block/2)):0,Math.min(f.retain,f.block||0))
+  if(f.turn>1&&keep<f.block)battleEvent(s,'guardReset',{keep})
   f.block=(keep||0)+(has(s,16)?3:0)+(f.turn===1&&has(s,10)?10:0)+f.pact*Math.min(3,hexCount(s))
   if(s.gift===2)f.block+=2
   if(f.turn===1){

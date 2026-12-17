@@ -1,18 +1,20 @@
 import {hash,sideRoom} from './ascension.js'
 
-export const routeVersion=2
+export const routeVersion=3
+export const supportedMapVersion=version=>version===1||version===2||version===routeVersion
+export const hasBranches=run=>run.mapVersion===2||run.mapVersion===routeVersion
 const indices=rooms=>rooms?.map((_,index)=>index)||[]
 
 export function availableRooms(run){
   const row=run.route[run.floor-1]
-  if(run.mapVersion!==routeVersion||run.floor%10===1)return indices(row)
+  if(!hasBranches(run)||run.floor%10===1)return indices(row)
   const previous=run.route[run.floor-2]?.[run.routeVisits[run.floor-2]]
   return previous?.next?.filter(index=>row[index])??[]
 }
 
 export function enterRoute(run,index){
   if(!availableRooms(run).includes(index))return false
-  if(run.mapVersion===routeVersion)run.routeVisits[run.floor-1]=index
+  if(hasBranches(run))run.routeVisits[run.floor-1]=index
   return true
 }
 
@@ -28,7 +30,7 @@ export function branchChapter(run,start,numberOfEvents){
   const elite=(row,lane)=>base[row].find(room=>room.kind==='elite')||{kind:'elite',id:8+hash(run.initialSeed,start+row+1,263+lane)%3}
   const rest={kind:'rest'},shop={kind:'shop'}
   const hazard=row=>base[row].find(room=>!['fight','boss','shop','event','rest'].includes(room.kind)||room.special)||sideRoom(run.initialSeed,start+row+1)
-  const rows=first?[
+  let rows=first?[
     base[0],
     [fight(1,0),hazard(1)],
     [elite(2,0),event(2,1),shop],
@@ -51,12 +53,49 @@ export function branchChapter(run,start,numberOfEvents){
     [shop,rest,swap?shop:rest,swap?rest:shop],
     base[9],
   ]
+  if(run.mapVersion===routeVersion){
+    // The lower floors build the deck. The upper forks trade more combat or a side room
+    // against supplies, and the last camp gives each lane a chance to prepare for the boss.
+    const pick=(row,lane,...options)=>options[hash(run.initialSeed,start+row+1,281+lane)%options.length]
+    const unknown=(row,lane)=>({kind:'event',id:(hash(run.initialSeed,start+row+1,277)+lane*11)%numberOfEvents})
+    if(first)rows=[
+      base[0],
+      [fight(1,0),pick(1,1,unknown(1,1),fight(1,1))],
+      [fight(2,0),pick(2,1,unknown(2,1),shop)],
+      [swap?fight(3,0):rest,swap?rest:fight(3,1)],
+      [base[4][0],base[4][0]],
+      [shop,base[5].find(room=>room.kind==='thief')||pick(5,1,fight(5,1),unknown(5,1))],
+      [pick(6,0,fight(6,0),unknown(6,0)),base[6][2]||elite(6,1),hazard(6)],
+      [pick(7,0,unknown(7,0),elite(7,0)),pick(7,1,shop,unknown(7,1))],
+      [rest,rest],
+      base[9],
+    ]
+    else rows=[
+      [base[0][0],base[0][0]],
+      [fight(1,0),pick(1,1,fight(1,1),unknown(1,1))],
+      [base[2][0],unknown(2,1),base[2][0]],
+      [swap?shop:rest,swap?rest:fight(3,1),swap?rest:shop],
+      [base[4][0],base[4][0]],
+      [pick(5,0,fight(5,0),unknown(5,0)),pick(5,1,shop,fight(5,1))],
+      [pick(6,0,elite(6,0),unknown(6,0)),rest,hazard(6)],
+      [base[7][0],base[7][0]],
+      [rest,rest],
+      base[9],
+    ]
+  }
   const positions={1:[50],2:[27,74],3:[18,45,74],4:[18,41,64,87]}
   const chapter=rows.map((rooms,row)=>rooms.map((room,index)=>{
     const lane=positions[rooms.length][index]
     const nextRow=rows[row+1]
-    const next=!nextRow?[]:nextRow.length===1?[0]:row===1?
-      (first?(index===0?[0,1]:[2]):[index*2,index*2+1]):first&&row===5&&index===2?[2,3]:[index]
+    let next
+    if(!nextRow)next=[]
+    else if(nextRow.length===1)next=[0]
+    else if(run.mapVersion===2)next=row===1?(first?(index===0?[0,1]:[2]):[index*2,index*2+1]):first&&row===5&&index===2?[2,3]:[index]
+    else if(!first&&row===1)next=index===0?[0,1]:[2]
+    else if(!first&&row===3)next=[Number(index===2)]
+    else if(row===5)next=index===0?[0]:[1,2]
+    else if(row===6)next=[Number(index>0)]
+    else next=[index]
     return {...room,lane:mirrored?100-lane:lane,next}
   }))
   run.route.splice(start,chapter.length,...chapter)
@@ -75,11 +114,14 @@ export function chapterMap(run){
   return rows.map((rooms,row)=>{
     const floor=start+row+1
     const selected=run.routeVisits?.[floor-1]
-    const nodes=rooms.map((room,index)=>({
-      room,index,x:room.lane??(rooms.length===1?50:19+68*index/(rooms.length-1)),
-      state:floor<run.floor?(selected===index?'visited':selected==null?'past':'blocked'):
-        available.has(index)?(floor===run.floor?'available':'future'):'blocked',
-    }))
+    const nodes=rooms.map((room,index)=>{
+      const x=room.lane??(rooms.length===1?50:19+68*index/(rooms.length-1))
+      const offset=rooms.length===1?0:(hash(run.initialSeed,floor,313+index)%9-4)/2+(hash(run.initialSeed,floor,349)%5-2)
+      const dy=rooms.length===1?0:hash(run.initialSeed,floor,337+index)%9-4+(x<50?-4:4)
+      return {room,index,x:x+offset,dy,
+        state:floor<run.floor?(selected===index?'visited':selected==null?'past':'blocked'):
+          available.has(index)?(floor===run.floor?'available':'future'):'blocked'}
+    })
     if(floor>=run.floor){
       const next=nodes.flatMap(node=>available.has(node.index)?roomLinks(run,floor,node.index):[])
       available.clear()
@@ -96,7 +138,7 @@ export function mapTrails(run){
     if(floor===run.floor)from=new Map(nodes.filter(node=>node.state==='available').map(node=>[node.index,[node.index]]))
     const arrivals=new Map()
     const targets=rows[row+1]?.nodes||[]
-    const edges=nodes.flatMap(node=>(run.mapVersion===routeVersion?roomLinks(run,floor,node.index):[]).flatMap(index=>{
+    const edges=nodes.flatMap(node=>(hasBranches(run)?roomLinks(run,floor,node.index):[]).flatMap(index=>{
       const target=targets[index]
       if(!target)return []
       const options=from.get(node.index)??[]
@@ -106,7 +148,7 @@ export function mapTrails(run){
       }
       const state=node.state==='visited'&&['visited','available'].includes(target.state)?'taken':
         node.state==='blocked'||target.state==='blocked'?'blocked':node.state==='available'?'active':'open'
-      return [{from:node.x,to:target.x,state,options}]
+      return [{from:node.x,to:target.x,fromY:node.dy,toY:target.dy,state,options}]
     }))
     const result={floor,nodes:nodes.map(node=>({...node,options:from.get(node.index)||[]})),edges}
     from=arrivals
@@ -127,4 +169,19 @@ export function branchHighlights(run,index){
   }
   // Keep the closest useful stop of each kind. The full map shows later stops.
   return result.filter(({label},i)=>!result.slice(0,i).some(item=>item.label===label))
+}
+
+export function branchLoad(run,index){
+  const end=Math.ceil(run.floor/10)*10
+  function count(floor,i){
+    if(floor>=end)return [[0,0]]
+    const next=run.route[floor]
+    return roomLinks(run,floor,i).flatMap(j=>{
+      const room=next[j],regular=Number(room.kind==='fight'),hard=Number(room.kind==='elite'||!!room.trial)
+      return count(floor+1,j).map(([fights,elites])=>[fights+regular,elites+hard])
+    })
+  }
+  const paths=count(run.floor,index)
+  const ranges=[0,1].map(i=>[Math.min(...paths.map(path=>path[i])),Math.max(...paths.map(path=>path[i]))])
+  return paths.length?ranges:[[0,0],[0,0]]
 }

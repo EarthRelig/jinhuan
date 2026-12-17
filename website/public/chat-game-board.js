@@ -90,7 +90,7 @@ export function mountGameBoard({stage,h,api,gid,viewer,active,openTable,doc,sync
         const marker=summary[11]??0
         const ascension=marker>=1000&&marker%100<=10?marker%100:0
         const inverse=marker%1000>=100&&marker%1000<=110&&marker>=1000
-        const mapVersion=marker>=2000?2:1
+        const mapVersion=marker>=3000?3:marker>=2000?2:1
         const watch=h('button',{type:'button',onclick:async()=>{
           const {card,cardIds,roles}=await import('/ascent/game.js')
           const {openAscent}=await import('/ascent/ui.js')

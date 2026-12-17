@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {act,card,create,roles} from '../public/ascent/game.js'
 import {battleState,captureBattle} from '../public/ascent/combat-events.js'
 import {cardIllustration} from '../public/ascent/illustrated.js'
+import {cardJobsOf,deckJobs} from '../public/ascent/tactics.js'
 
 function start(role){
   const run=create(52,role)
@@ -42,6 +43,16 @@ const names=tape=>tape.events.map(e=>e.type)
   assert.ok(names(turn).includes('enemyTurn'))
   assert.ok(names(turn).indexOf('enemyTurn')<names(turn).indexOf('turn'))
   assert.ok(names(turn).indexOf('turn')<names(turn).indexOf('draw'))
+}
+{
+  const run=start('gambler')
+  Object.assign(run.fight,{block:8,stun:true,weak:1,mark:1})
+  const tape=perform(run,'end')
+  const clearing=tape.events.find(event=>event.type==='guardReset')
+  assert.equal(clearing.detail.keep,0)
+  assert.equal(clearing.state.block,8)
+  assert.equal(tape.end.block,0)
+  assert.equal(tape.end.weak,0)
 }
 {
   const run=start('alchemist')
@@ -94,4 +105,8 @@ for(const role of roles){
   const id=role.deck[0]
   assert.equal(cardIllustration(card(id),id,'attack'),cardIllustration(card(id+100),id+100,'attack'))
 }
+assert.deepEqual(cardJobsOf(card(0)).map(job=>job.key),['pressure'])
+assert.deepEqual(cardJobsOf(card(1)).map(job=>job.key),['shelter'])
+assert.deepEqual(cardJobsOf(card(4)).map(job=>job.key),['setup'])
+assert.deepEqual(deckJobs([0,1,4,96]),{pressure:1,shelter:1,setup:1})
 console.log('Passed seven career presentations, armor-before-HP, dice, draw, follower lifetime, final blow, stable art and replay identity.')

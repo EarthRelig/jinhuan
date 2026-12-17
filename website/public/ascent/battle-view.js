@@ -21,7 +21,7 @@ const safe=val=>String(val??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&
 const ratio=(hp,max)=>max?Math.max(0,Math.min(1,hp/max)):0
 function combatant(side,name,hp,max,armor,conditions){
   return `<div class="battle-readout ${side}" data-fighter="${side}"><div class="battle-label"><strong>${safe(name)}</strong><span data-armor ${armor?'':'hidden'}>${armor} 甲</span></div>
-    <div class="battle-gauge" role="meter" aria-label="${safe(name)}生命" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${hp}"><i style="--life:${ratio(hp,max)}"></i><span data-life>${hp} / ${max}</span></div>
+    <div class="battle-gauge${armor?' has-armor':''}" role="meter" aria-label="${safe(name)}生命" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${hp}"><i style="--life:${ratio(hp,max)}"></i><span data-life>${hp} / ${max}</span></div>
     <div class="battle-conditions" data-conditions>${conditions}</div></div>`
 }
 function companion({kind,life},i){
@@ -66,11 +66,13 @@ function renderState(stage,run,state){
     if(!fighter)continue
     const gauge=fighter.querySelector('.battle-gauge')
     gauge.setAttribute('aria-valuenow',hp);gauge.setAttribute('aria-valuemax',max)
+    gauge.classList.toggle('has-armor',armor>0)
     gauge.querySelector('i').style.setProperty('--life',ratio(hp,max))
     fighter.querySelector('[data-life]').textContent=`${hp} / ${max}`
     const shield=fighter.querySelector('[data-armor]')
     shield.hidden=!armor;shield.textContent=`${armor} 甲`
-    fighter.querySelector('[data-conditions]').innerHTML=statuses(state,side)
+    const tags=fighter.querySelector('[data-conditions]'),content=statuses(state,side)
+    if(tags.innerHTML!==content)tags.innerHTML=content
   }
   const mechanism=stage.querySelector('[data-mechanism]'),company=stage.querySelector('[data-company]')
   if(mechanism){
@@ -148,6 +150,10 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
   if(!stage||!initial||signal.aborted)return Promise.resolve()
   const layer=stage.querySelector('.battle-overlay'),ticker=stage.querySelector('[data-ticker]')
   const table=stage.closest('main'),endButton=table.querySelector('[data-act="end"]')
+  const travel=stage.ownerDocument.createElement('div')
+  travel.className='battle-travel'
+  travel.setAttribute('aria-hidden','true')
+  table.append(travel)
   const hero=stage.querySelector('.arena-unit.hero'),enemy=stage.querySelector('.arena-unit.enemy')
   const animated=new Set()
   let showing=initial,played=null
@@ -171,10 +177,17 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
   function show(state){renderState(stage,run,state);showing=state}
   function showDelta(state){
     const changes=delta(showing,state),resources=trayDelta(showing,state),priorEnergy=showing.energy
+    const statusChanges=[]
+    for(const [side,key,label] of [['hero','str','力量'],['hero','haunts','附身'],['enemy','weak','虚弱'],['enemy','mark','易伤'],['enemy','stun','冻结'],['enemy','rage','狂怒']]){
+      if(state[key]!==showing[key])statusChanges.push([side,label,state[key],state[key]>showing[key]])
+    }
     show(state)
     for(const {side,change,kind} of changes){
       void popup(`${side} ${kind==='甲'?'shield':kind==='中毒'?'toxin':change>0?'healing':'damage'}`,`${change>0?'+':'−'}${Math.abs(change)} ${kind}`)
       if(change>0&&kind==='甲')ward(side)
+    }
+    for(const [side,label,value,gained] of statusChanges){
+      if(!value||gained)void popup(`${side} status-change`,value?`${label}${value===true?'':` ${value}`}`:label+'结束')
     }
     if(resources.length)void popup('resource',resources.map(([,text])=>text).join(' · '))
     if(state.energy!==priorEnergy){
@@ -186,29 +199,30 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
   function turnCaption(text){
     ticker.textContent=text
     if(endButton)endButton.textContent=text
+    const forecast=table.querySelector('.battle-turn-controls .battle-forecast')
+    if(forecast)forecast.hidden=true
   }
   function pileFlight(type,count,ids){
     const draw=['draw','retrieve'].includes(type)
-    const tray=table
-    const stageBounds=stage.getBoundingClientRect()
-    const deck=tray.querySelector('[data-pile="draw"]')?.getBoundingClientRect()
-    const discard=tray.querySelector('[data-pile="discard"]')?.getBoundingClientRect()
-    const hand=tray.querySelector('.battle-hand')?.getBoundingClientRect()
-    const locate=(rect,x,y)=>rect?{
-      x:Math.max(18,Math.min(stageBounds.width-18,rect.left+rect.width/2-stageBounds.left)),
-      y:Math.max(20,Math.min(stageBounds.height-19,rect.top-stageBounds.top)),
-    }:{x:stageBounds.width*x,y:stageBounds.height*y}
-    const from=draw?locate(deck,.19,.86):locate(hand,.47,.86)
-    const to=draw?locate(hand,.52,.82):locate(discard,.79,.8)
-    const middle={x:stageBounds.width*.5,y:stageBounds.height*.44}
+    const fromPile=type==='shuffle'?'discard':'draw'
+    const toPile=type==='shuffle'?'draw':'discard'
+    const point=(selector,x,y)=>{
+      const rect=table.querySelector(selector)?.getBoundingClientRect()
+      if(rect)return {x:rect.left+rect.width/2-19,y:rect.top+rect.height/2-23}
+      const arena=stage.getBoundingClientRect()
+      return {x:arena.left+arena.width*x,y:arena.top+arena.height*y}
+    }
+    const from=point(draw||type==='shuffle'?`[data-pile="${fromPile}"]`:'.battle-hand',.2,.73)
+    const to=point(draw?'.battle-hand':`[data-pile="${toPile}"]`,.78,.73)
+    const middle={x:(from.x+to.x)/2,y:(from.y+to.y)/2-70}
     return Promise.all(Array.from({length:Math.min(count,5)},(_,i)=>{
-      const el=floatText(layer,'card-back',ids?.[i]==null?'':card(ids[i]).name)
-      el.style.left='0';el.style.top='0';el.style.translate='0 0'
+      const el=floatText(travel,'card-back',ids?.[i]==null?'':card(ids[i]).name)
+      if(type==='shuffle')el.classList.add('shuffle-card')
       return animate(el,[
         {opacity:0,transform:`translate(${from.x}px,${from.y}px) rotate(-16deg) scale(.66)`},
         {opacity:1,transform:`translate(${middle.x-25+i*12}px,${middle.y+i*2}px) rotate(${i*8-14}deg) scale(1.16)`,offset:.55},
         {opacity:0,transform:`translate(${to.x}px,${to.y}px) rotate(15deg) scale(.6)`},
-      ],195+i*28,true)
+      ],255+i*28,true)
     }))
   }
   const stop=()=>{for(const animation of animated)animation.cancel()}
@@ -240,6 +254,12 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
         break
       }
       case 'enemyTurn':turnCaption('敌方回合');await popup('turn enemy-turn','敌方回合',undefined,275);break
+      case 'guardReset':{
+        ticker.textContent=detail.keep?`换轮 · 保留 ${detail.keep} 甲`:'换轮 · 护甲清空'
+        show({...state,block:detail.keep})
+        await popup('hero shield',ticker.textContent,undefined,245)
+        break
+      }
       case 'attack':ticker.textContent=`敌人进攻 · ${detail.amount}`;show(state);sound?.('swing');await animate(enemy,motions.foeLunge,190);break
       case 'impact':case 'retaliate':{
         const strike=detail.side==='enemy'
@@ -270,7 +290,7 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
         ticker.textContent=text;showDelta(state);sound?.('card')
         const ids=type==='draw'?state.hand.slice(-count):detail.ids||[detail.id]
         if(type==='discard'&&action==='end')for(const card of stage.closest('main').querySelectorAll('.battle-hand .card'))card.classList.add('in-flight')
-        await pileFlight(type,count,ids);break
+        await pileFlight(type,type==='shuffle'?3:count,ids);break
       }
       case 'summon':case 'follower':case 'expire':{
         const actor=()=>stage.querySelector(`[data-follower="${detail.index}"]`)
@@ -334,6 +354,7 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
     }finally{
       signal.removeEventListener('abort',stop)
       stop();layer.replaceChildren()
+      travel.remove()
       source?.classList.remove('in-flight')
       delete stage.dataset.battleStep
       if(!signal.aborted&&tape.end)stage.dataset.resultLabel=`第 ${turnBadge} 回合 · ${ticker.textContent}`

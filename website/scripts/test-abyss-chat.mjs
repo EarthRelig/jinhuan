@@ -276,6 +276,12 @@ try {
     while(old.phase==='battle'){act(old,'end');oldMoves.push(['end',0])}
     const {mapVersion,...legacy}=result
     await post(path,member,200,{...legacy,moves:oldMoves})
+    const earlierBranches=create(seed,roles[role].id,0,level,false,2)
+    const earlierMoves=[['enter',0]]
+    earlierBranches.daily=day
+    act(earlierBranches,'enter')
+    while(earlierBranches.phase==='battle'){act(earlierBranches,'end');earlierMoves.push(['end',0])}
+    await post(path,member,200,{...result,mapVersion:2,moves:earlierMoves})
     // Valid first-floor playthrough followed by an attempted jump to the other branch.
     const firstFloor=[['enter',0],['play',2],['play',3],['play',1],['end',0],['play',1],['play',2],['play',4],['take',0]]
     const invalid=await post(path,member,400,{...result,seed:1638577082,job:0,day:0,level:0,

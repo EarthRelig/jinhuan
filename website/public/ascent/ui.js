@@ -1,11 +1,11 @@
 import {selector,challengeInfo,risk,records} from './journey.js'
 import {dayOf,daily,rooms,modifiers,traits,goldFor,chapterHeal,inversions,isAttack} from './ascension.js'
 import {colors,awakenings,materials,stanceNames,spirits,gifts} from './careers.js'
-import {die,diceFace,badge,prediction,effects,workshop,suitList} from './tactics.js'
+import {die,diceFace,badge,prediction,effects,workshop,suitList,cardJobs,cardJobsOf,deckJobs} from './tactics.js'
 import {keepers,keeperOf,chapter,chapters} from './keepers.js'
 import {upgraded,eventText,relicTier} from './expansion.js'
 import {battleStage,cardIllustration,heroArt,routeSheet} from './illustrated.js'
-import {availableRooms,branchHighlights,routeVersion} from './routes.js'
+import {availableRooms,branchHighlights,branchLoad,hasBranches} from './routes.js'
 import {burstDamage,debtCost,forecast,paths,canExchange,eventCard,drainGain,limits,healRoom,endPreview,cardIds,furyPower,odds,raiseOdds,hexCount,fatigueDamage,fatigueStart,roles,roleOf,canRemove,actualCost,cards,activeKeeper,restore,practice,create,act,preview,roomName,card,relics,intent,playable,restGain,events,eventAllowed} from './game.js'
 
 import {captureBattle} from './combat-events.js'
@@ -31,6 +31,13 @@ const title=(tag,name,line)=>`<div class="title"><small>${tag}</small><h2>${name
 const attribute=text=>String(text).replace(/[&<">]/g,ch=>({'&':'&amp;','<':'&lt;','"':'&quot;','>':'&gt;'}[ch]))
 function rankLabel(tier){
   return `<span class="rank">${tier}</span>`
+}
+function jobLabels(jobs,counts){
+  return '<span class="card-jobs">'+jobs.map(({key,name,hint})=>`<span data-job="${key}" title="${hint}">${name}${counts?' '+counts[key]:''}</span>`).join('')+'</span>'
+}
+function deckReadout(s){
+  return `<div class="deck-readout" aria-label="牌组用途"><span>牌组 ${s.deck.length} 张</span>${jobLabels(cardJobs,deckJobs(s.deck))}
+    <small>一张牌可承担多种用途</small></div>`
 }
 function face(id,i,action,disabled=false,compare=false,cost,state) {
   const c=card(id)
@@ -59,14 +66,15 @@ function face(id,i,action,disabled=false,compare=false,cost,state) {
   const primary=colors[c.owner]||'#a5acb4'
   const secondary=colors[c.partner]||primary
   const edge=`<i class="origin" style="--job-primary:${primary};--job-secondary:${secondary}" aria-hidden="true"></i>`
-  const copy=head+cardIllustration(c,id,color)+body+rankLabel(c.rarity)+edge
+  const jobs=inHand?[]:cardJobsOf(c)
+  const copy=head+cardIllustration(c,id,color)+body+(jobs.length?jobLabels(jobs):'')+rankLabel(c.rarity)+edge
   const cls='card tier-'+c.rarity+(c.checks?' fate':'')
   if(inHand){
     const offense=isAttack(c)||outcomes.some(x=>x.hit||x.armor||x.poison)||/中毒|易伤|虚弱|敌人跳过/.test(c.template)
     const fan=Math.max(-3,Math.min(3,i-(f.hand.length-1)/2))
     const exhausted=cost==='X'?!f.energy:f.energy<cost
     return `<button type="button" class="${cls}" data-act="play" data-i="${i}" data-aim="${offense?'enemy':'hero'}"
-      data-rule="${attribute(c.text)}" data-low-energy="${exhausted}" style="--card-angle:${fan*1.65}deg;--card-rise:${Math.abs(fan)*2}px" ${disabled?'disabled':''}>${copy}</button>`
+      data-rule="${attribute(c.text)}" aria-description="${attribute(c.text)}" data-low-energy="${exhausted}" style="--card-angle:${fan*1.65}deg;--card-rise:${Math.abs(fan)*2}px" ${disabled?'disabled':''}>${copy}</button>`
   }
   return action?button(action,copy,i,cls,disabled):`<span class="${cls}">${copy}</span>`
 }
@@ -105,7 +113,7 @@ function codex(s){
 function route(s,illustrated){
   const rooms=s.route[s.floor-1],k=keeperOf(rooms[0])
   const available=availableRooms(s)
-  const branches=s.mapVersion===routeVersion
+  const branches=hasBranches(s)
   const byLane=(a,b)=>(rooms[a].lane??a)-(rooms[b].lane??b)
   const ordered=rooms.map((_,index)=>index).sort(byLane)
   const directions={2:['左路','右路'],3:['左路','中路','右路'],4:['左路','中左路','中右路','右路']}
@@ -120,6 +128,9 @@ function route(s,illustrated){
       const extra=rooms[r.special||r.kind]
       const stops=branches?branchHighlights(s,i):[]
       const ahead=stops.length?'<small class="route-stops">'+stops.map(({floor,label,optional})=>`<span>${floor}F ${label}${optional?'（可选）':''}</span>`).join('')+'</small>':''
+      const load=branches&&available.length>1?branchLoad(s,i):[]
+      const threats=load.flatMap(([min,max],i)=>max?[`${min===max?min:`${min}–${max}`} 场${i?'精英或试炼':'普通战斗'}`]:[])
+      const forecast=threats.length?`<small class="route-load">之后 · ${threats.join(' / ')}</small>`:''
       const lane=branches&&rooms.length>1?directions[rooms.length][ordered.indexOf(i)]+'　·　':''
       const desc=extra?'<p>'+extra[1]+'</p>':r.id===90?'<p>隐藏强敌 · 每次攻击令镜中人本回合攻击 +3，最多 +12；下回合复制你的剩余护甲，最多 10 点。胜利额外获得遗物。</p>':boss?hallmark(boss)+'<p>信物 · '+boss.item+'　'+boss.boon+'</p>'+
         (r.trial?'<p class="gold">胜利可得一枚封印。绕行会错过隐藏终章。</p>':''):
@@ -128,7 +139,7 @@ function route(s,illustrated){
           r.kind==='rest'?`恢复 ${Math.min(s.max-s.hp,restGain(s))} 点生命，或强化一张牌`:hints[r.kind])+'</p>'
       return button('enter','<small>'+lane+(icons[r.kind]||'✦')+'　'+(kinds[r.kind]||'险境')+'</small><h3>'+roomName(r)+'</h3>'+
         (['fight','elite','boss'].includes(r.kind)?'<span>'+preview(s,r.id,r)+'</span>'+modifiers(s,r).map(t=>'<p class="gold">'+t+' · '+traits[t]+'</p>').join(''):'')+
-        desc+ahead+'<strong>进入　→</strong>',i,'choice '+r.kind)
+        desc+ahead+forecast+'<strong>进入　→</strong>',i,'choice '+r.kind)
     }).join('')+'</div>'
   return illustrated?`<div class="illustrated-route">${routeSheet(s)}<section class="route-choices">${choices}</section></div>`:
     (branches?'<details class="text-route"><summary>查看路线</summary>'+routeSheet(s)+'</details>':'')+choices
@@ -262,9 +273,9 @@ function battle(s,illustrated){
     <div class="battle-table-bar">${pile('draw','抽牌',f.pile)}
     <span class="battle-orb-group${f.energy?'':' empty'}"><span>能量 <b data-battle-count="energy">${f.energy}</b></span><span class="battle-orbs" aria-hidden="true">${orbs}</span></span>
     ${pile('discard','弃牌',f.discard)}
-    ${button('end','结束回合',0,playableNow?'battle-end':'battle-end ready')}
+    <span class="battle-turn-controls"><small class="battle-forecast${damage?' warns':''}">${forecast}</small>${button('end','结束回合',0,playableNow?'battle-end':'battle-end ready')}</span>
     </div>
-    <div class="battle-details"><p class="battle-forecast">${forecast}</p>${challengeInfo(s)}${effects(s,false)}${effects(s,true)}${info}</div>
+    <div class="battle-details">${challengeInfo(s)}${effects(s,false)}${effects(s,true)}${info}</div>
   </section>`
 }
 function merchandise({kind,id}){
@@ -289,7 +300,7 @@ function shop(s){
     return `<div class="shop-item${sold?' sold':''}">${buy}${barter?button('barter','改付 '+hp+' 生命',i,'shop-barter',s.hp<=hp):''}</div>`
   })
   return title('夜市','夜市商店','购买后可以继续挑选。金币仅在本局有效。')+
-    '<div class="shop-grid">'+goods.join('')+'</div>'+button('leave','离开夜市 →')
+    deckReadout(s)+'<div class="shop-grid">'+goods.join('')+'</div>'+button('leave','离开夜市 →')
 }
 function scene(s,illustrated){
   if(s.practice&&s.phase!=='battle')return title('图鉴试战 · '+keeperOf(s.room).name,s.phase==='won'?'试战胜利':'试战落败','主线进度未变。')+button('return','返回名录',0,'primary')
@@ -311,7 +322,7 @@ function scene(s,illustrated){
         button('ascend',hidden?'进入隐藏终章':'继续登阶 →',0,'primary')+(hidden?button('finish','收下胜利'):'')
     }
     case 'reward':return title('战斗胜利',s.items.includes(29)?'贪婪之冠 · 还需选 '+s.picks+' 张':'带走一张牌',keeperOf(s.room)?'信物 · '+keeperOf(s.room).item+'　'+keeperOf(s.room).boon+(s.room.trial?' 已获得一枚封印。':''):s.prize!=null?'获得遗物「'+relics[s.prize].slice(0,2).join('」 · '):s.items.includes(29)?'本次必须选择两张牌。':'点击收下，也可以保持精简的牌组。')+
-      list(s.offer,(id,i)=>face(id,i,'take',false,false,undefined,s))+(s.items.includes(29)?'':button('skip','跳过奖励 →'))
+      deckReadout(s)+list(s.offer,(id,i)=>face(id,i,'take',false,false,undefined,s))+(s.items.includes(29)?'':button('skip','不加牌 · 继续 →'))
     case 'event':{
       const [name,line,...choices]=events[s.room.id]
       if(!eventAllowed(s,0)&&!eventAllowed(s,1))return title('奇遇',name,'当前无法达成任何条件。')+button('leave','离开')
@@ -563,7 +574,7 @@ export function mount(host,uid,close,onPlaying,challenge) {
     const handIndex=activeHand?Number(activeHand.dataset.i):null
     const f=s.fight
     const snapshot=Number.isInteger(s.initialSeed)?[s.floor,s.hp,s.max,f?.hp??0,f?.block??0,f?.turn??0,s.initialSeed,roles.indexOf(roleOf(s)),f?.poison??0,f?.energy??0,s.path??0,
-      (s.mapVersion===routeVersion?2000:1000)+(s.level||0)+100*Number(!!s.inverse),...s.deck.slice(0,78)]:null
+      (s.mapVersion||1)*1000+(s.level||0)+100*Number(!!s.inverse),...s.deck.slice(0,78)]:null
     if(onPlaying)onPlaying.daily=s.daily||0
     onPlaying?.((!home||!!s.practice)&&!['won','lost'].includes(s.phase),snapshot)
     const deck=view==='deck',help=view==='help',role=roleOf(s)
@@ -605,7 +616,7 @@ export function mount(host,uid,close,onPlaying,challenge) {
     }
     panel.classList.remove('on-cover')
     const start=chapter(s.floor)*10
-    const main=view==='codex'?codex(s):deck?title('本局牌组','全部 '+s.deck.length+' 张','按获得顺序排列，⁺ 表示已经强化。')+list(s.deck,(id,i)=>face(id,i)):
+    const main=view==='codex'?codex(s):deck?title('本局牌组','全部 '+s.deck.length+' 张','按获得顺序排列，⁺ 表示已经强化。')+deckReadout(s)+list(s.deck,(id,i)=>face(id,i)):
       help?rules:scene(s,illustrated)
     const showMap=illustrated&&s.phase==='route'&&!view
     const showBattle=illustrated&&s.phase==='battle'&&!view
@@ -661,7 +672,7 @@ export function mount(host,uid,close,onPlaying,challenge) {
     map.classList.toggle('is-filtering',!!kind)
     for(const node of map.querySelectorAll('.ink-node'))node.classList.toggle('is-room-match',node.dataset.kind===kind)
     const choice=target?.closest?.('button[data-act="enter"]')
-    const index=s.mapVersion===routeVersion?choice?.dataset.i:undefined
+    const index=hasBranches(s)?choice?.dataset.i:undefined
     map.classList.toggle('is-tracing',index!=null)
     for(const el of map.querySelectorAll('[data-branches]')){
       el.classList.toggle('is-highlighted',index!=null&&el.dataset.branches.split(' ').includes(index))
@@ -699,12 +710,6 @@ export function mount(host,uid,close,onPlaying,challenge) {
     const a=b.dataset.act,old=s.phase,prior=view,wasHome=home
     if(sceneAnimation&&!['minimize','close','skipMotion'].includes(a))return
     if(a==='skipMotion'){sceneAnimation?.abort();return}
-    if(a==='mapFull'){
-      const show=b.closest('.ink-map').classList.toggle('show-all')
-      b.setAttribute('aria-pressed',show)
-      b.textContent=show?'只看可走':'看全图'
-      return
-    }
     if(a==='mapKind'){
       const map=b.closest('.ink-map'),active=b.getAttribute('aria-pressed')==='true'
       for(const option of map.querySelectorAll('[data-act="mapKind"]'))option.setAttribute('aria-pressed',String(option===b&&!active))

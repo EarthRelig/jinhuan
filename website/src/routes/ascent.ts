@@ -10,7 +10,7 @@ import {create,act,roles} from '../../public/ascent/game.js'
 // @ts-expect-error 每日种子与难度使用同一算法。
 import {daily,dayOf} from '../../public/ascent/ascension.js'
 // @ts-expect-error 浏览器与服务端校验相同的可达节点。
-import {availableRooms,routeVersion} from '../../public/ascent/routes.js'
+import {availableRooms,supportedMapVersion} from '../../public/ascent/routes.js'
 
 export const ascent=new Hono<Ctx>()
 const path='/api/chat/groups/:gid/ascent'
@@ -37,7 +37,7 @@ ascent.post(path,async c=>{
   const {job,seed,level,inverse,day,moves,mapVersion=1}=await boundedJson(c,131072)
   if(typeof job!=='number'||!Number.isInteger(job)||!roles[job]||typeof seed!=='number'||seed!==(seed>>>0)||
     typeof level!=='number'||!Number.isInteger(level)||level<0||level>10||typeof inverse!=='boolean'||typeof day!=='number'||
-    (mapVersion!==1&&mapVersion!==routeVersion)||!Array.isArray(moves)||moves.length<1||moves.length>6000)return fail(400,'挑战参数无效')
+    !supportedMapVersion(mapVersion)||!Array.isArray(moves)||moves.length<1||moves.length>6000)return fail(400,'挑战参数无效')
   const today=dayOf()
   if(day!==0){
     const expected=daily(today)

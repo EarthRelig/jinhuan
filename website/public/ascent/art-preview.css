@@ -8,9 +8,6 @@
 .art-preview .home-tarot img{display:block;width:100%;height:auto;filter:drop-shadow(0 10px 14px #090d16db)}
 .art-preview .home-body h1{color:#fff0cf;text-shadow:0 2px #724852,0 4px 24px #0a111e}
 .art-preview .arcana-title{color:#e9c698}.art-preview .motto,.art-preview .save-note{color:#e1d9ce}
-.art-preview :is(.home-actions button,.role-options button,.battle-end){border:1px solid #ad885e;border-radius:6px;color:#fff4de;background:#30232e url('./world/button.webp') center/100% 100% no-repeat;text-shadow:0 1px 2px #160e1c}
-.art-preview :is(.home-actions button.primary,.role-options [aria-pressed=true],.battle-end.ready){box-shadow:0 0 0 1px #f1cd8f,0 0 13px #e8ac5160;filter:brightness(1.38)}
-.art-preview :is(.home-actions button,.role-options button,.battle-end):enabled:hover{filter:brightness(1.58)}
 .art-preview .role-grid{gap:4%;margin-block:clamp(16px,5vh,49px)}
 .art-preview .role-art{position:relative;display:flex;align-items:center;flex-direction:column;padding:16px 5px 13px;min-width:0;border:1px solid #b29061;border-radius:12px 12px 6px 6px;background:#263141 url('./world/role-stage.webp') center/cover;box-shadow:inset 0 0 0 4px #d1a96743,0 10px 26px #0d1624b0}
 .art-preview .role-art img{width:min(93%,396px);margin:5px auto 0;max-height:min(54vh,432px);height:auto;object-fit:contain}
@@ -61,7 +58,7 @@
 .art-preview .combat-painting{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;object-position:50% 50%;pointer-events:none;z-index:-2}
 .art-preview .battle-canvas::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(#1215208c 0%,transparent 22%,transparent 52%,#15132159 100%)}
 .art-preview .battle-canvas .battle-supplies{background:none;box-shadow:none;border:0;border-radius:0;margin:0;min-height:38px;padding:7px 15px;column-gap:clamp(8px,2vw,22px);text-shadow:0 1px 4px #080810}
-.art-preview .battle-canvas .battle-supplies details summary{background:#151620bb;padding:2px 6px}
+.art-preview .battle-canvas .battle-supplies details summary{padding:2px 6px}
 .art-preview .battle-zone{position:relative;height:clamp(222px,34vh,338px);min-width:0}
 .art-preview .arena-title{position:absolute;top:5px;left:50%;translate:-50% 0;text-align:center;color:#f3d8ae;font:750 12px/1.4 "Songti SC",SimSun,serif;letter-spacing:.11em;text-shadow:0 1px 5px #100d19;white-space:nowrap}
 .art-preview .battle-canvas .arena-unit{left:var(--hero-x);right:auto;translate:-50% 0;bottom:43px;width:37%;height:calc(100% - 64px)}
@@ -83,8 +80,6 @@
 .art-preview .battle-canvas .battle-table{padding:0 clamp(6px,1.2vw,15px) 7px;background:none;border:0;box-shadow:none}
 .art-preview .battle-canvas .battle-career{justify-content:center;gap:3px 8px;border:0;background:none;padding:1px 0 3px;text-shadow:0 1px 4px #080810}
 .art-preview .battle-canvas .battle-career :is(.profession,.fury,.bankroll,.wager){flex:0 1 auto}
-.art-preview .battle-canvas .battle-career button,.art-preview .battle-canvas .battle-career summary{border-color:#9b7c5c8f;background:#201b29c9}
-.art-preview .battle-canvas .battle-career button[aria-pressed=true]{border-color:#f5cb8d;color:#ffe0a2}
 .art-preview .combat-controls{display:grid;grid-template-columns:var(--side-rail) minmax(0,1fr) var(--side-rail);align-items:end;gap:1px 5px}
 .art-preview .combat-left,.art-preview .combat-right{position:relative;display:flex;flex-direction:column;gap:6px;justify-content:end;min-width:0;padding-bottom:5px}
 .art-preview .combat-right{align-items:end}
@@ -147,9 +142,8 @@
 .art-preview .battle-canvas .arena-title{padding:2px 8px;background:#23303dcc;border-radius:4px}
 .art-preview .battle-canvas .battle-readout{padding:2px 4px;background:#172732e0;border-radius:5px}
 .art-preview .battle-canvas :is(.battle-pile,.battle-orb-group){border-color:#b9b090;background:#192b37e6}
-.art-preview .battle-canvas .battle-end{border-color:#d9c084;background:#213b56 url('./world/button.webp') center/100% 100% no-repeat;color:#fff6d6}
 .art-preview .combat-hand-tools{display:flex;align-items:center;justify-content:center;gap:8px;min-height:24px}
-.art-preview .combat-hand-tools button{position:relative;padding:1px 6px;background:#192631e6;border-color:#b0a28a;font-size:11px;color:#fff1d4}
+.art-preview .combat-hand-tools button{position:relative;padding:1px 6px;font-size:11px}
 .art-preview .battle-canvas .battle-hand{
   --card-width:clamp(100px,8vw,120px);--card-height:clamp(108px,10vw,132px);
   min-height:0;height:calc(var(--card-height) + 19px);padding:7px 5px 8px;overflow:auto hidden
@@ -198,4 +192,22 @@
 }
 @media(prefers-reduced-motion:reduce){
  .art-preview .battle-canvas .battle-hand .cards,.art-preview .hand-preview.hand-lift{transition:none;animation:none}
+}
+
+/* Ordinary controls: a flat fill, with no painted frame or permanent outline. */
+.art-preview :is(header,.cover,.role-page,.menu-view,.battle-canvas) button:not(:where(.tarot-card,.choice,.ink-node,.shop-buy,[data-confirm-target])),
+.art-preview .battle-canvas :is(.battle-career summary,.battle-supplies summary,.battle-pile){
+  color:#fff3dd;background:#253440;border:0;border-radius:5px;box-shadow:none;text-shadow:none;filter:none
+}
+.art-preview :is(header,.cover,.role-page,.menu-view,.battle-canvas) button:is(.primary,.battle-end,[aria-pressed="true"]):not(:where(.tarot-card,.choice,.ink-node,.shop-buy,[data-confirm-target])),
+.art-preview .battle-canvas :is(.battle-career details,.battle-supplies details,.battle-stack)[open]>summary{
+  color:#20252d;background:#ebd7ae
+}
+.art-preview :is(header,.cover,.role-page,.menu-view,.battle-canvas) button:enabled:hover:not(:where(.tarot-card,.choice,.ink-node,.shop-buy,[data-confirm-target])),
+.art-preview .battle-canvas :is(.battle-career summary,.battle-supplies summary,.battle-pile):hover{
+  color:#fff8ee;background:#3b5060
+}
+.art-preview :is(header,.cover,.role-page,.menu-view,.battle-canvas) button:focus-visible:not(:where(.tarot-card,.choice,.ink-node,.shop-buy,[data-confirm-target])),
+.art-preview .battle-canvas :is(.battle-career summary,.battle-supplies summary,.battle-pile):focus-visible{
+  outline:2px solid #f9d588;outline-offset:2px
 }

@@ -105,13 +105,11 @@ function route(s,illustrated){
     s.floor===10?'52D 把发卡摘下，压在半张入场券上。「你想押什么？」':
     s.floor===31?'「你还记得吗？我们赌的，从来就不是这张票。」':k?'「'+k.quote+'」':'生命、金币、遗物和牌组会带到下一层。只能选一条路。'
   const choices=title('第 '+s.floor+' 层　/　'+chapters[chapter(s.floor)],label,line)+
-    (branches&&s.floor%10!==0&&s.floor!==31?'<p class="route-rule">沿当前连线前进。选过的支路在本章关主处汇合。</p>':'')+
-    '<div class="choices">'+ordered.map(i=>{
+    '<div class="choices">'+ordered.filter(i=>available.includes(i)).map(i=>{
       const r=rooms[i]
-      const reachable=available.includes(i)
       const boss=keeperOf(r)
       const extra=rooms[r.special||r.kind]
-      const stops=branches&&reachable?branchHighlights(s,i):[]
+      const stops=branches?branchHighlights(s,i):[]
       const ahead=stops.length?'<small class="route-stops">'+stops.map(({floor,label,optional})=>`<span>${floor}F ${label}${optional?'（可选）':''}</span>`).join('')+'</small>':''
       const lane=branches&&rooms.length>1?directions[rooms.length][ordered.indexOf(i)]+'　·　':''
       const desc=extra?'<p>'+extra[1]+'</p>':r.id===90?'<p>隐藏强敌 · 每次攻击令镜中人本回合攻击 +3，最多 +12；下回合复制你的剩余护甲，最多 10 点。胜利额外获得遗物。</p>':boss?hallmark(boss)+'<p>信物 · '+boss.item+'　'+boss.boon+'</p>'+
@@ -120,11 +118,11 @@ function route(s,illustrated){
         r.kind==='fight'?'赢得 '+goldLabel((goldFor(s,'fight')+(s.items.includes(3)?12:0))+' 枚金币')+'，三选一收牌':
           r.kind==='rest'?`恢复 ${Math.min(s.max-s.hp,restGain(s))} 点生命，或强化一张牌`:hints[r.kind])+'</p>'
       return button('enter','<small>'+lane+(icons[r.kind]||'✦')+'　'+(kinds[r.kind]||'险境')+'</small><h3>'+roomName(r)+'</h3>'+
-        (reachable&&['fight','elite','boss'].includes(r.kind)?'<span>'+preview(s,r.id,r)+'</span>'+modifiers(s,r).map(t=>'<p class="gold">'+t+' · '+traits[t]+'</p>').join(''):'')+
-        (reachable?desc+ahead+'<strong>进入　→</strong>':'<strong>未连通</strong>'),i,'choice '+r.kind,!reachable)
+        (['fight','elite','boss'].includes(r.kind)?'<span>'+preview(s,r.id,r)+'</span>'+modifiers(s,r).map(t=>'<p class="gold">'+t+' · '+traits[t]+'</p>').join(''):'')+
+        desc+ahead+'<strong>进入　→</strong>',i,'choice '+r.kind)
     }).join('')+'</div>'
   return illustrated?`<div class="illustrated-route">${routeSheet(s)}<section class="route-choices">${choices}</section></div>`:
-    (branches?'<details class="text-route"><summary>查看完整路线</summary>'+routeSheet(s)+'</details>':'')+choices
+    (branches?'<details class="text-route"><summary>查看路线</summary>'+routeSheet(s)+'</details>':'')+choices
 }
 function furyPanel(s){
   const f=s.fight
@@ -519,6 +517,13 @@ export function mount(host,uid,close,onPlaying,challenge) {
     if(s.practice)return
     try{localStorage.setItem(key,JSON.stringify(s));saved=true}catch{saved=false}
   }
+  function centerMap(){
+    const scroll=panel.querySelector('.ink-scroll'),current=scroll?.querySelector('.ink-row.current')
+    if(current&&scroll.clientHeight){
+      const offset=current.getBoundingClientRect().top-scroll.getBoundingClientRect().top
+      scroll.scrollTop+=offset-(scroll.clientHeight-current.offsetHeight)/2
+    }
+  }
   function render(){
     if(disposed||sceneAnimation)return
     panel.classList.toggle('illustrated',illustrated)
@@ -592,10 +597,7 @@ export function mount(host,uid,close,onPlaying,challenge) {
         toFocus?.focus({preventScroll:true})
       }
     }
-    if(showMap){
-      const map=panel.querySelector('.ink-map'),current=map.querySelector('.ink-row.current')
-      map.scrollTop=current.offsetTop-(map.clientHeight-current.offsetHeight)/2
-    }
+    if(showMap)centerMap()
     if(!s.practice&&['lost','won'].includes(s.phase)&&!view){
       const rank=doc.createElement('p')
       rank.textContent=notice||(s.synced?'群榜成绩已核验。':'')
@@ -619,6 +621,28 @@ export function mount(host,uid,close,onPlaying,challenge) {
     },450)
   })
   for(const event of ['pointerup','pointercancel','pointermove'])panel.addEventListener(event,()=>clearTimeout(hold))
+  function highlightMap(target){
+    const map=panel.querySelector('.ink-map')
+    if(!map)return
+    const kind=target?.closest?.('[data-act="mapKind"]')?.dataset.kind||map.querySelector('[data-act="mapKind"][aria-pressed="true"]')?.dataset.kind
+    map.classList.toggle('is-filtering',!!kind)
+    for(const node of map.querySelectorAll('.ink-node'))node.classList.toggle('is-room-match',node.dataset.kind===kind)
+    const choice=target?.closest?.('button[data-act="enter"]')
+    const index=s.mapVersion===routeVersion?choice?.dataset.i:undefined
+    map.classList.toggle('is-tracing',index!=null)
+    for(const el of map.querySelectorAll('[data-branches]')){
+      el.classList.toggle('is-highlighted',index!=null&&el.dataset.branches.split(' ').includes(index))
+    }
+  }
+  panel.addEventListener('pointerover',e=>{if(e.pointerType==='mouse')highlightMap(e.target)})
+  panel.addEventListener('pointerout',e=>{if(e.pointerType==='mouse')highlightMap(e.relatedTarget)})
+  panel.addEventListener('focusin',e=>{
+    if(e.target.matches(':focus-visible'))highlightMap(e.target)
+  })
+  panel.addEventListener('focusout',e=>highlightMap(e.relatedTarget))
+  panel.addEventListener('toggle',e=>{
+    if(e.target.matches('.text-route[open]'))centerMap()
+  },true)
   let query=''
   function filterRoster(){
     const input=panel.querySelector('.lookup input')
@@ -642,6 +666,18 @@ export function mount(host,uid,close,onPlaying,challenge) {
     const a=b.dataset.act,old=s.phase,prior=view,wasHome=home
     if(sceneAnimation&&!['minimize','close','skipMotion'].includes(a))return
     if(a==='skipMotion'){sceneAnimation?.abort();return}
+    if(a==='mapFull'){
+      const show=b.closest('.ink-map').classList.toggle('show-all')
+      b.setAttribute('aria-pressed',show)
+      b.textContent=show?'只看可走':'看全图'
+      return
+    }
+    if(a==='mapKind'){
+      const map=b.closest('.ink-map'),active=b.getAttribute('aria-pressed')==='true'
+      for(const option of map.querySelectorAll('[data-act="mapKind"]'))option.setAttribute('aria-pressed',String(option===b&&!active))
+      highlightMap(null)
+      return
+    }
     if(a==='speed'||a==='sound'){
       if(a==='speed')fast=!fast
       else{

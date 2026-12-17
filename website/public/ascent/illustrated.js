@@ -2,7 +2,7 @@ import {chapter,chapters,keeperOf} from './keepers.js'
 import {roleOf,roomName} from './game.js'
 import {baseId} from './expansion.js'
 import {battleHud} from './battle-view.js'
-import {chapterMap,roomLinks,routeVersion} from './routes.js'
+import {mapTrails,routeVersion} from './routes.js'
 
 export function heroArt(role){
   return new URL(`./illustrations/hero-${role}.svg`,import.meta.url).href
@@ -65,31 +65,46 @@ export function cardIllustration(card,id,kind){
 }
 
 const roomGlyph={fight:'sword',elite:'skull',boss:'crown',rest:'fire',shop:'bag',thief:'hand',event:'question'}
+const mapNames={fight:'战斗',elite:'精英',boss:'关主',rest:'篝火',shop:'夜市',event:'奇遇',thief:'窃贼'}
+const rowHeight=58
+
+function trailPath(from,to,y){
+  const x=to-from
+  const lower=from+x*.2,upper=to-x*.2
+  return `M${lower} ${y-19} Q${(from+to)/2+(x?1.5:0)} ${y-rowHeight/2} ${upper} ${y-rowHeight+19}`
+}
+
 export function routeSheet(run){
-  const area=chapter(run.floor),start=area*10,floors=chapterMap(run)
-  return `<div class="ink-map" aria-label="${chapters[area]}路线图"><div class="ink-page">
-    <div class="ink-heading"><b>${chapters[area]}</b><span>第 ${start+1}–${start+floors.length} 层</span></div>
-    ${floors.map(({floor,nodes},row)=>{
-      const targets=floors[row+1]?.nodes||[]
-      const paths=nodes.flatMap(node=>roomLinks(run,floor,node.index).map(index=>{
-        const target=targets[index]
-        if(!target)return ''
-        const state=node.state==='visited'&&['visited','available'].includes(target.state)?'taken':
-          node.state==='blocked'||target.state==='blocked'?'blocked':node.state==='available'?'active':'open'
-        return `<path class="${state}" d="M${node.x} 90 C${node.x} 67 ${target.x} 52 ${target.x} 29"/>`
-      })).join('')
-      return `<div class="ink-row${floor===run.floor?' current':''}" data-floor="${floor}"><span class="ink-floor">${floor}F</span>
-        <svg class="ink-route" viewBox="0 0 100 122" preserveAspectRatio="none" aria-hidden="true">${paths}</svg>
-        ${nodes.map(({room,index,x,state})=>{
-          const icon=emblem(roomGlyph[room.kind]||'question')
-          const label=roomName(room)+(room.trial?' · 封印试炼':'')+(state==='blocked'?' · 不可达':state==='visited'?' · 已走':'')
-          const attrs=`class="ink-node${room.trial?' seal':''}" data-node-state="${state}" data-node-index="${index}" style="--x:${x}%" title="${label}"`
-          return state==='available'?`<button type="button" ${attrs} data-act="enter" data-i="${index}" aria-label="进入${label}">${icon}</button>`:`<span ${attrs} aria-label="${label}">${icon}</span>`
-        }).join('')}</div>`
-    }).reverse().join('')}
-    <div class="ink-legend">${Object.entries({fight:'战斗',elite:'精英',boss:'关主',rest:'休息',shop:'夜市',event:'奇遇'}).map(([kind,name])=>`<span>${emblem(roomGlyph[kind])}${name}</span>`).join('')}</div>
-    ${run.mapVersion===routeVersion?'<p class="ink-guide">实线为已走，朱线接可选房间，浅色为错过的支路。</p>':''}
-  </div></div>`
+  const area=chapter(run.floor),start=area*10,floors=mapTrails(run)
+  const branched=run.mapVersion===routeVersion
+  const boss=floors.at(-1).nodes[0].room
+  const height=floors.length*rowHeight
+  const curves=floors.flatMap(({edges},i)=>edges.map(edge=>
+    `<path class="${edge.state}" data-branches="${edge.options.join(' ')}" d="${trailPath(edge.from,edge.to,height-(i+.5)*rowHeight)}"/>`
+  )).join('')
+  return `<section class="ink-map" aria-label="${chapters[area]}路线图">
+    <header class="ink-heading"><div><small>第 ${area+1} 章 · ${start+1}–${start+floors.length} 层</small><b>${chapters[area]}</b></div>
+      <span class="ink-boss-name">${emblem('crown')}${roomName(boss)}</span></header>
+    <div class="ink-scroll"><div class="ink-page"><div class="ink-network" style="--row-height:${rowHeight}px">
+      <svg class="ink-route" viewBox="0 0 100 ${height}" preserveAspectRatio="none" aria-hidden="true">${curves}</svg>
+      ${floors.map(({floor,nodes},row)=>`<div class="ink-row${floor===run.floor?' current':''}${row===floors.length-1?' summit':''}" data-floor="${floor}">
+        <span class="ink-floor"${floor===run.floor?' aria-current="step"':''}>${floor}F</span>
+        ${nodes.map(({room,index,x,state,options})=>{
+          const kind=room.kind
+          const name=room.trial?'封印试炼':mapNames[kind]||'险境'
+          const label=`${floor} 层 · ${roomName(room)}${room.trial?' · 封印试炼':''}${state==='blocked'?' · 不可达':state==='visited'?' · 已走':''}`
+          const icon=emblem(roomGlyph[kind]||'question')
+          const attrs=`class="ink-node kind-${kind}${room.trial?' seal':''}" data-kind="${mapNames[kind]?kind:'event'}" data-node-state="${state}" data-branches="${options.join(' ')}" style="--x:${x}%" title="${label}"`
+          const body=`${icon}<span class="ink-node-label" aria-hidden="true">${name}</span>`
+          return state==='available'?`<button type="button" ${attrs} data-act="enter" data-i="${index}" aria-label="进入${label}">${body}</button>`:
+            `<span ${attrs} role="img" aria-label="${label}">${body}</span>`
+        }).join('')}</div>`).reverse().join('')}
+    </div></div></div>
+    <footer class="ink-legend">
+      ${Object.entries(mapNames).map(([kind,name])=>`<button type="button" data-act="mapKind" data-kind="${kind}" class="kind-${kind}" aria-pressed="false">${emblem(roomGlyph[kind])}${name}</button>`).join('')}
+      ${branched&&floors.some(row=>row.nodes.some(node=>node.state==='blocked'))?'<button type="button" class="ink-full" data-act="mapFull" aria-pressed="false">看全图</button>':''}
+    </footer>
+  </section>`
 }
 
 // The chapter architecture stays recognizable, while every floor has its own lighting and landmark.

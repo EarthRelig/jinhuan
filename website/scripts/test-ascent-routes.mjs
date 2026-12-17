@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {act,create,restore} from '../public/ascent/game.js'
-import {availableRooms,branchHighlights,chapterMap,enterRoute,roomLinks,routeVersion} from '../public/ascent/routes.js'
+import {availableRooms,branchHighlights,chapterMap,enterRoute,mapTrails,roomLinks,routeVersion} from '../public/ascent/routes.js'
 
 for(let seed=0;seed<100;seed++){
   const run=create(seed)
@@ -42,6 +42,10 @@ for(let seed=0;seed<100;seed++){
 }
 {
   const run=create(1638577082)
+  const trails=mapTrails(run)
+  assert.deepEqual(trails[0].nodes.map(node=>node.options),[[0],[1]])
+  for(const row of trails.slice(0,-1))assert.ok(row.edges.every(edge=>edge.options.length===1))
+  assert.deepEqual(trails.at(-1).nodes[0].options,[0,1])
   const routes=branchHighlights(run,0)
   assert.ok(routes.some(room=>room.label==='篝火'))
   act(run,'enter',0)
@@ -57,6 +61,10 @@ for(let seed=0;seed<100;seed++){
   assert.equal(chapterMap(saved)[0].nodes[0].state,'visited')
   assert.equal(chapterMap(saved)[1].nodes[1].state,'blocked')
   assert.equal(chapterMap(saved).at(-1).nodes[0].state,'future')
+  const selected=mapTrails(saved)
+  assert.deepEqual(selected.at(-1).nodes[0].options,[0])
+  assert.ok(selected[0].edges.some(edge=>edge.state==='taken'))
+  assert.ok(selected[1].edges.some(edge=>edge.state==='blocked'))
   act(saved,'enter',0)
   assert.deepEqual(saved.routeVisits,[0,0])
   saved.floor=3

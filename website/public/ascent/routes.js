@@ -89,6 +89,31 @@ export function chapterMap(run){
   })
 }
 
+export function mapTrails(run){
+  const rows=chapterMap(run)
+  let from=new Map()
+  return rows.map(({floor,nodes},row)=>{
+    if(floor===run.floor)from=new Map(nodes.filter(node=>node.state==='available').map(node=>[node.index,[node.index]]))
+    const arrivals=new Map()
+    const targets=rows[row+1]?.nodes||[]
+    const edges=nodes.flatMap(node=>(run.mapVersion===routeVersion?roomLinks(run,floor,node.index):[]).flatMap(index=>{
+      const target=targets[index]
+      if(!target)return []
+      const options=from.get(node.index)??[]
+      for(const option of options){
+        const seen=arrivals.get(index)||[]
+        if(!seen.includes(option))arrivals.set(index,[...seen,option])
+      }
+      const state=node.state==='visited'&&['visited','available'].includes(target.state)?'taken':
+        node.state==='blocked'||target.state==='blocked'?'blocked':node.state==='available'?'active':'open'
+      return [{from:node.x,to:target.x,state,options}]
+    }))
+    const result={floor,nodes:nodes.map(node=>({...node,options:from.get(node.index)||[]})),edges}
+    from=arrivals
+    return result
+  })
+}
+
 export function branchHighlights(run,index){
   const result=[]
   let reachable=[index]

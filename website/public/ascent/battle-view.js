@@ -397,7 +397,10 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
         sound?.('swing')
         await Promise.all([animate(hero,motions.summon,280),animate(enemy,motions.summon,320)])
       }
-      if(action==='end'){turnCaption('回合结算');await popup('turn','回合结算',undefined,145)}
+      if(action==='end'){
+        stage.querySelector('.battle-hand')?.classList.add('hand-stowing')
+        turnCaption('回合结算');await popup('turn','回合结算',undefined,145)
+      }
       else if(actions[action]){
         ticker.textContent=actions[action]
         if(['raise','buyFix','buyEnergy'].includes(action))sound?.('dice')

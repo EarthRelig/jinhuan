@@ -1,9 +1,27 @@
 // Hand inspection and pointing reuse the same play button as clicks and keyboard input.
+export function syncHandFold(panel){
+  const button=panel.querySelector('[data-hand-fold]'),hand=panel.querySelector('#ascent-hand')
+  if(!button||!hand)return
+  const folded=panel.hasAttribute('data-hand-folded')
+  button.textContent=folded?'展开手牌':'收起手牌'
+  button.setAttribute('aria-expanded',String(!folded))
+  hand.inert=folded
+}
+
 export function bindBattleHand(panel){
   const doc=panel.ownerDocument
   const cardAt=target=>target?.closest?.('.illustrated .battle-hand .card')
   let preview,held,drag,press,selection,cancelClick=false
-  const clearPreview=()=>{preview?.remove();preview=null}
+  function clearPreview(animated=true){
+    const previous=preview
+    preview=null
+    if(!previous)return
+    if(!animated||!previous.classList.contains('hand-lift')||doc.defaultView.matchMedia('(prefers-reduced-motion: reduce)').matches){
+      previous.remove();return
+    }
+    previous.classList.add('hand-lowering')
+    setTimeout(()=>previous.remove(),190)
+  }
   function clearSelection(){
     if(!selection)return
     const {card,arena,target,ticker,label}=selection
@@ -28,6 +46,7 @@ export function bindBattleHand(panel){
     target.closest('.arena-unit').classList.add('aimed-at')
     target.hidden=false
     ticker.textContent=`已选「${card.querySelector('.card-title b').textContent}」 · 点目标或再次点牌确认`
+    if(arena.classList.contains('battle-canvas'))inspect(card)
   }
   function playSelected(){
     const card=selection?.card
@@ -39,18 +58,36 @@ export function bindBattleHand(panel){
     }
   }
   function inspect(card){
-    clearPreview()
+    clearPreview(false)
     if(!card||drag||!card.isConnected||panel.hasAttribute('data-resolving'))return
     const source=card.getBoundingClientRect()
     preview=doc.createElement('aside')
     preview.className='hand-preview'
     preview.setAttribute('aria-hidden','true')
-    const name=doc.createElement('b')
-    name.textContent=card.querySelector('.card-title b').textContent
-    const text=doc.createElement('p')
     const math=card.querySelector('.roll-body[title],.prediction[title]')?.title
-    text.textContent=math?.includes(card.dataset.rule)?math:[card.dataset.rule,math].filter(Boolean).join('\n')
-    preview.append(name,text)
+    if(card.closest('.battle-canvas')){
+      preview.classList.add('hand-lift')
+      const replica=doc.createElement('span')
+      replica.className='card tarot-card'
+      for(const cls of card.classList)if(cls.startsWith('tier-')||cls==='fate')replica.classList.add(cls)
+      for(const k of ['--career-left','--career-right','--school-tint'])replica.style.setProperty(k,card.style.getPropertyValue(k))
+      if(card.hasAttribute('data-upgraded'))replica.setAttribute('data-upgraded','')
+      replica.replaceChildren(...[...card.childNodes].map(node=>node.cloneNode(true)))
+      const rules=replica.querySelector('.card-rule')
+      if(rules&&!rules.querySelector('.description')){
+        const description=doc.createElement('span')
+        description.className='description'
+        description.textContent=card.dataset.rule
+        rules.prepend(description)
+      }
+      preview.append(replica)
+    }else{
+      const name=doc.createElement('b')
+      name.textContent=card.querySelector('.card-title b').textContent
+      const text=doc.createElement('p')
+      text.textContent=math?.includes(card.dataset.rule)?math:[card.dataset.rule,math].filter(Boolean).join('\n')
+      preview.append(name,text)
+    }
     panel.append(preview)
     const bounds=preview.getBoundingClientRect()
     const win=doc.defaultView
@@ -132,8 +169,15 @@ export function bindBattleHand(panel){
       e.preventDefault();e.stopImmediatePropagation()
       return
     }
-    clearPreview()
     if(panel.hasAttribute('data-resolving'))return
+    if(e.target.closest?.('[data-hand-fold]')){
+      e.preventDefault();e.stopImmediatePropagation()
+      clearPreview();clearSelection()
+      panel.toggleAttribute('data-hand-folded')
+      syncHandFold(panel)
+      return
+    }
+    clearPreview()
     if(e.target.closest?.('[data-confirm-target]')){
       e.preventDefault();e.stopImmediatePropagation()
       if(selection?.target===e.target.closest('[data-confirm-target]'))playSelected()
@@ -149,11 +193,11 @@ export function bindBattleHand(panel){
     else select(card)
   }
   const key=e=>{if(e.key==='Escape'&&(drag||preview||selection)){e.preventDefault();e.stopPropagation();cancelDrag();clearPreview();clearSelection()}}
-  const beginInspect=e=>{if(e.pointerType==='mouse'&&cardAt(e.target)!==cardAt(e.relatedTarget))inspect(cardAt(e.target))}
-  const endInspect=e=>{if(e.pointerType==='mouse'&&cardAt(e.target)!==cardAt(e.relatedTarget))clearPreview()}
+  const beginInspect=e=>{if(e.pointerType==='mouse'&&!selection&&cardAt(e.target)!==cardAt(e.relatedTarget))inspect(cardAt(e.target))}
+  const endInspect=e=>{if(e.pointerType==='mouse'&&!selection&&cardAt(e.target)!==cardAt(e.relatedTarget))clearPreview()}
   const focus=e=>{if(e.target.matches(':focus-visible'))inspect(cardAt(e.target))}
   const events=[['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',cancelDrag],['lostpointercapture',cancelDrag],
     ['pointerover',beginInspect],['pointerout',endInspect],['focusin',focus],['focusout',clearPreview],['keydown',key],['click',click,true]]
   for(const [type,handler,capture] of events)panel.addEventListener(type,handler,capture)
-  return ()=>{cancelDrag();clearPreview();clearSelection();for(const [type,handler,capture] of events)panel.removeEventListener(type,handler,capture)}
+  return ()=>{cancelDrag();clearPreview(false);clearSelection();for(const [type,handler,capture] of events)panel.removeEventListener(type,handler,capture)}
 }

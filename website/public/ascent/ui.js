@@ -11,7 +11,7 @@ import {burstDamage,debtCost,forecast,paths,canExchange,eventCard,drainGain,limi
 
 import {captureBattle} from './combat-events.js'
 import {playBattlePresentation,presentationLabels} from './battle-view.js'
-import {bindBattleHand} from './battle-hand.js'
+import {bindBattleHand,syncHandFold} from './battle-hand.js'
 import {gameWindow} from '../game-window.js'
 export function openAscent(doc,uid,onPlaying,challenge) {
   gameWindow(doc,'ascent','草饲高塔',onPlaying,(dialog,minimize)=>{
@@ -278,13 +278,14 @@ function battle(s,illustrated,artPreview,backdrop){
       <ul aria-label="${label}堆">${peek}${list.join('')||'<li>空</li>'}</ul></details>`
   }
   const career=`<div class="battle-career" data-career="${s.role}" aria-label="${roleOf(s).name}职业操作">${professionPanel(s,true)}${wager(s,true)}</div>`
-  const handControl=`<div class="battle-hand" tabindex="0" aria-label="手牌，可横向滚动">${hand}</div>`
+  const handControl=`<div class="battle-hand"${artPreview?' id="ascent-hand"':''} tabindex="0" aria-label="手牌，可横向滚动">${hand}</div>`
   const draw=pile('draw','抽牌',f.pile),discard=pile('discard','弃牌',f.discard)
   const energy=`<span class="battle-orb-group${f.energy?'':' empty'}"><span>能量 <b data-battle-count="energy">${f.energy}</b></span><span class="battle-orbs" aria-hidden="true">${orbs}</span></span>`
   const turn=`<span class="battle-turn-controls"><small class="battle-forecast${damage?' warns':''}">${forecast}</small>${button('end','结束回合',0,playableNow?'battle-end':'battle-end ready')}</span>`
   const hint=`<p class="hand-tip"><span>点牌选定后点目标，或直接拖牌</span><span>点牌选定后点目标，长按查看效果</span></p>`
   return board(`<section class="battle-table" aria-label="出牌区">${career}${artPreview?
-    `<div class="combat-controls"><div class="combat-left">${energy}${draw}</div>${handControl}<div class="combat-right">${turn}${discard}</div></div>${hint}`:
+    `<div class="combat-controls"><div class="combat-left">${energy}${draw}</div>${handControl}<div class="combat-right">${turn}${discard}</div></div>
+    <div class="combat-hand-tools">${hint}<button type="button" data-hand-fold aria-controls="ascent-hand" aria-expanded="true">收起手牌</button></div>`:
     `${hint}${handControl}<div class="battle-table-bar">${draw}${energy}${discard}${turn}</div>`}
   </section>`)+`<div class="battle-details">${challengeInfo(s)}${effects(s,false)}${effects(s,true)}${info}</div>`
 }
@@ -668,6 +669,7 @@ export function mount(host,uid,close,onPlaying,challenge,{artPreview=false,demo}
       <aside>${s.inverse?`<p>逆位 · ${inversions[s.role]}</p>`:''}${s.awake?`<p><b>${s.awake}</b> · ${awakenings[role.id].find(([name])=>name===s.awake)?.[1]}</p>`:''}${s.gift!=null?`<p>窃取天赋 · ${gifts[s.gift]}</p>`:''}${s.path?`<p>${paths[s.path].name} · ${paths[s.path].tip}</p>`:''}${suitList(s)}${role.talent?`<section><h3>职业天赋 · ${role.talent.name}</h3><p>${role.talent.text}${s.fight&&role.talent.when==='firstFail'&&s.fight.failures?'（首败护甲已触发）':''}</p></section>`:''}${s.trophies.length?'<section><h3>守关信物 · '+s.trophies.length+'</h3>'+s.trophies.map(id=>'<p><strong>'+keepers[id].item+'</strong>　'+keepers[id].boon+'</p>').join('')+'</section>':''}<section><h3>随身遗物 · ${s.items.length}</h3>${s.items.map(id=>'<p><b class="gold">'+relics[id][0]+'</b>　'+relics[id][1]+'</p>').join('')}</section>
       <section><h3>牌桌记录</h3><ol aria-live="polite">${s.log.map(line=>'<li>'+line+'</li>').join('')}</ol></section></aside></div>`
     if(showBattle){
+      syncHandFold(panel)
       const hand=panel.querySelector('.battle-hand')
       if(hand)hand.scrollLeft=previousHand
       if(hand&&handIndex!==null){
@@ -862,6 +864,7 @@ export function mount(host,uid,close,onPlaying,challenge,{artPreview=false,demo}
         panel.querySelector('.battle-skip')?.remove()
         if(!disposed){
           finish()
+          if(a==='end'&&!controller.signal.aborted)panel.querySelector('.battle-canvas .battle-hand')?.classList.add('hand-dealing')
           const ticker=panel.querySelector('[data-ticker]')
           if(ticker&&arena.dataset.resultLabel)ticker.textContent=arena.dataset.resultLabel
         }

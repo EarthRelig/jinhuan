@@ -24,45 +24,38 @@ else try{animated=localStorage.getItem('tide:mode')==='animated'}catch{}
 const saveKey=`dodge52:board:1:${url.searchParams.get('viewer')||'local'}:${gid}`
 let first=null,seed=null,completedSeconds=0,completedReason=null,exiting=false
 const result=document.querySelector('dialog')
-const viewport=$('grid').parentElement
-let scrollTarget=null
-function showEdges(){
- if(!viewport.clientWidth||!viewport.clientHeight||!cells?.length)return
- if(scrollTarget){
-  viewport.scrollTo(scrollTarget.x,scrollTarget.y)
-  scrollTarget=null
- }
- const box=viewport.getBoundingClientRect()
- const origin=cells[0].el
- const pitchX=(cells[n-1].el.offsetLeft-origin.offsetLeft)/(n-1)
- const pitchY=(cells[cells.length-n].el.offsetTop-origin.offsetTop)/(rows-1)
- if(!pitchX||!pitchY)return
- const grid=$('grid').getBoundingClientRect()
- const padX=(grid.width-(n-1)*pitchX-origin.offsetWidth)/2
- const padY=(grid.height-(rows-1)*pitchY-origin.offsetHeight)/2
- const edges=[]
- function add(direction,hidden,pitch,unit){
-  if(hidden>1)edges.push(direction+' '+Math.ceil((hidden-1)/pitch)+' '+unit)
- }
- add('↑',box.top-grid.top-padY,pitchY,'行')
- add('↓',grid.bottom-box.top-viewport.clientHeight-padY,pitchY,'行')
- add('←',box.left-grid.left-padX,pitchX,'列')
- add('→',grid.right-box.left-viewport.clientWidth-padX,pitchX,'列')
- $('edges').hidden=!edges.length
- $('edges').textContent=edges.length?'滑动查看　'+edges.join('　'):''
+const main=document.querySelector('main')
+const controls=$('controls'),help=$('help'),grid=$('grid')
+const shortLayout='(min-width:600px) and (max-height:440px)'
+let shortWindow
+try{shortWindow=parent.matchMedia(shortLayout)}catch{shortWindow=matchMedia(shortLayout)}
+let lastSize=''
+function fitBoard(){
+ if(!n||!rows||!controls.offsetHeight)return
+ const sidebar=shortWindow.matches?176:0
+ main.classList.toggle('side-controls',sidebar>0)
+ const style=getComputedStyle(main)
+ const padding=2*parseFloat(style.paddingTop)
+ const chrome=sidebar?padding:controls.offsetHeight+help.offsetHeight+2*parseFloat(style.rowGap)+padding
+ const width=n*(animated?32:20),ratio=n/rows
+ const size=[width,ratio,chrome,sidebar].join(':')
+ if(size===lastSize)return
+ lastSize=size
+ main.style.setProperty('--chrome',chrome+'px')
+ main.style.setProperty('--preferred',width+'px')
+ main.style.setProperty('--sidebar',sidebar+'px')
+ if(parent!==window)parent.postMessage({type:'dodge52',width,ratio,chrome,sidebar},location.origin)
 }
-viewport.addEventListener('scroll',showEdges,{passive:true})
-const observer=new ResizeObserver(showEdges)
-observer.observe(viewport)
-observer.observe($('grid'))
+const observer=new ResizeObserver(fitBoard)
+observer.observe(controls)
+observer.observe(help)
+shortWindow.addEventListener('change',fitBoard)
 function face(sad=false){
  return '<div class="face '+(sad?'sad':'')+'"><i></i><strong>'+(sad?'T ︵ T':'● ᴗ ●')+'</strong></div>'
 }
 function renderMode(){
- if(parent!==window)parent.postMessage({type:"dodge52",animated},location.origin)
  document.body.classList.toggle('animated',animated)
  document.body.classList.toggle('text',!animated)
- $('grid').style.setProperty('--size',n*20+'px')
  $('report').hidden=animated||!done
  $('legend').hidden=!done||won
  $('mode').textContent=animated?'切换文字版':'切换动画版'
@@ -76,6 +69,7 @@ function renderMode(){
   c.el.innerHTML=animated?face():hit?'!':'D'
   c.el.setAttribute('aria-label',position(c.index)+(hit?' 踩中 52D':' 52D'))
  }
+ fitBoard()
 }
 function clickCell(i){
  if(done||waiting)return
@@ -104,7 +98,7 @@ function saveBoard(){
  const since=start===null?null:Date.now()-Math.floor(performance.now()-start)
  const data={rule,level:$('level').selectedIndex,stage,seed,first,state,since,run:done?null:run,
    result:done?{won,seconds:completedSeconds,reason:completedReason,review:!result.open}:null,
-   room:$('room').value,x:scrollTarget?.x??viewport.scrollLeft,y:scrollTarget?.y??viewport.scrollTop}
+   room:$('room').value}
  try{sessionStorage.setItem(saveKey,JSON.stringify(data))}catch{}
 }
 function reveal(c){
@@ -136,8 +130,6 @@ function resumeBoard(){
   if(saved.state[i]==='!')c.el.className='hit'
  })
  renderMode();stats()
- scrollTarget={x:saved.x,y:saved.y}
- showEdges()
  if(saved.result&&start!==null){
   const {won,seconds,reason,review}=saved.result
   finish(won,reason,seconds)
@@ -173,8 +165,6 @@ function reset(next=false,restoring=false){
  $('level').disabled=online()||rule==='endless'||rule==='logic'
  $('level').hidden=$('level').disabled
  $('reset').textContent=online()?'退出挑战':'重新开始'
- scrollTarget=null
- viewport.scrollTo(0,0)
  $('again').textContent='再来一局'
 
  sendState(false)
@@ -193,10 +183,9 @@ function reset(next=false,restoring=false){
  try{record=localStorage.getItem(recordKey)}catch{}
  clock();stats()
  $('msg').textContent=({speed:'60 秒起步，每开 5 格加 2 秒',blind:'无法插旗，双击开启',logic:'推理验证 · 12×12，24 个 52D',endless:'第 '+stage+' 关 · '+total+' 个 52D',daily:'全站每日同图 · 北京时间零点更新，每人一次',race:'与群友填相同约战码，留空随机配对。退出或断线 30 秒算弃赛。'})[rule]||'藏有 '+total+' 个 52D，双击第一格安全'
- const grid=$('grid')
- grid.style.gridTemplateColumns='repeat('+n+',1fr)'
- grid.style.width='min(100%,'+(n*44+12)+'px)'
  grid.style.setProperty('--cols',n)
+ grid.style.setProperty('--rows',rows)
+ grid.style.setProperty('--ratio',n/rows)
  cells=Array.from({length:n*rows},(_,i)=>{
   const el=document.createElement('button')
   el.setAttribute('aria-label',position(i))
@@ -205,7 +194,6 @@ function reset(next=false,restoring=false){
  })
  renderMode()
  grid.replaceChildren(...cells.map(c=>c.el))
- showEdges()
 }
 function mark(i){
  const c=cells[i]
@@ -302,6 +290,9 @@ function sendState(playing){
 }
 $('mini').hidden=parent===window
 $('mini').onclick=()=>parent.postMessage({type:'dodge52',minimize:true},location.origin)
+window.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&parent!==window&&!result.open){e.preventDefault();$('mini').click()}
+})
 $('exit').onclick=()=>{
  if(!done)suspend()
  exiting=true

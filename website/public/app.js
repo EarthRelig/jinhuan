@@ -11979,7 +11979,7 @@ function drainRedpackAuto() {
   if(!next)return
   if(!next.pane.el.isConnected || Date.now()-next.at>120000){REDPACK_AUTO.queue.shift();return drainRedpackAuto()}
   const doc=next.pane.el.ownerDocument
-  if(doc.hidden || doc.querySelector('dialog[open]')){REDPACK_AUTO.timer=setTimeout(drainRedpackAuto,500);return}
+  if(doc.hidden || doc.querySelector('dialog[open]:not(.dodge52-window)')){REDPACK_AUTO.timer=setTimeout(drainRedpackAuto,500);return}
   REDPACK_AUTO.queue.shift();REDPACK_AUTO.active=true
   const anchor=next.pane.el.querySelector('[aria-label="发红包"]') || next.pane.el
   redpackDialog(anchor,{message:next.message,autoOpen:true,onUpdate:next.pane.update,actionTicket:next.pane.actionTicket,onClose:()=>{REDPACK_AUTO.active=false;drainRedpackAuto()}})
@@ -15698,7 +15698,7 @@ document.addEventListener('keyup', (e) => { FISH?.onKey(e, false) })
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     // 原生弹窗优先处理关闭，不能被双击 Escape 的老板键截走。
-    if (document.querySelector('dialog[open], body > .alp-wrap')) { escAt = -Infinity; return }
+    if (e.defaultPrevented || document.querySelector('dialog[open]:not(.dodge52-window), body > .alp-wrap')) { escAt = -Infinity; return }
     const t = performance.now()
     const closingOverlay = !BOSS && (S.viewer || POP || S.modal || topOverlay()?.escape)
     if (t - escAt < 450 && !closingOverlay) { escAt = -Infinity; toggleBoss(); e.preventDefault(); return }

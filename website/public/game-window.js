@@ -11,7 +11,7 @@ export function rememberGame(win,uid,kind,state){
   try{win.sessionStorage.setItem(windowKey(uid),JSON.stringify(windows))}catch{}
 }
 const sessions=new WeakMap()
-export function gameWindow(doc,kind,title,report,build){
+export function gameWindow(doc,kind,title,report,build,{floating=false}={}){
   if(!sessions.has(doc))sessions.set(doc,new Map())
   const active=sessions.get(doc)
   const existing=active.get(kind)
@@ -31,11 +31,15 @@ export function gameWindow(doc,kind,title,report,build){
   }
   dock.append(mini)
   doc.body.append(dialog)
-  const save=()=>rememberGame(win,report?.viewer,kind,{gid:report?.group,mini:!mini.hidden,playing:report?.playing,daily:report?.daily})
+  const save=()=>rememberGame(win,report?.viewer,kind,{gid:report?.group,mini:!mini.hidden,playing:report?.playing,daily:report?.daily,
+    ...(floating&&report?.position?{position:report.position}:{})})
   if(report)report.saveWindow=save
   function restore(){
     mini.hidden=true
-    if(!dialog.open)dialog.showModal()
+    if(!dialog.open){
+      if(floating)dialog.show()
+      else dialog.showModal()
+    }
     save()
   }
   function minimize(){

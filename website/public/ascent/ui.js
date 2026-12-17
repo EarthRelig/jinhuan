@@ -30,9 +30,6 @@ const icons={thief:'✧',fight:'♠',elite:'♣',boss:'♛',shop:'♦',rest:'♥
 const button=(a,name,i=0,cls='',disabled=false)=>`<button type="button" class="${cls}" data-act="${a}" data-i="${i}" ${disabled?'disabled':''}>${name}</button>`
 const title=(tag,name,line)=>`<div class="title"><small>${tag}</small><h2>${name}</h2><p>${line}</p></div>`
 const attribute=text=>String(text).replace(/[&<">]/g,ch=>({'&':'&amp;','<':'&lt;','"':'&quot;','>':'&gt;'}[ch]))
-function rankLabel(tier){
-  return `<span class="rank">${tier}</span>`
-}
 function jobLabels(jobs,counts){
   return '<span class="card-jobs">'+jobs.map(({key,name,hint})=>`<span data-job="${key}" title="${hint}">${name}${counts?' '+counts[key]:''}</span>`).join('')+'</span>'
 }
@@ -40,13 +37,13 @@ function deckReadout(s){
   return `<div class="deck-readout" aria-label="牌组用途"><span>牌组 ${s.deck.length} 张</span>${jobLabels(cardJobs,deckJobs(s.deck))}
     <small>一张牌可承担多种用途</small></div>`
 }
-export function face(id,i,action,disabled=false,compare=false,cost,state,selectable=false) {
+export function face(id,i,action,disabled=false,compare=false,cost,state,selectable=false,frameTier) {
   const c=card(id)
   const value=compare?`<em class="upgrade-diff">${c.base} → <strong>${c.v}</strong></em>`:`<strong>${c.v}</strong>`
   const effect=upgraded(id)?c.template.replace('#',value):c.text
   const job=c.owner?roleOf({role:c.owner}).name:''
   const origin=c.partner?job+' × '+roleOf({role:c.partner}).name:job?job+'专属':c.penalty||c.pollution?'':'公共'
-  const label=[origin,c.penalty?'诅咒 · 入手附身':c.school==='诅咒'?'咒术配合':c.school,c.penalty?'':c.tag].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · ')
+  const label=[origin,c.penalty?'入手附身':c.school==='诅咒'?'咒术配合':c.school,c.penalty?'':c.tag].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · ')
   const f=state?.fight
   const detail=action==='play'&&c.type==='exorcise'?(!f.haunts.length?'护甲 +5':f.triggered.transfer?'本回合已转嫁':'转嫁「'+card(f.haunts[0]).name+'」 · +9 伤害'):
     action==='play'&&c.type==='hex'?'当前额外伤害 +'+Math.min(12,hexCount(state)*4):
@@ -63,13 +60,13 @@ export function face(id,i,action,disabled=false,compare=false,cost,state,selecta
   const quick=!compact&&outcomes.length?prediction(state,i,outcomes):''
   const stake=c.type==='chipAll'&&inHand?`<small>押全部 ${f.chips} 枚筹码</small>`:''
   const body=compact?`<span class="roll-body" title="${attribute(dice.details)}">${dice.damage}${stake}${dice.strip}${dice.caption}</span>`:
-    `${quick}${dice?.strip||''}<small data-tier="${c.rarity}">${label}</small>${detail?'<strong>'+detail+'</strong>':''}<span class="description">${effect}</span>${dice?.caption||''}`
+    `${quick}${dice?.strip||''}<small class="card-affinity">${label}</small>${detail?'<strong>'+detail+'</strong>':''}<span class="description">${effect}</span>${dice?.caption||''}`
   const primary=colors[c.owner]||'#a5acb4'
   const secondary=colors[c.partner]||primary
   const edge=`<i class="origin" style="--job-primary:${primary};--job-secondary:${secondary}" aria-hidden="true"></i>`
   const jobs=inHand?[]:cardJobsOf(c)
-  const copy=head+cardIllustration(id)+`<span class="card-rule">${body}${jobs.length?jobLabels(jobs):''}</span>`+rankLabel(c.rarity)+edge
-  const cls='card tarot-card tier-'+c.rarity+(c.checks?' fate':'')
+  const copy=head+cardIllustration(id)+`<span class="card-rule">${body}${jobs.length?jobLabels(jobs):''}</span>`+edge
+  const cls='card tarot-card tier-'+(frameTier??c.rarity)+(c.checks?' fate':'')
   if(inHand){
     const offense=isAttack(c)||outcomes.some(x=>x.hit||x.armor||x.poison)||/中毒|易伤|虚弱|敌人跳过/.test(c.template)
     const fan=Math.max(-3,Math.min(3,i-(f.hand.length-1)/2))
@@ -289,7 +286,7 @@ function merchandise({kind,id}){
   const symbol=relic?'✦ 遗物':kind==='heal'?'♥ 恢复':'✂ 精简'
   return `<span class="card tier-${tier}">
     <span class="card-head"><span class="card-title"><span class="sigil ${relic?'luck':kind==='heal'?'toxin':'guard'}">${symbol}</span> <b>${name}</b></span></span>
-    <span class="description">${text}</span>${relic?rankLabel(tier):''}
+    <span class="description">${text}</span>
   </span>`
 }
 function shop(s){
@@ -464,8 +461,6 @@ export function mount(host,uid,close,onPlaying,challenge) {
     illustrated=localStorage.getItem(displayKey)!=='text'
     fast=localStorage.getItem(displayKey+'.fast')==='1'
     muted=localStorage.getItem(displayKey+'.sound')!=='1'
-    const frame=localStorage.getItem('ascent.card-frame')
-    if(['brass','ceramic','lacquer'].includes(frame))panel.dataset.frame=frame
   }catch{}
   function motionControls(){
     return `<button type="button" data-act="speed" aria-pressed="${fast}">${fast?'演出 ×2':'演出 ×1'}</button>

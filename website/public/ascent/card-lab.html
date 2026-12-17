@@ -2,32 +2,33 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>草饲高塔 · 牌框对照</title>
+<title>草饲高塔 · 插画和牌框</title>
 <link rel="stylesheet" href="./card-lab.css">
 <body>
 <main>
   <header class="top">
-    <div><p>草饲高塔</p><h1>插画和牌框对照</h1></div>
-    <a href="./">返回高塔试玩</a>
+    <div><p>草饲高塔</p><h1>插画和牌框</h1></div>
+    <nav aria-label="浏览"><a href="#gallery-heading">看原画</a><a href="#compare-heading">看牌框</a><a href="./">返回高塔试玩</a></nav>
   </header>
-  <section aria-labelledby="compare-heading">
-    <div class="controls">
-      <h2 id="compare-heading">同一张牌</h2>
-      <label>选择卡牌 <select id="compare-card"></select></label>
-      <label><input id="compare-upgrade" type="checkbox"> 强化版</label>
-    </div>
-    <div id="compare" class="compare" aria-live="polite"></div>
-    <p class="frame-preference"><span id="current-frame">试玩牌框：默认</span> <button id="reset-frame" type="button">恢复默认</button></p>
-  </section>
   <section aria-labelledby="gallery-heading">
     <div class="controls">
       <h2 id="gallery-heading">全牌图库</h2>
-      <label>牌框 <select id="gallery-frame"></select></label>
+      <label>显示 <select id="gallery-view"><option value="art">原画</option><option value="card">完整卡牌</option></select></label>
+      <label>流派 <select id="gallery-school"><option value="">全部</option></select></label>
       <label>职业 <select id="gallery-job"></select></label>
       <label>牌名 <input id="gallery-query" type="search" placeholder="搜索牌名"></label>
     </div>
     <p id="gallery-count" role="status"></p>
     <div id="gallery"></div>
+  </section>
+  <section aria-labelledby="compare-heading">
+    <div class="controls">
+      <h2 id="compare-heading">牌框对照</h2>
+      <label>选择卡牌 <select id="compare-card"></select></label>
+      <label><input id="compare-upgrade" type="checkbox"> 强化版</label>
+    </div>
+    <p class="compare-note">同一张牌只换边框：前五款从朴素到华丽，最后一款是诅咒独有的暗色牌框。</p>
+    <div id="compare" class="compare" aria-live="polite"></div>
   </section>
 </main>
 <script type="module" src="./card-lab.js"></script>

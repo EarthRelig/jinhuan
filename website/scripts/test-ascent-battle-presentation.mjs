@@ -6,6 +6,7 @@ import {battleState,captureBattle} from '../public/ascent/combat-events.js'
 import {cardIllustration} from '../public/ascent/illustrated.js'
 import {cardJobsOf,deckJobs} from '../public/ascent/tactics.js'
 import {generatedArtIds} from '../public/ascent/generated-art.js'
+import {face} from '../public/ascent/ui.js'
 
 function start(role){
   const run=create(52,role)
@@ -113,9 +114,22 @@ for(const id of generatedArtIds){
   const image=readFileSync(new URL(`../public/ascent/painted/${id}-gpt.webp`,import.meta.url))
   assert.equal(image.toString('ascii',8,12),'WEBP',card(id).name)
   fingerprints.add(createHash('sha256').update(image).digest('hex'))
+  assert.ok(face(id,0,null).includes('tier-'+card(id).rarity))
+  assert.doesNotMatch(face(id,0,null),/<span class="rank"|data-tier=/)
   if(id<600)assert.equal(cardIllustration(id+100),sample)
 }
 assert.equal(fingerprints.size,artIds.length,'each card must have its own image')
+const frameStyle=readFileSync(new URL('../public/ascent/style.css',import.meta.url),'utf8')
+const frames=['basic','common','uncommon','rare','legend','curse']
+for(const frame of frames){
+  assert.ok(frameStyle.includes(`/frames/${frame}-gpt.webp`))
+  const image=readFileSync(new URL(`../public/ascent/frames/${frame}-gpt.webp`,import.meta.url))
+  assert.equal(image.toString('ascii',8,12),'WEBP',frame)
+}
+const sample=face(1,0,null)
+for(const tier of ['基础','普通','罕见','稀有','传说','诅咒']){
+  assert.equal(face(1,0,null,false,false,undefined,undefined,false,tier),sample.replace('tier-基础','tier-'+tier))
+}
 assert.deepEqual(cardJobsOf(card(0)).map(job=>job.key),['pressure'])
 assert.deepEqual(cardJobsOf(card(1)).map(job=>job.key),['shelter'])
 assert.deepEqual(cardJobsOf(card(4)).map(job=>job.key),['setup'])

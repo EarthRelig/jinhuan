@@ -159,9 +159,6 @@ article.on-cover{padding:0;max-width:none}
 .books{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .books button{padding:4px;font-size:14px;letter-spacing:.06em}
 .card small{display:block;font:12px/1.4 system-ui;letter-spacing:0;color:#afbcb4}
-.card [data-tier="罕见"]{color:#86caed}
-.card [data-tier="稀有"]{color:#ffd17d}
-.card [data-tier="诅咒"]{color:#ed9bd0}
 .card .reduced{color:#82e5ba;border-color:#82e5ba}
 .menu-view details{padding:12px 0;border-top:1px solid var(--line)}
 .menu-view summary{cursor:pointer;color:#f4dba9}
@@ -264,7 +261,7 @@ details+h3{margin-top:20px}
 .prediction .gain{color:#91efb8}
 .prediction .loss{color:#ff9d9d}
 .prediction .mixed{color:#f9d274}
-/* 外框和徽章标记稀有度。更靠内的一圈由职业配色。 */
+/* 文字模式的轻量外框；彩绘牌框在下方。 */
 .card{
   --rim-width:1px;
   --rim-radius:6px;
@@ -272,8 +269,6 @@ details+h3{margin-top:20px}
   --rim-accent:#8c9b92;
   --rim-shadow:#414941;
   --card-face:linear-gradient(158deg,#222a27,#171d1d 76%);
-  --rank-ink:#d6e0d8;
-  --rank-fill:#202925;
   position:relative;
   min-width:0;
 }
@@ -282,27 +277,9 @@ details+h3{margin-top:20px}
   border-radius:var(--rim-radius);
   background:var(--card-face) padding-box,var(--rim-metal) border-box;
 }
-.card:has(.rank){padding-bottom:35px}
 .card:is(:enabled:hover,:focus-visible),.shop-buy:is(:enabled:hover,:focus-visible) .card{
   outline:1px solid var(--rim-accent);
   outline-offset:2px;
-}
-.card .rank{
-  position:absolute;
-  z-index:1;
-  left:50%;
-  bottom:7px;
-  transform:translateX(-50%);
-  min-width:44px;
-  padding:3px 9px;
-  border:1px solid var(--rim-accent);
-  border-radius:4px;
-  background:var(--rank-fill);
-  color:var(--rank-ink);
-  font:700 11px/1 system-ui,sans-serif;
-  letter-spacing:.08em;
-  text-align:center;
-  white-space:nowrap;
 }
 .tier-普通{
   --rim-width:2px;
@@ -310,10 +287,7 @@ details+h3{margin-top:20px}
   --rim-metal:linear-gradient(160deg,#e0bc8d,#775847 47%,#a77857 72%,#e0bc8d);
   --rim-accent:#ba936e;
   --rim-shadow:#634939;
-  --rank-ink:#f1d8b7;
-  --rank-fill:#372923;
 }
-.tier-普通 .rank{border-radius:12px}
 .tier-罕见{
   --rim-width:2px;
   --rim-radius:9px;
@@ -321,10 +295,7 @@ details+h3{margin-top:20px}
   --rim-accent:#91c9e5;
   --rim-shadow:#31576d;
   --card-face:linear-gradient(150deg,#22384b,#17232c 74%);
-  --rank-ink:#c9edff;
-  --rank-fill:#1b3548;
 }
-.tier-罕见 .rank{border-radius:3px 3px 8px 8px;border-bottom-width:2px}
 .tier-稀有,.tier-传说{
   --rim-width:3px;
   --rim-radius:12px;
@@ -332,16 +303,12 @@ details+h3{margin-top:20px}
   --rim-accent:#ecd18a;
   --rim-shadow:#99703a;
   --card-face:radial-gradient(ellipse at top,#4a3720,#211c18 76%);
-  --rank-ink:#fff0b5;
-  --rank-fill:#493317;
 }
 .tier-传说{
   --rim-metal:linear-gradient(155deg,#ffe7b1,#d7804d 30%,#6e332d 52%,#c67348 76%,#ffc686);
   --rim-accent:#ffbf83;
   --rim-shadow:#ae654c;
   --card-face:radial-gradient(ellipse at top,#522e27,#25191b 75%);
-  --rank-ink:#ffe0b5;
-  --rank-fill:#542d22;
 }
 .tier-诅咒{
   --rim-width:2px;
@@ -350,10 +317,7 @@ details+h3{margin-top:20px}
   --rim-accent:#c895da;
   --rim-shadow:#85588f;
   --card-face:linear-gradient(135deg,#3b2345,#211c2a 75%);
-  --rank-ink:#f3cdff;
-  --rank-fill:#3b2448;
 }
-.tier-诅咒 .rank{border-style:dashed}
 .tier-罕见::before,.tier-稀有::before,.tier-传说::before,.tier-诅咒::before{
   content:"";
   position:absolute;
@@ -403,7 +367,6 @@ details+h3{margin-top:20px}
   background-repeat:no-repeat;
 }
 .tier-传说::after{--corner-inlay:#ffc087}
-.tier-稀有 .rank,.tier-传说 .rank{border-radius:2px 2px 8px 8px}
 .tier-诅咒::after{
   inset:0;
   background:
@@ -483,7 +446,6 @@ article:has(.last-bet){background:linear-gradient(150deg,#401b1c,#141519 65%)}
 .illustrated .card{
   --frame-line:#a39473;
   --card-face:radial-gradient(ellipse at 50% 12%,#332f29,#1a2020 77%);
-  --rank-fill:#282821;
 }
 .illustrated .tier-普通{--frame-line:#dcaa7a;--card-face:radial-gradient(ellipse at 50% 12%,#4b3831,#221d21 76%)}
 .illustrated .tier-罕见{--frame-line:#a6d6ec;--card-face:radial-gradient(ellipse at 50% 12%,#304963,#18252c 76%)}
@@ -496,7 +458,6 @@ article:has(.last-bet){background:linear-gradient(150deg,#401b1c,#141519 65%)}
 .illustrated .engraving svg{display:block;width:100%;height:100%;pointer-events:none}
 .illustrated :is(.tier-稀有,.tier-传说) .engraving{border:2px double #e4b969;box-shadow:0 0 9px #d488373f}
 .illustrated .tier-诅咒 .engraving{border-color:#ca8cb8}
-.illustrated .card .rank{box-shadow:0 2px 6px #131018c9;letter-spacing:.12em}
 
 .illustrated-route{display:grid;grid-template-columns:minmax(240px,1.65fr) minmax(220px,1fr);gap:18px;align-items:start}
 .map-layout{grid-template-columns:minmax(0,1fr)}
@@ -897,78 +858,60 @@ article:has(.last-bet){background:linear-gradient(150deg,#401b1c,#141519 65%)}
 .career-cue[data-career-effect="sleeve"]{color:#c4bfff;background:radial-gradient(ellipse,#534569ee,#272034 74%)}
 .career-cue[data-career-effect="soul"]{color:#cce7c7;background:radial-gradient(ellipse,#3f5759ee,#1c2430 74%)}
 
-/* The portrait recess and the rules plate are parts of the same illustrated frame. */
+/* Nine-slice the painted border so the relief does not stretch with longer rules. */
 .illustrated .tarot-card{
-  --carving:#756859;--edge-light:#d6c39a;--well:#2a2430;--legend-plate:#39313a;
+  --frame:url('./frames/basic-gpt.webp');
   display:flex;flex-direction:column;align-items:stretch;gap:3px;
-  border:2px solid #191822;border-radius:11px 11px 8px 8px;
-  background:linear-gradient(145deg,var(--edge-light),var(--carving) 19%,#332936 60%,var(--carving));
-  padding:5px 6px 28px;box-shadow:inset 0 0 0 1px #eccfaa38,0 4px 10px #100e17a0;
+  border:0;border-radius:8px;background:#26232c;
+  padding:14px 11px 16px;box-shadow:0 4px 10px #100e17a0;
 }
-.illustrated .tarot-card.tier-普通{--carving:#8b584f;--edge-light:#e0ac7b;--legend-plate:#482f39}
-.illustrated .tarot-card.tier-罕见{--carving:#4f7083;--edge-light:#b5d4d6;--legend-plate:#344559}
-.illustrated .tarot-card:is(.tier-稀有,.tier-传说){--carving:#987047;--edge-light:#ffd48d;--legend-plate:#523945}
-.illustrated .tarot-card.tier-诅咒{--carving:#76526e;--edge-light:#d7a3cb;--legend-plate:#493249}
-.illustrated .tarot-card::before{
-  content:"";position:absolute;inset:3px;pointer-events:none;border:1px solid var(--edge-light);border-radius:9px 9px 6px 6px;opacity:.57;
-}
+.illustrated .tarot-card.tier-普通{--frame:url('./frames/common-gpt.webp')}
+.illustrated .tarot-card.tier-罕见{--frame:url('./frames/uncommon-gpt.webp')}
+.illustrated .tarot-card.tier-稀有{--frame:url('./frames/rare-gpt.webp')}
+.illustrated .tarot-card.tier-传说{--frame:url('./frames/legend-gpt.webp')}
+.illustrated .tarot-card.tier-诅咒{--frame:url('./frames/curse-gpt.webp')}
+.illustrated .tarot-card::before{content:none}
 .illustrated .tarot-card::after{
-  content:"";position:absolute;pointer-events:none;inset:1px;border-radius:9px;
-  background:radial-gradient(ellipse at 4% 5%,var(--edge-light) 0 1%,transparent 7%),
-    radial-gradient(ellipse at 96% 5%,var(--edge-light) 0 1%,transparent 7%),radial-gradient(ellipse at 8% 98%,var(--edge-light) 0 1%,transparent 7%),
-    radial-gradient(ellipse at 92% 98%,var(--edge-light) 0 1%,transparent 7%);
+  content:"";position:absolute;pointer-events:none;inset:0;z-index:2;
+  border:1px solid transparent;border-image:var(--frame) 106 60 / 14px 11px 16px stretch;
+  background:none;box-shadow:none;mask:none;
 }
 .illustrated .tarot-card .card-head{
-  position:relative;min-height:33px;padding:3px 3px 3px 5px;align-items:center;gap:3px;z-index:1;
-  background:linear-gradient(180deg,#f2d8ab55,transparent 25%),linear-gradient(100deg,#251d29,var(--legend-plate) 43%,#251d29);
-  border:1px solid #1c1820;border-radius:6px 6px 2px 2px;box-shadow:inset 0 0 0 1px #dabb8744;
+  position:relative;min-height:30px;padding:2px 3px 2px 4px;align-items:center;gap:3px;z-index:1;
+  background:linear-gradient(180deg,#f2d8ab22,transparent 40%),#332a34;
+  border:1px solid #7d6c62;border-radius:4px 4px 2px 2px;
 }
-.illustrated .tarot-card .card-title b{color:#fff0ce;font-size:clamp(12px,1.45vw,16px);line-height:1.24}
+.illustrated .tarot-card .card-title b{color:#fff0ce;font-size:clamp(12px,1.45vw,16px);line-height:1.24;overflow-wrap:anywhere}
 .illustrated .tarot-card .card-title .sigil{font-size:10px;letter-spacing:0;line-height:1.2}
 .illustrated .tarot-card .cost{
-  width:25px;height:25px;border:1px solid #ebca95;border-radius:8px;box-shadow:0 1px 2px #0e0b14,inset 0 0 0 2px #2e223d;
+  width:24px;height:24px;border:1px solid #ebca95;border-radius:8px;box-shadow:0 1px 2px #0e0b14,inset 0 0 0 2px #2e223d;
   background:radial-gradient(circle at 40% 30%,#886781,#413348 73%);color:#ffefc5;font:bold 16px/1 Georgia,serif;
 }
 .illustrated .tarot-card .cost.reduced{border-color:#a2dfb2;color:#c7fada}
 .illustrated .tarot-card .engraving{
-  aspect-ratio:640/404;position:relative;z-index:1;margin:0;border:2px solid #1f1a27;border-radius:18% 18% 7% 7% / 16% 16% 7% 7%;
-  box-shadow:0 0 0 1px var(--edge-light);background:var(--well);height:auto;
+  aspect-ratio:640/404;position:relative;z-index:1;margin:0;border:1px solid #bca381;
+  border-radius:8px 8px 3px 3px;box-shadow:none;background:#25212b;height:auto;
 }
-.illustrated .tarot-card .engraving img{display:block;width:100%;height:100%;object-fit:cover}
+.illustrated .engraving img{display:block;width:100%;height:100%;object-fit:cover}
 .illustrated .tarot-card .card-rule{
   display:flex;flex:1;flex-direction:column;align-items:stretch;justify-content:start;gap:3px;position:relative;z-index:1;
-  padding:5px 5px 6px;border:1px solid #241d2a;border-radius:3px 3px 6px 6px;background:linear-gradient(#3c3140,#282530);
-  box-shadow:inset 0 0 0 1px #b89a7444;color:#f0dfc6;
+  padding:5px 5px 6px;border:1px solid #786754;border-radius:3px 3px 5px 5px;background:linear-gradient(#3e3440,#2b2833);
+  color:#f0dfc6;
 }
 .illustrated .tarot-card .card-rule .description{margin:0}
-.illustrated .tarot-card .origin{inset:4px;opacity:.85}
-.illustrated .tarot-card .rank{bottom:6px;background:#312635;color:#f2d6a6;border-color:var(--edge-light);box-shadow:inset 0 0 0 1px #16141c,0 2px 4px #100d15}
+.illustrated .tarot-card :is(.origin,.card-affinity:empty){display:none}
 .illustrated .battle-hand .tarot-card:enabled:is(:hover,:focus-visible),.illustrated .battle-hand .tarot-card.hand-selected{outline-offset:0}
 @media(max-width:540px){
-  .illustrated .tarot-card .cost{width:22px;height:22px;font-size:14px}
+  .illustrated .tarot-card .cost{width:21px;height:21px;font-size:14px}
   .illustrated .tarot-card .card-rule{padding-inline:4px}
 }
 
 .frame-lab{min-width:0;color:#f2e3c8}
 .frame-lab .art-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,145px),1fr));gap:8px;margin-top:4px}
+.frame-lab .art-only{grid-template-columns:repeat(auto-fill,minmax(min(100%,192px),1fr))}
+.frame-lab .art-only figure{margin:0;min-width:0;padding:5px;border:1px solid #76654f;border-radius:7px;background:#25242f}
+.frame-lab .art-only .engraving{margin:0;aspect-ratio:640/404}
+.frame-lab .art-only figcaption{padding:4px 3px 1px;font-size:13px;overflow-wrap:anywhere}
 .frame-lab .comparison-card{display:flex;height:100%;min-width:0}
-.frame-lab .comparison-card .card{width:100%;min-height:218px}
-.illustrated[data-frame] .tarot-card{
-  --variant-trim:#d5a77a;
-  background:var(--frame-image) center/100% 100% no-repeat,#392e37;
-  border:0;box-shadow:0 5px 12px #17121b63;padding:11px 10px 26px;
-}
-.illustrated[data-frame="brass"]{--frame-image:url('./frames/brass.svg')}
-.illustrated[data-frame="ceramic"]{--frame-image:url('./frames/ceramic.svg')}
-.illustrated[data-frame="lacquer"]{--frame-image:url('./frames/lacquer.svg')}
-.illustrated[data-frame="ceramic"] .tarot-card{--variant-trim:#b3d8cb;--legend-plate:#294755;--well:#183444}
-.illustrated[data-frame="lacquer"] .tarot-card{--variant-trim:#e1a570;--legend-plate:#613b50;--well:#392738}
-.illustrated[data-frame] .tarot-card::before, .illustrated[data-frame] .tarot-card::after{content:none}
-.illustrated[data-frame] .tarot-card .card-head{border:1px solid color-mix(in srgb,var(--variant-trim) 80%,#261e2d);box-shadow:0 2px 0 #17192099}
-.illustrated[data-frame] .tarot-card .engraving{box-shadow:0 0 0 1px var(--variant-trim)}
-.illustrated[data-frame="ceramic"] .tarot-card .engraving{border-radius:7px 7px 13px 13px}
-.illustrated[data-frame="lacquer"] .tarot-card .engraving{border-radius:3px 3px 12px 12px}
-.illustrated[data-frame] .tarot-card .card-rule{background:linear-gradient(var(--legend-plate),#24212b)}
-.illustrated[data-frame] .tarot-card .origin{display:none}
-.illustrated[data-frame] .tarot-card .rank{border-color:var(--variant-trim)}
-@media(max-width:380px){.frame-lab .art-grid{grid-template-columns:repeat(2,minmax(0,1fr))} .illustrated[data-frame] .tarot-card{padding-inline:7px}}
+.frame-lab .comparison-card .card{width:100%;min-height:207px}
+@media(max-width:420px){.frame-lab .art-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

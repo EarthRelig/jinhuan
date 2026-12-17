@@ -896,3 +896,55 @@ article:has(.last-bet){background:linear-gradient(150deg,#401b1c,#141519 65%)}
 .career-cue[data-career-effect="contract"]{color:#f2aacc;background:radial-gradient(ellipse,#66364cee,#272034 74%)}
 .career-cue[data-career-effect="sleeve"]{color:#c4bfff;background:radial-gradient(ellipse,#534569ee,#272034 74%)}
 .career-cue[data-career-effect="soul"]{color:#cce7c7;background:radial-gradient(ellipse,#3f5759ee,#1c2430 74%)}
+
+/* The portrait recess and the rules plate are parts of the same illustrated frame. */
+.illustrated .tarot-card{
+  --carving:#756859;--edge-light:#d6c39a;--well:#2a2430;--legend-plate:#39313a;
+  display:flex;flex-direction:column;align-items:stretch;gap:3px;
+  border:2px solid #191822;border-radius:11px 11px 8px 8px;
+  background:linear-gradient(145deg,var(--edge-light),var(--carving) 19%,#332936 60%,var(--carving));
+  padding:5px 6px 28px;box-shadow:inset 0 0 0 1px #eccfaa38,0 4px 10px #100e17a0;
+}
+.illustrated .tarot-card.tier-普通{--carving:#8b584f;--edge-light:#e0ac7b;--legend-plate:#482f39}
+.illustrated .tarot-card.tier-罕见{--carving:#4f7083;--edge-light:#b5d4d6;--legend-plate:#344559}
+.illustrated .tarot-card:is(.tier-稀有,.tier-传说){--carving:#987047;--edge-light:#ffd48d;--legend-plate:#523945}
+.illustrated .tarot-card.tier-诅咒{--carving:#76526e;--edge-light:#d7a3cb;--legend-plate:#493249}
+.illustrated .tarot-card::before{
+  content:"";position:absolute;inset:3px;pointer-events:none;border:1px solid var(--edge-light);border-radius:9px 9px 6px 6px;opacity:.57;
+}
+.illustrated .tarot-card::after{
+  content:"";position:absolute;pointer-events:none;inset:1px;border-radius:9px;
+  background:radial-gradient(ellipse at 4% 5%,var(--edge-light) 0 1%,transparent 7%),
+    radial-gradient(ellipse at 96% 5%,var(--edge-light) 0 1%,transparent 7%),radial-gradient(ellipse at 8% 98%,var(--edge-light) 0 1%,transparent 7%),
+    radial-gradient(ellipse at 92% 98%,var(--edge-light) 0 1%,transparent 7%);
+}
+.illustrated .tarot-card .card-head{
+  position:relative;min-height:33px;padding:3px 3px 3px 5px;align-items:center;gap:3px;z-index:1;
+  background:linear-gradient(180deg,#f2d8ab55,transparent 25%),linear-gradient(100deg,#251d29,var(--legend-plate) 43%,#251d29);
+  border:1px solid #1c1820;border-radius:6px 6px 2px 2px;box-shadow:inset 0 0 0 1px #dabb8744;
+}
+.illustrated .tarot-card .card-title b{color:#fff0ce;font-size:clamp(12px,1.45vw,16px);line-height:1.24}
+.illustrated .tarot-card .card-title .sigil{font-size:10px;letter-spacing:0;line-height:1.2}
+.illustrated .tarot-card .cost{
+  width:25px;height:25px;border:1px solid #ebca95;border-radius:8px;box-shadow:0 1px 2px #0e0b14,inset 0 0 0 2px #2e223d;
+  background:radial-gradient(circle at 40% 30%,#886781,#413348 73%);color:#ffefc5;font:bold 16px/1 Georgia,serif;
+}
+.illustrated .tarot-card .cost.reduced{border-color:#a2dfb2;color:#c7fada}
+.illustrated .tarot-card .engraving{
+  aspect-ratio:640/404;position:relative;z-index:1;margin:0;border:2px solid #1f1a27;border-radius:18% 18% 7% 7% / 16% 16% 7% 7%;
+  box-shadow:0 0 0 1px var(--edge-light);background:var(--well);height:auto;
+}
+.illustrated .tarot-card .engraving img{display:block;width:100%;height:100%;object-fit:cover}
+.illustrated .tarot-card .card-rule{
+  display:flex;flex:1;flex-direction:column;align-items:stretch;justify-content:start;gap:3px;position:relative;z-index:1;
+  padding:5px 5px 6px;border:1px solid #241d2a;border-radius:3px 3px 6px 6px;background:linear-gradient(#3c3140,#282530);
+  box-shadow:inset 0 0 0 1px #b89a7444;color:#f0dfc6;
+}
+.illustrated .tarot-card .card-rule .description{margin:0}
+.illustrated .tarot-card .origin{inset:4px;opacity:.85}
+.illustrated .tarot-card .rank{bottom:6px;background:#312635;color:#f2d6a6;border-color:var(--edge-light);box-shadow:inset 0 0 0 1px #16141c,0 2px 4px #100d15}
+.illustrated .battle-hand .tarot-card:enabled:is(:hover,:focus-visible),.illustrated .battle-hand .tarot-card.hand-selected{outline-offset:0}
+@media(max-width:540px){
+  .illustrated .tarot-card .cost{width:22px;height:22px;font-size:14px}
+  .illustrated .tarot-card .card-rule{padding-inline:4px}
+}

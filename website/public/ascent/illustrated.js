@@ -36,9 +36,15 @@ function emblem(key,cls=''){
   return `<svg class="${cls}" viewBox="0 0 64 64" aria-hidden="true"><path d="${glyphs[key]}"/></svg>`
 }
 
+const colorStudies=new Map([[1,'格挡'],[24,'燃血'],[32,'空城计']])
 export function cardIllustration(card,id){
+  const base=baseId(id)
   const name=card.name.replace(/⁺$/,'')
-  const art=paintedPlate(baseId(id),name)
+  if(colorStudies.get(base)===name){
+    const url=new URL(`./painted/${base}.webp`,import.meta.url)
+    return `<span class="engraving painted-card" aria-hidden="true"><img src="${url.href}" width="640" height="404" alt="" draggable="false" decoding="async"></span>`
+  }
+  const art=paintedPlate(base,name)
   return art?`<span class="engraving" aria-hidden="true">${art}</span>`:''
 }
 

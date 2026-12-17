@@ -71,7 +71,7 @@ export function bindBattleHand(panel){
   }
   function point(x,y){
     const {arena,card,ghost,bounds}=drag
-    const at=arena.getBoundingClientRect()
+    const at=(arena.querySelector('.battle-zone')||arena).getBoundingClientRect()
     const wantsEnemy=card.dataset.aim==='enemy'
     const inside=x>=at.left&&x<=at.right&&y>=at.top&&y<=at.bottom
     const valid=inside&&(!wantsEnemy||x>=at.left+at.width*.5)

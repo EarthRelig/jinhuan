@@ -229,7 +229,12 @@ function battleSupplies(s){
   </section>`
 }
 function battle(s,illustrated,artPreview,backdrop){
-  const board=content=>illustrated?`${battleSupplies(s)}<section class="battle-board" aria-label="战斗桌面">${battleStage(s,artPreview,backdrop)}${content}</section>`:content
+  const board=content=>{
+    if(!illustrated)return content
+    const supplies=battleSupplies(s)
+    return artPreview?battleStage(s,true,backdrop,{supplies,content}):
+      `${supplies}<section class="battle-board" aria-label="战斗桌面">${battleStage(s,false,backdrop)}${content}</section>`
+  }
   if(s.fight.bet)return board('<div class="battle-prompt">'+title('庄家邀约','押一把？','五成赢 2 能量，失败扣 6 生命。当前金币 '+s.cash+'，生命 '+s.hp)+button('bet','接受')+button('bet','拒绝 · 敌人 +8 甲',1)+button('bet','支付 15 金币',2,'',s.cash<15)+'</div>')
   if(s.fight.pledge?.length)return board('<div class="battle-prompt">'+title('终局庄家','收债','选一件遗物，暂时封印两个回合。')+s.fight.pledge.map((id,i)=>button('seal',relics[id][0]+' · '+relics[id][1],i,'choice')).join('')+'</div>')
   const f=s.fight,{action,damage,victory,lost,revived}=endPreview(s)
@@ -272,17 +277,15 @@ function battle(s,illustrated,artPreview,backdrop){
     return `<details class="battle-stack"><summary class="battle-pile" data-pile="${kind}"><i></i>${label} <b data-battle-count="${kind}">${ids.length}</b></summary>
       <ul aria-label="${label}堆">${peek}${list.join('')||'<li>空</li>'}</ul></details>`
   }
-  return board(`<section class="battle-table" aria-label="出牌区">
-    <div class="battle-career" data-career="${s.role}" aria-label="${roleOf(s).name}职业操作">
-      ${professionPanel(s,true)}${wager(s,true)}
-    </div>
-    <p class="hand-tip"><span>点牌选定后点目标，或直接拖牌</span><span>点牌选定后点目标，长按查看效果</span></p>
-    <div class="battle-hand" tabindex="0" aria-label="手牌，可横向滚动">${hand}</div>
-    <div class="battle-table-bar">${pile('draw','抽牌',f.pile)}
-    <span class="battle-orb-group${f.energy?'':' empty'}"><span>能量 <b data-battle-count="energy">${f.energy}</b></span><span class="battle-orbs" aria-hidden="true">${orbs}</span></span>
-    ${pile('discard','弃牌',f.discard)}
-    <span class="battle-turn-controls"><small class="battle-forecast${damage?' warns':''}">${forecast}</small>${button('end','结束回合',0,playableNow?'battle-end':'battle-end ready')}</span>
-    </div>
+  const career=`<div class="battle-career" data-career="${s.role}" aria-label="${roleOf(s).name}职业操作">${professionPanel(s,true)}${wager(s,true)}</div>`
+  const handControl=`<div class="battle-hand" tabindex="0" aria-label="手牌，可横向滚动">${hand}</div>`
+  const draw=pile('draw','抽牌',f.pile),discard=pile('discard','弃牌',f.discard)
+  const energy=`<span class="battle-orb-group${f.energy?'':' empty'}"><span>能量 <b data-battle-count="energy">${f.energy}</b></span><span class="battle-orbs" aria-hidden="true">${orbs}</span></span>`
+  const turn=`<span class="battle-turn-controls"><small class="battle-forecast${damage?' warns':''}">${forecast}</small>${button('end','结束回合',0,playableNow?'battle-end':'battle-end ready')}</span>`
+  const hint=`<p class="hand-tip"><span>点牌选定后点目标，或直接拖牌</span><span>点牌选定后点目标，长按查看效果</span></p>`
+  return board(`<section class="battle-table" aria-label="出牌区">${career}${artPreview?
+    `<div class="combat-controls"><div class="combat-left">${energy}${draw}</div>${handControl}<div class="combat-right">${turn}${discard}</div></div>${hint}`:
+    `${hint}${handControl}<div class="battle-table-bar">${draw}${energy}${discard}${turn}</div>`}
   </section>`)+`<div class="battle-details">${challengeInfo(s)}${effects(s,false)}${effects(s,true)}${info}</div>`
 }
 function merchandise({kind,id}){
@@ -848,7 +851,8 @@ export function mount(host,uid,close,onPlaying,challenge,{artPreview=false,demo}
       sceneAnimation=controller
       panel.setAttribute('data-resolving','')
       panel.querySelector('.layout')?.setAttribute('aria-busy','true')
-      panel.insertAdjacentHTML('beforeend',button('skipMotion','跳过演出',0,'battle-skip'))
+      const skipHost=arena.querySelector('.combat-right')||panel
+      skipHost.insertAdjacentHTML('beforeend',button('skipMotion','跳过演出',0,'battle-skip'))
       void playBattlePresentation(arena,s,tape,a,b,{speed:fast?2:1,signal:controller.signal,sound,entry}).catch(error=>{
         console.error('高塔战斗演出',error)
       }).finally(()=>{

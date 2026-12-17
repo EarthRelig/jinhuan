@@ -893,10 +893,9 @@ article:has(.last-bet){background:linear-gradient(150deg,#401b1c,#141519 65%)}
 .illustrated .tarot-card[data-upgraded]::after{filter:drop-shadow(0 0 2px #f6cf76aa)}
 .illustrated .tarot-card .card-head{
   position:relative;min-height:30px;width:auto;margin-inline:23px 0;padding:3px 3px 3px 5px;align-items:center;gap:3px;z-index:3;
-  background:linear-gradient(110deg,color-mix(in srgb,var(--career-left) 29%,#221c2b),color-mix(in srgb,var(--career-right) 20%,#1f1b29));
-  border:1px solid color-mix(in srgb,var(--career-left) 58%,#352735);border-radius:4px 5px 3px 3px;
+  background:none;border:0;border-radius:0;box-shadow:none;
 }
-.illustrated .tarot-card .card-title b{color:#fff2d4;font-size:clamp(12px,1.45vw,16px);line-height:1.17;overflow-wrap:anywhere;text-wrap:pretty}
+.illustrated .tarot-card .card-title b{color:#fff2d4;font-size:clamp(12px,1.45vw,16px);line-height:1.17;overflow-wrap:anywhere;text-wrap:pretty;text-shadow:0 1px 2px #17101b,0 0 5px #08070c}
 .illustrated .tarot-card[data-upgraded] .card-title b{color:#ffe0a3}
 .card-type{display:flex;gap:3px 5px;flex-wrap:wrap;align-items:baseline;line-height:1.08}
 .purpose-name{font-size:10px;font-weight:750;color:#d0d2dd}
@@ -909,15 +908,16 @@ article:has(.last-bet){background:linear-gradient(150deg,#401b1c,#141519 65%)}
 .illustrated .tarot-card .cost.reduced{color:#a8f9ce;filter:drop-shadow(0 0 3px #59b988)}
 .illustrated .battle-hand .tarot-card[data-low-energy="true"] .cost{color:#ff9989;background:var(--cost-bezel) center/contain no-repeat;filter:saturate(.8)}
 .illustrated .tarot-card .engraving{
-  aspect-ratio:640/404;position:relative;z-index:1;margin:0;border:0;border-radius:0;box-shadow:none;background:transparent;height:auto;
+  aspect-ratio:640/404;position:relative;z-index:1;margin:0;border:0;border-radius:0;box-shadow:none;background:transparent;height:auto;overflow:visible;
 }
-.illustrated .tarot-card .engraving img{display:block;width:100%;height:100%;object-fit:cover;mask:var(--aperture) center/100% 100% no-repeat}
-.illustrated .purpose-window::after{content:"";position:absolute;inset:0;pointer-events:none;background:var(--window) center/100% 100% no-repeat}
-.illustrated .window-pressure{--window:url('./windows/pressure-frame.webp');--aperture:url('./windows/pressure-mask.webp')}
-.illustrated .window-shelter{--window:url('./windows/shelter-frame.webp');--aperture:url('./windows/shelter-mask.webp')}
-.illustrated .window-setup{--window:url('./windows/setup-frame.webp');--aperture:url('./windows/setup-mask.webp')}
-.illustrated .window-hybrid{--window:url('./windows/hybrid-frame.webp');--aperture:url('./windows/hybrid-mask.webp')}
-.illustrated .window-hazard{--window:url('./windows/hazard-frame.webp');--aperture:url('./windows/hazard-mask.webp')}
+/* All purposes share straight, full-bleed sides. Only their lower silhouette changes. */
+.illustrated .tarot-card .engraving img{display:block;width:100%;height:100%;object-fit:cover;clip-path:var(--lower-edge,inset(0));mask:none}
+.illustrated .tarot-card .purpose-window{filter:drop-shadow(0 1.5px color-mix(in srgb,var(--school-tint) 72%,#17101a))}
+.illustrated .window-pressure{--lower-edge:polygon(0 0,100% 0,100% 83%,72% 83%,50% 100%,28% 83%,0 83%)}
+.illustrated .window-shelter{--lower-edge:polygon(0 0,100% 0,100% 83%,94% 90%,77% 96%,50% 100%,23% 96%,6% 90%,0 83%)}
+.illustrated .window-setup{--lower-edge:polygon(0 0,100% 0,100% 100%,73% 100%,50% 83%,27% 100%,0 100%)}
+.illustrated .window-hybrid{--lower-edge:polygon(0 0,100% 0,100% 88%,77% 88%,77% 100%,23% 100%,23% 88%,0 88%)}
+.illustrated .window-hazard{--lower-edge:polygon(0 0,100% 0,100% 85%,91% 98%,80% 90%,69% 99%,55% 88%,45% 100%,33% 89%,20% 98%,10% 90%,0 94%)}
 .illustrated .tarot-card .card-rule{
   display:flex;flex:1;flex-direction:column;align-items:stretch;justify-content:start;gap:3px;position:relative;z-index:3;
   padding:5px 5px 6px;border:1px solid color-mix(in srgb,var(--school-tint) 48%,#211d2e);border-radius:4px 4px 6px 6px;

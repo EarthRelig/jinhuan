@@ -124,10 +124,19 @@ const frameStyle=readFileSync(new URL('../public/ascent/style.css',import.meta.u
 const frames=['basic','common','uncommon','rare','legend','curse']
 const localArt=path=>readFileSync(new URL(`../public/ascent/${path}`,import.meta.url))
 for(const asset of [...frames.flatMap(frame=>[`frames/${frame}-ranked.webp`,`frames/${frame}-cost-ranked.webp`]),
-  ...['rare','legend','curse'].map(frame=>`frames/crest-${frame}.webp`),
-  ...Object.keys(purposeNames).flatMap(key=>[`windows/${key}-frame.webp`,`windows/${key}-mask.webp`])]){
+  ...['rare','legend','curse'].map(frame=>`frames/crest-${frame}.webp`)]){
   assert.ok(frameStyle.includes(`./${asset}`),asset)
   assert.equal(localArt(asset).toString('ascii',8,12),'WEBP',asset)
+}
+const edges=new Set()
+for(const purpose of Object.keys(purposeNames)){
+  const shape=frameStyle.match(new RegExp(`\\.window-${purpose}\\{--lower-edge:(polygon\\([^\\)]+\\))`))?.[1]
+  assert.ok(shape?.startsWith('polygon(0 0,100% 0,100% '),purpose)
+  edges.add(shape)
+}
+assert.equal(edges.size,Object.keys(purposeNames).length,'each card purpose has its own bottom profile')
+for(const scene of ['concept','night','canal','stars','finale']){
+  assert.equal(localArt(`world/combat-${scene}.webp`).toString('ascii',8,12),'WEBP',scene)
 }
 const paintedManifest=readFileSync(new URL('../art-generation/ascent/world-preview-v2.jsonl',import.meta.url),'utf8').trim().split('\n').map(JSON.parse)
 for(const {out} of paintedManifest){

@@ -37,4 +37,7 @@ select,input[type=search]{font:inherit;color:inherit;background:#292733;border:1
 .scene-grid .world-tile>img{aspect-ratio:2;object-fit:cover;padding:0}
 .world-tile>div{padding:5px 8px 8px}.world-tile h3{font-size:15px;margin:0}.world-tile p,.world-tile a{font-size:12px}
 .world-tile a+a{margin-left:8px}.world-tile button{margin-top:4px;border:1px solid #9d835f;border-radius:4px;color:#ffdeb1;background:#322837;padding:3px 7px;cursor:pointer}
+.combat-study{margin:10px 0 14px;max-width:900px;border:1px solid #8d7257;border-radius:8px;overflow:hidden;background:#222333}
+.combat-study img{display:block;width:100%;height:auto}.combat-study figcaption{padding:6px 9px;color:#e6d3b6;font-size:12px}
+.combat-study a{color:#ffdca7;text-underline-offset:3px}
 @media(max-width:520px){.world-cover{min-height:155px;padding:9px;gap:6px}.world-cover h2{font-size:16px}.world-cover p,.world-cover a{font-size:12px}.roster-grid,.effects-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

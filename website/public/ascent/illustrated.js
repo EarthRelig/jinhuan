@@ -5,7 +5,7 @@ import {hasBranches,mapTrails} from './routes.js'
 import {baseId} from './expansion.js'
 import {generatedArtIds,artRevision} from './generated-art.js'
 
-import {worldArt,arenaArt} from './world-art.js'
+import {worldArt,arenaArt,combatArt} from './world-art.js'
 export function heroArt(role,artPreview){
   return artPreview?worldArt(role):new URL(`./illustrations/hero-${role}.svg`,import.meta.url).href
 }
@@ -188,17 +188,20 @@ function enemyFigure(run,artPreview){
     </g><svg x="109" y="109" width="59" height="61" viewBox="0 0 64 64"><path d="M32 4l27 27-26 28L6 32Z" fill="#362b42" stroke="${highlight}" stroke-width="2"/><path d="${glyphs[crest]}" fill="none" stroke="${highlight}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </svg>`
 }
-export function battleStage(run,artPreview,backdrop=chapter(run.floor)){
+export function battleStage(run,artPreview,backdrop=chapter(run.floor),surface){
   const job=roleOf(run),br=floorThemes[run.floor-1],name=roomName(run.room)
   const scene=artPreview?
-    {name:chapters[backdrop],art:`<img class="arena-landscape" src="${worldArt(arenaArt[backdrop])}" alt="" width="1440" height="960" draggable="false">`}:
+    {name:chapters[backdrop],art:`<img class="${surface?'combat-painting':'arena-landscape'}" src="${worldArt((surface?combatArt:arenaArt)[backdrop])}" alt="" width="1600" height="900" draggable="false">`}:
     arenaLandscape(run.floor)
-  return `<figure class="ascent-arena" data-chapter="${backdrop}" data-theme="${br?.[2]||'arch'}"${artPreview?' data-painted-world':''} aria-label="第 ${run.floor} 层 · ${scene.name}">
-    ${scene.art}<figcaption>${scene.name}</figcaption>
-    <div class="arena-unit hero"><img class="arena-portrait" src="${heroArt(job.id,artPreview)}" alt="" width="512" height="576" draggable="false">
+  const attrs=`data-chapter="${backdrop}" data-theme="${br?.[2]||'arch'}"${artPreview?' data-painted-world':''} aria-label="第 ${run.floor} 层 · ${scene.name}"`
+  const actors=`<div class="arena-unit hero"><img class="arena-portrait" src="${heroArt(job.id,artPreview)}" alt="" width="512" height="576" draggable="false">
       <button type="button" class="arena-confirm-target" data-confirm-target="hero" aria-label="对自己出牌" hidden>确认出牌</button></div>
     <div class="arena-unit enemy">${enemyFigure(run,artPreview)}
       <button type="button" class="arena-confirm-target" data-confirm-target="enemy" aria-label="对敌人出牌" hidden>确认出牌</button></div>
-    ${battleHud(run,name,artPreview)}
-  </figure>`
+    ${battleHud(run,name,artPreview)}`
+  return surface?`<section class="ascent-arena battle-board battle-canvas" ${attrs}>
+    ${scene.art}${surface.supplies}
+    <div class="battle-zone"><p class="arena-title">${scene.name}</p>${actors}</div>
+    ${surface.content}
+  </section>`:`<figure class="ascent-arena" ${attrs}>${scene.art}<figcaption>${scene.name}</figcaption>${actors}</figure>`
 }

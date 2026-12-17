@@ -56,19 +56,19 @@ function face(id,i,action,disabled=false,compare=false,cost,state,selectable=fal
   const outcomes=inHand&&!disabled?forecast(state,i):[]
   const dice=c.checks?diceFace(c,outcomes,state):null
   const head=`<span class="card-head">
-    <span class="card-title"><span class="sigil ${color}">${symbol}</span> <b>${c.name}</b></span>
+    <span class="card-title"><b>${c.name}</b><span class="sigil ${color}">${symbol}</span></span>
     <span class="cost${cost!=null&&cost!==c.cost?' reduced':''}">${cost??c.cost}</span>
   </span>`
   const compact=inHand&&dice&&['jackpot','allIn','coin','grandPrize','chipAll'].includes(c.type)&&outcomes.length
   const quick=!compact&&outcomes.length?prediction(state,i,outcomes):''
   const stake=c.type==='chipAll'&&inHand?`<small>押全部 ${f.chips} 枚筹码</small>`:''
-  const body=compact?`<span class="roll-body" title="${dice.details}">${dice.damage}${stake}${dice.strip}${dice.caption}</span>`:
+  const body=compact?`<span class="roll-body" title="${attribute(dice.details)}">${dice.damage}${stake}${dice.strip}${dice.caption}</span>`:
     `${quick}${dice?.strip||''}<small data-tier="${c.rarity}">${label}</small>${detail?'<strong>'+detail+'</strong>':''}<span class="description">${effect}</span>${dice?.caption||''}`
   const primary=colors[c.owner]||'#a5acb4'
   const secondary=colors[c.partner]||primary
   const edge=`<i class="origin" style="--job-primary:${primary};--job-secondary:${secondary}" aria-hidden="true"></i>`
   const jobs=inHand?[]:cardJobsOf(c)
-  const copy=head+cardIllustration(c,color)+body+(jobs.length?jobLabels(jobs):'')+rankLabel(c.rarity)+edge
+  const copy=head+cardIllustration(c,id)+body+(jobs.length?jobLabels(jobs):'')+rankLabel(c.rarity)+edge
   const cls='card tier-'+c.rarity+(c.checks?' fate':'')
   if(inHand){
     const offense=isAttack(c)||outcomes.some(x=>x.hit||x.armor||x.poison)||/中毒|易伤|虚弱|敌人跳过/.test(c.template)

@@ -244,6 +244,7 @@ article.on-cover{padding:0;max-width:none}
 details+h3{margin-top:20px}
 .card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:5px;width:100%}
 .card-title{min-width:0;overflow-wrap:anywhere;text-wrap:balance}
+.card-title b{display:block;line-height:1.3}
 .card-head .cost{flex:none;margin:0}
 .card-head .sigil{display:inline;vertical-align:1px}
 .resources{align-items:center;gap:8px;min-width:0}
@@ -489,7 +490,7 @@ article:has(.last-bet){background:linear-gradient(150deg,#401b1c,#141519 65%)}
 .illustrated :is(.tier-稀有,.tier-传说){--frame-line:#f5cc78;--card-face:radial-gradient(ellipse at 50% 20%,#62452b,#2c211c 75%)}
 .illustrated .tier-诅咒{--frame-line:#cd99d9;--card-face:radial-gradient(ellipse at 50% 15%,#563451,#241b2b 75%)}
 .illustrated .engraving{
-  display:block;align-self:stretch;position:relative;width:100%;height:clamp(64px,8vw,116px);margin:1px 0;overflow:hidden;
+  display:block;align-self:stretch;position:relative;width:100%;aspect-ratio:8/5;margin:1px 0;overflow:hidden;flex:none;
   border:1px solid color-mix(in srgb,var(--frame-line) 65%,transparent);border-radius:5px;background:#221e29;
 }
 .illustrated .engraving svg{display:block;width:100%;height:100%;pointer-events:none}
@@ -595,7 +596,7 @@ article:has(.last-bet){background:linear-gradient(150deg,#401b1c,#141519 65%)}
   .illustrated .role-art{padding:4px 0}
 }
 @media(max-width:540px){
-  .illustrated .engraving{height:53px;margin:4px 0}
+  .illustrated .engraving{margin:4px 0}
   .ascent-arena{height:192px}
   .arena-unit.hero{left:5%}.arena-unit.enemy{right:5%}
   .cover-top .ascent-display{padding-inline:5px}
@@ -664,7 +665,6 @@ article:has(.last-bet){background:linear-gradient(150deg,#401b1c,#141519 65%)}
 .battle-hand .cards{display:flex;justify-content:safe center;gap:7px;min-width:max-content;margin:5px auto;align-items:stretch}
 .battle-hand .card{width:clamp(128px,14vw,176px);min-height:172px;flex:none;padding-top:8px;gap:4px}
 .battle-hand .card:enabled:hover{filter:brightness(1.11);outline-offset:0}
-.battle-hand .card .engraving{height:62px}
 .battle-hand .card .description{font-size:12px;line-height:1.4}
 .battle-hand .card small{font-size:11px}
 .battle-hand .card .prediction{font-size:12px}
@@ -714,7 +714,7 @@ article:has(.last-bet){background:linear-gradient(150deg,#401b1c,#141519 65%)}
   .battle-company{bottom:20%;left:2%}.battle-follower{width:34px}.battle-mechanism{gap:2px 3px;bottom:32px}.battle-mechanism span{font-size:10px;padding-inline:4px}
   .battle-table-bar{gap:4px 7px;padding:5px 6px}.battle-table-bar button{font-size:12px;min-height:40px}.battle-pile,.battle-orb-group{font-size:10px}
   .battle-pile i{width:11px;height:15px}.battle-orbs i{width:8px;height:8px}
-  .battle-hand .card{width:132px;min-height:163px;display:flex}.battle-hand .card .engraving{height:55px}
+  .battle-hand .card{width:132px;min-height:163px;display:flex}
   .battle-travel .flight{width:131px;min-height:132px}.battle-travel .flight .engraving{height:33px}
 }
 @media(prefers-reduced-motion:reduce){.battle-gauge i,.battle-orbs i{transition:none}}

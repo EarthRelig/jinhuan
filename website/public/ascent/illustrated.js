@@ -3,6 +3,7 @@ import {roleOf,roomName} from './game.js'
 import {battleHud} from './battle-view.js'
 import {hasBranches,mapTrails} from './routes.js'
 import {paintedPlate} from './card-art.js'
+import {baseId} from './expansion.js'
 
 export function heroArt(role){
   return new URL(`./illustrations/hero-${role}.svg`,import.meta.url).href
@@ -35,9 +36,9 @@ function emblem(key,cls=''){
   return `<svg class="${cls}" viewBox="0 0 64 64" aria-hidden="true"><path d="${glyphs[key]}"/></svg>`
 }
 
-export function cardIllustration(card,kind){
+export function cardIllustration(card,id){
   const name=card.name.replace(/⁺$/,'')
-  const art=paintedPlate(name,kind)
+  const art=paintedPlate(baseId(id),name)
   return art?`<span class="engraving" aria-hidden="true">${art}</span>`:''
 }
 

@@ -3,7 +3,7 @@ import {act,card,cardIds,create,roles} from '../public/ascent/game.js'
 import {battleState,captureBattle} from '../public/ascent/combat-events.js'
 import {cardIllustration} from '../public/ascent/illustrated.js'
 import {cardJobsOf,deckJobs} from '../public/ascent/tactics.js'
-import {cardScenes} from '../public/ascent/card-art-scenes.js'
+import {paintings} from '../public/ascent/card-paintings.js'
 import {paintedPlate} from '../public/ascent/card-art.js'
 
 function start(role){
@@ -105,18 +105,22 @@ const names=tape=>tape.events.map(e=>e.type)
 }
 for(const role of roles){
   const id=role.deck[0]
-  assert.equal(cardIllustration(card(id),'attack'),cardIllustration(card(id+100),'attack'))
+  assert.equal(cardIllustration(card(id),id),cardIllustration(card(id+100),id+100))
 }
 const artIds=[...cardIds,600,601,602,603,604,605]
-assert.equal(cardScenes.size,artIds.length)
+const artRows=paintings.split('\n').map(row=>row.split('|'))
+assert.equal(artRows.length,artIds.length)
+assert.equal(new Set(artRows.map(row=>row[0])).size,artIds.length)
 const artSet=new Set()
 for(const id of artIds){
   const {name}=card(id)
-  const scene=paintedPlate(name,'guard')
+  const scene=paintedPlate(id,name)
   assert.ok(scene.startsWith('<svg')&&!scene.includes('undefined'),name)
-  assert.ok(!artSet.has(scene),name+' should have a distinct composition even with a fixed palette')
-  artSet.add(scene)
-  if(id<600)assert.equal(cardIllustration(card(id),'guard'),cardIllustration(card(id+100),'guard'),name)
+  const silhouette=scene.replace(/#[0-9a-f]{6}/g,'#000000')
+  assert.ok(!artSet.has(silhouette),name+' should have a distinct composition even with a fixed palette')
+  artSet.add(silhouette)
+  assert.equal(paintedPlate(id,name+'错'),'')
+  if(id<600)assert.equal(cardIllustration(card(id),id),cardIllustration(card(id+100),id+100),name)
 }
 assert.deepEqual(cardJobsOf(card(0)).map(job=>job.key),['pressure'])
 assert.deepEqual(cardJobsOf(card(1)).map(job=>job.key),['shelter'])

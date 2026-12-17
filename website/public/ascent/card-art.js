@@ -1,203 +1,28 @@
-import {cardScenes} from './card-art-scenes.js'
+import {paintings,palettes} from './card-paintings.js'
 
-// Original plates, drawn as an inked foreground against a painted landscape.
-const palettes={
-  attack:['#492738','#b45948','#eac28b','#6d3b40'],guard:['#253749','#507790','#ccdbc5','#364a60'],
-  toxin:['#263743','#568478','#b7d488','#3e5b60'],blood:['#46273c','#a94b56','#eb9878','#72384d'],
-  curse:['#322741','#8a507a','#e0a6ca','#543754'],luck:['#3e304b','#987e58','#f2ce78','#615059'],
-  skill:['#2e304e','#695e92','#ded0eb','#4e4874'],
-}
-const props={
-  heart:'M25 45Q5 32 5 19q0-14 12-12 6 1 9 7 6-8 12-7 10 1 10 13 0 12-23 25Z M13 25l6-1 5 6 5-12 4 7h7',
-  thunder:'M28 2 8 28l17-5-8 24 25-31-18 5Z M6 11l8 3m23 23 8-5',
-  wheel:'M25 4a21 21 0 1 0 .1 0Z M25 7v35M8 25h34M13 13l25 25m0-25L13 38M25 18l7 7-7 7-7-7Z',
-  dummy:'M13 41l3-18 7-3v-9h6v9l7 3 3 18-8 2v5h-8v-5Z',
-  gauntlet:'M6 30l8-20 7 1 1 13 5-15 6 1-1 16 6-10 6 3-5 18-13 9-15-3Z M15 31l13 4 6-3m-17-9 13 5',
-  hand:'M6 33l9-8 8 3 10-19 7 1-7 19 13-7 3 5-16 15-11 4-12-4Z',
-  horn:'M8 37q13-9 16-26l17 5q-5 19-14 26L10 44Z m16-26q10-8 22 0 2 9-9 9Z',
-  hammer:'M25 17l7 4-15 25-7-5Z M13 10l8-6 24 12-5 12-12 1-16-9Z',
-  stone:'M4 39 14 15 33 9 46 24 40 44 13 46Z m10-24 14 11 5-17m-5 17-4 18',
-  runner:'M26 19l9-10 5 5-4 11 9 6-5 7-11-5-7 12-13-1 5-9 9-2 1-8-12 1-4-5Z M31 8a6 6 0 1 0 12 0 6 6 0 1 0-12 0Z',
-  guard:'M16 16l4-10 12-2 8 8-3 9-8 4 8 6 4 13H10l3-16 8-6Z M15 14l25-3m-17 8 8-1',
-  gate:'M5 47V13l8-8 9 4 5 7 6-9 10-2 4 10v32H36V32q-1-12-10-12-10 3-11 13v14Z',
-  arrow:'M4 14l25 10 2-9 15 17-24 3 4-6L5 22Z',
-  spear:'M5 43l26-28 6 5L11 47Z m24-29L44 3l-3 20-9-3Z',
-  blade:'M11 34 35 8l11-5-4 12-25 25Z M8 27l15 14-4 4L4 32Z M10 36l7 7-6 6-7-7Z',
-  dagger:'M15 30 36 8l12-6-6 12-21 23Z M12 24l15 14-5 5L7 29Z M13 35l7 7-6 7-7-7Z',
-  greatblade:'M11 31 28 9l17-6-2 15-22 23Z M33 11l5 5-18 19M7 24l20 16-4 7L3 30Z M10 36l9 7-5 7-9-7Z',
-  eye:'M4 25q19-26 42-2-16 21-42 2Z M20 24a7 8 0 1 0 14 0 7 8 0 1 0-14 0Z',
-  mask:'M7 13q17-13 36-1l-3 16-13 17L14 35Z M14 22l10 2-8 4m20-6-8 3 7 3m-12 6 7 2',
-  boomerang:'M6 35q15-22 32-29l7 4-13 14-6 19-11 3 7-17-14 15Z',
-  book:'M5 12q12-4 21 3 10-8 22-4l-3 28q-12-1-20 5-9-4-22-1Z m21 3-1 27m-16-22 9 2m15-3 8-3m-29 14 8 1',
-  coin:'M11 16q17-15 31 2 11 14-4 25-16 10-30-3-8-14 3-24Z M16 23q11-10 21 0 6 10-4 15-10 7-18-3Z M26 20l-4 15m9-12-5 16',
-  abyss:'M4 12l16 8 6-16 7 18 15-9-5 15 5 13-16-4-9 11-4-15-16 5 8-13Z m15 11 8 11 4-13',
-  cup:'M9 9h33l-6 21-10 5v7l11 4H13l11-4v-7L13 30Z m5 10 22-2',
-  lion:'M10 21l-1-10 10 1 6-9 8 8 9 0 0 12 5 8-9 5-3 8-11-3-9 3-4-9-8-5Z M16 22l6-2m7 0 7 2m-15 7 9-2-4 7Z',
-  hound:'M8 25l5-14 9 7 8-11 7 8-2 13 10 6-6 10-17-1-11-7Z m6 3 9-1m4 7 11 2',
-  mirror:'M24 4q21-2 22 16 0 18-16 22l-6 8-5-2 2-8Q4 36 5 20 8 8 24 4Z M14 21q6-9 19-9m-16 20 21-14',
-  spark:'M25 1l5 17 17-6-10 14 12 10-18 0-5 14-5-15H4l12-11L6 13l16 5Z',
-  candle:'M15 22h23l-3 21H14Z m11-2q-12-7 2-19 12 14-2 19Z m-8 14 5-5m8-1v7M9 44h37',
-  wind:'M4 15h30q11-9 2-13m-29 21 35 1q8 4 3 8m-40 3h20q9 3 5 11',
-  boat:'M3 26l13 6 23-4 8-8-7 18-27 5Z M24 32V5l15 19-15 4Z',
-  drop:'M26 4q19 24 14 33-4 10-16 9Q10 43 12 32 14 19 26 4Z M17 33q0 7 7 9',
-  letter:'M4 12l40-5 4 31-40 6Z m0 1 22 15L44 8m-3 27-13-8m-20 17 10-18',
-  halo:'M24 9q20 0 20 12-1 12-22 13Q3 32 5 20 8 8 24 9Zm1 6q-14 0-13 7 1 6 13 6 12-1 12-7 0-6-12-6Z M7 43l5-3m29 2-5-3',
-  vial:'M19 7l17 6-4 8-5-2-7 21q-3 8-11 4-6-3-2-12l9-17-3-1Z m-9 21 14 6',
-  lantern:'M17 12l5-8h9l4 8 5 22-5 7H14l-5-7 5-22Z M18 18l-3 17h19l-3-16m-8-1-1 18m8-3-2-15M15 45h20',
-  boot:'M12 8h19l-1 20 14 3 2 8-12 7-25-2-4-8Z m0 27 23 6 10-7m-24-22 11 3',
-  sleeve:'M4 19 26 4l19 23-9 17-24-9Z m15 20 17-18-16-16',
-  drum:'M5 16q16-10 38 0l-5 22q-16 17-29-1Z m0 0q14 11 38 0m-35 8 15 14 17-15M15 7 43 3',
-  ribbon:'M3 24q18-15 36-10 10 4 5 14-4 8-17 11l-7-9q22-2 17-8-6-4-20 6l-3 15Z',
-  banner:'M13 48V5m2 4q15-6 31 2l-6 13 4 11q-14-8-29-2Z M23 15l7 11 7-9',
-  egg:'M24 4q13 2 20 23 6 20-17 20-24 0-20-17Q9 10 24 4Z M16 31q11-7 21 1',
-  candy:'M13 14q15-9 25 4l1 17q-10 14-25 4l-2-16Z M13 19 3 11l4 24 8-1m24-12 9-9v25l-9-6M20 22l12 10m-11 3 10-15',
-  star:'M25 3l6 14 15 2-11 10 3 16-13-7-14 8 3-17L4 19l15-2Z',
-  seal:'M16 29l3-14-6-3 5-8h16l6 8-6 3 1 14 9 7-3 9H8l-2-9Z M9 38h32',
-  hourglass:'M10 6h32l-5 13-11 7 12 8 4 13H8l5-13 11-8-10-7Z M12 39l13-7 13 7',
-  candy:'M15 17 3 11l5 15-4 10 13-3m18-16 11-7-3 16 4 9-13-2Z M16 16q11-8 20 4l-2 15q-12 7-19-3Z',
-  vine:'M5 44Q14 14 42 12 26 28 14 46m1-22Q3 21 8 11q13 2 7 13m14-6q-7-14 9-15 7 11-9 15m-6 16q15-9 21 2-6 10-21-2',
-  cloud:'M7 34q-10-9 4-15-4-11 9-12 11-1 11 10 12-6 15 4 9 10-4 15-18 5-35-2Z M6 42q13 5 26 2m3 0 10-2',
-  filter:'M3 8h44L31 24v18l-10 4V24Z m7 6h30m-25 6h18m-10 16h6',
-  plate:'M9 16l4-9 13 5 12-5 8 14-5 22-17 4-15-8Z M17 18l10 6 10-7m-21 13 11 7 11-7',
-  shield:'M6 11q9-1 18-8 11 8 21 8l-4 20q-5 12-17 17-11-6-15-17Z M13 17q7-2 11-6 7 4 14 6l-3 13-11 10-9-10Z',
-  die:'M5 14 21 4 42 12v26L23 47 5 37Z M5 14l18 10 19-12m-19 12v23M13 12l4-2m10 6 4-2m-17 14 2 3m16 2 4-3',
-  flask:'M18 4h15l-3 10v9l13 17q2 7-5 8H12q-7-1-3-8l13-17v-9Z M14 37q10-5 15 0t8 0',
-  flame:'M14 43Q4 32 18 17q6-8 5-15 16 11 13 25 6-4 8-10 9 19-5 28-14 7-25-2Z M22 39q-3-7 7-14 7 12 1 17Z',
-  hook:'M32 4v24q3 13-9 17-16 4-16-15l6-6v10q1 7 8 4 5-2 5-13V5Z',
-  horse:'M5 43l10-10 3-15 8-14 5 10 9 3 7 12-6 7-12-5-4 11Z m15-17 9 2 6-9',
-  wave:'M3 38q8-4 14-19 8-17 22-13 9 4 9 15-9-7-15 0-6 7 12 18L31 45 17 37 4 45Z',
-  amulet:'M11 5q13 24 29-1m-15 16 12 13-12 14-12-14Z m0 7 5 6-5 7-5-7Z',
-  tower:'M11 45l4-26-4-7V6h9v8h5V5h7v9h6V6h8v8l-6 6 3 25Z M24 45V29h9v16',
-  spikes:'M4 37l9-20 7 21 7-34 6 32 9-16 4 24H4Z',
-  anvil:'M4 11h40l-2 12-11 4-5 9 12 6v5H9v-5l11-7-4-10-9-4Z',
-  needle:'M6 40l29-31 8 7L12 45Z m29-31 7-4 5 5-4 6m-31 22q15-12 26-3 13 10-16 13',
-  pawn:'M18 7q16-8 19 7 0 10-10 11l2 10 13 5v7H7v-7l14-5 1-11q-13-4-4-17Z',
-  bag:'M15 5l23 1-6 11 12 14q10 19-20 17Q-2 42 8 28l11-11Z m2 12 16 1m-10 9 4 6-5 6',
-  coat:'M17 6l8 7 9-7 13 8-8 15-5-3 6 21-15-7-16 7 5-22-5 4L3 16Z m15-5 7 9 7-8m-7 8 1 18',
-  chain:'M4 18q-2-9 8-11 14-2 15 8-1 8-10 8l-8-3Zm14 4q-1-7 9-9 13-2 15 8 1 8-10 10l-7-2Zm12 9q3-7 13-5 10 3 5 13-6 9-14 5Z',
-  scale:'M25 5v37M13 46h27m-29-27 29-7m-29 7-8 16h18Zm29-7-9 16h18Z',
-  scroll:'M9 14q-9 0-5-9h32q9 1 6 13h-5v20q0 9-10 9H8q-9-3-4-10h7Zm9 3h16m-17 9h13m-14 8h10',
-  raven:'M3 25l15 2 7-13 4 8 18-13-9 19 8 6-16-2-11 11 1-12Z m21 2 6 3',
-  moon:'M38 4Q8 6 6 29 13 51 41 42 18 34 27 14Z',
-  curtain:'M3 6h44v39l-13 1-7-16-8 17H3Z m0 3 12 24L25 7l12 30 10-25',
-  pliers:'M6 42l16-18-7-11 2-9 12 11 7-11 4 7-7 14 15 18-8 5-15-17-12 15Z',
-  mountain:'M2 44 18 19l5 6L34 4l15 40Z m20-16 12-9 7 9m-25 2-5 8',
-  claw:'M9 42 24 27l-6-11 7-12 1 15 6 4 6-17 4 10-2 13 8-6-2 15-13 8-17 1Z',
-  tomb:'M12 44V20q2-15 14-16 13 2 15 17v23Z m5-27 8 6m6 3 5 7m-16 1 11-15M6 45h40',
-  ram:'M4 29 14 13 44 14l4 7-4 8H28l-6 14H10l-4-7Z m9-13 9 7h23m-25 3 6 4',
-  crown:'M4 14l12 10L25 6l9 17 12-10-6 26H10Z m7 29h28m-14-17 4 4-4 5-4-5Z',
-  crystal:'M25 3 43 21 37 40 24 47 9 33 10 19Z m0 0-4 22 22-4m-22 4 3 22m-3-22-11-6',
-  coal:'M4 34l9-17 11 5 8-13 15 9-4 19-13 11-16-5Z m-1-11 14 5 7-13 7 10',
-  lamb:'M11 28q-7-10 3-14 3-9 10-4 7-7 14 1l8 4-4 14-8 4v11h-6v-9l-11 0-1 9H9Z m24-27 5 2m-7 6 6 3',
-  soul:'M21 4q21 12 21 26 0 14-18 17-18-3-17-16 8-6 9-16 2 11 9 9Z m4 21 5 8-6 6-6-6Z',
-  stage:'M5 13h40v28H5Z m-2 0 6-7h31l8 7m-35 6 6 16 6-16 6 16 7-16',
-  flower:'M24 21q-15-15-19-5-4 10 16 12-9 15 3 15 7 0 5-15 18 16 20 3 4-10-16-10 8-16-3-16-8 0-6 16Z m3 8-3 18',
-  skull:'M8 24q0-19 17-19t18 19l-9 9-2 10-6-3-7 3-3-11Z m7-4 8 2-4 5m16-7-8 3 5 4m-9 5 4 3',
-  ghost:'M8 41q6-10 7-24Q16 6 27 6q13 1 13 18l7 16-13-5-8 11-6-11-8 6Z m11-18 4 4m10-5-4 4',
-  golem:'M11 12l14-8 14 8 6 11-5 21-17 5-14-10-4-15Z m9 6 6 2 8-3m-18 14 9-5 12 7m-18 5 7 5 7-4',
-  bell:'M9 36q8-7 9-20 1-8 8-9 10 1 10 11 0 9 9 18Z m12 0q2 12 11 0m-6-29V2',
-  coffin:'M24 3 41 12l-2 23-12 13-14-10-4-24Z m0 8 3 32m-8-23 13-1',
-  lyre:'M12 8q-14 20 6 34 24 14 29-10 0-16-8-23l-8 5q9 12 3 20-7 6-15-3-4-8 0-17Z m4 11 21 2m-19 6 17 2',
-  hood:'M4 39q6-7 8-21Q15 5 27 5q14 1 15 17l5 17-24 8Z m10-11q13-17 26 0l-5 8H20Z',
-  bone:'M11 32l16-14q-2-16 5-14 5 0 5 8 10-2 11 4 0 6-13 6L18 38q3 12-5 10-6-1-6-7-7 1-7-5 1-6 11-4Z',
-}
-const bundles={cards:['letter','letter','letter'],deck:['letter','letter','letter','letter'],
-  shields:['shield','shield','shield'],spears:['spear','spear','spear'],boots:['boot','boot'],dice:['die','die'],
-  crystals:['crystal','crystal','crystal'],skulls:['skull','skull','skull'],ghosts:['ghost','ghost'],bones:['bone','bone','bone']}
-const landscapes={
-  court:'M0 70V36h12V24h8v12h13v-8h14v12h20v-6h12v9h52V27h10v-9h10v9h9v73H0Z',
-  table:'M0 75q38-36 91-26t69 13v38H0Z M0 92q44-31 160-8v16H0Z',
-  stage:'M0 0q15 39 59 23Q47 43 0 54Zm160 0q-14 37-53 21 17 24 53 37Z M0 83q81-14 160 0v17H0Z',
-  quarry:'M0 68l22-34 22 9 20-29 32 44 20-19 44 25v36H0Z',
-  alley:'M0 64V14l23 5 5 30 19 4 7 15 37 2 18-27 15-11 12-17 24-4v89H0Z',
-  forge:'M0 79V22l18 3 6 34 32 5 8-11 38 2 8-29 14-14 20 7 16 14v67H0Z',
-  bridge:'M0 70 28 67l14 14 21-11 40 4 19-12 38 5v33h-38q-16-54-38 0H70Q44 51 32 100H0Z',
-  mirror:'M0 0l62 36L37 69 0 100Zm160 0-53 31 18 35 35 34Z M68 0l-14 20 22 21-8 59 34-40-19-31 10-29Z',
-  forest:'M0 87 9 36l15 3L31 7l7 28 18-10-5 48 38 11 15-49 12 7 8-31 9 23 20-16 7 82H0Z',
-  river:'M0 61q12-27 42-24 21-22 38-13l23 17 28-14 29 15v58H0Z M0 78q22-6 48 0t45 0 67-3v25H0Z',
-  lab:'M0 0h31v18h-9v20h19v7H3v18h32v10H0Zm160 4h-39v18h12v18h-15v8h42Z M0 92q46-10 160-6v14H0Z',
-  grave:'M0 83l12-14 11-3v-14l7-6 10 3v17l23 13 36-7 10-20 13-3 7 9v10l31 9v23H0Z',
-  crypt:'M0 100V26L24 0h17L18 30v70Zm160 0V24L139 0h-22l24 30v70Z M0 92l43-14h78l39 14v8H0Z',
-  summit:'M0 92 26 67l18 6 41-56 20 38 15-5 40 36v14H0Z',
-  night:'M0 82 15 64l13 9 14-15 17 8 20-28 19 19 15-8 18 6 29-10v55H0Z',
-}
-const gestures={
-  slash:'M24 79Q77 26 146 22m-105 63q47-35 99-45',block:'M16 60l29-4m-25 17 33-8m-11 21 17-12',
-  throw:'M7 82Q63 18 140 26m-126 52q38-40 83-47',hide:'M33 88q24-9 53-8m-60 13 44-4',echo:'M100 24q42 2 47 23m-36-15q29 4 34 20m-25-11 18 13',
-  crash:'M54 15l15 26m38-29-9 27m31 36-22-12m-74 15 29-13m-29-31 20 11',dodge:'M11 89q18-27 57-30m-43 32q29-23 56-23',
-  split:'M77 15l14 22-11 9 18 18-8 22',rise:'M41 91q-12-30 8-50m67 41q15-27 7-42m-21 0 6-13',
-  swirl:'M32 73Q11 49 39 27m87 8q24 30-8 53m-10-4 20-10',offer:'M22 86q41 7 58-6m36-12 23-14m-11 24 15-8',
-  reflect:'M134 30 104 54l24 18M31 36l25 14-19 17',cross:'M21 29l119 43M24 80 144 23',
-  pour:'M68 18q48 5 54 38m-12-8 5 12-1 8',still:'M28 89q41-9 98-3m-83 8 68-4',
-  draw:'M102 69q26 0 29-27m-3 6 3-6 8 3m-24 34 18-11',stamp:'M47 69q35-12 70 0m-63 7q34-13 55 3m-53 6h40',
-  swap:'M31 35q42-27 80-6m-85 43q55 17 88-6',stitch:'M18 53l9 9 10-7 8 10 14-8 11 13m27-43 11 6 9-7 12 7',
-  drip:'M103 35q15 15 7 27m9-5q11 11 2 26',pin:'M19 41l31-9m-34 22 36-9m65 36 24-4',
-  reveal:'M4 10q25 33 44 40m110-35q-31 27-42 33',chase:'M15 57l37-11m-36 23 28-7m76 20 23-13',
-  drift:'M4 74q32-7 71 0t76-4m-142 18q37-8 75-3',drown:'M13 63q29-10 60-4t77-2M15 76q30-7 61-3t74-5',
-}
-
-// Per-card focal drawings for compositions where the relationship between the props is the subject.
-const originals={
-  格挡:`<path fill="tone" d="M0 100V83l33-34 40 4 25 16-41 31Z"/><path fill="paper" d="M29 55l18-16 8 3 11-20 9 5-4 16 10-8 9 5-11 17 3 11-15 17-35-8Z"/>
-    <path fill="shade" d="M32 59l30 8 15-8-4 16-12 8-29-7Z"/><path fill="paper" d="m91 38 48-33 15-4-10 18-50 29Z"/>
-    <path d="m83 38 3-17m7 12 12-12m-10 26 17-2m-33-1-8 7m-27 10 10 4" fill="none" stroke="paper"/>`,
-  空城计:`<path fill="shade" d="M12 100V22L23 9l17 9 12-9 16 15h23l18-14 16 8 17-7 10 13v76h-43V64q-2-27-26-27-24 2-26 30v33Z"/>
-    <path fill="tone" d="M33 97V49l13 2v46Zm92 0V49l-13 2v46Z"/><path fill="paper" opacity=".68" d="M57 96l23-44 21 44Z"/>
-    <path d="M24 30q51 12 113-1m-105 7v8m94-8v8m-44 31v22" fill="none" stroke="paper"/><circle cx="32" cy="47" r="4" fill="paper"/><circle cx="126" cy="47" r="4" fill="paper"/>`,
-  血盾:`<path fill="shade" d="M15 100q15-19 39-19l19-8 28 4 42 23Z"/><path fill="paper" d="M6 89l25-23 20 3 13-9 10 3-4 9 8 6-4 6-25 3-16 13Z"/>
-    <path fill="tone" d="M103 14q16 27 21 47l-6 18-17 14q-26-14-33-38l14-9Z"/>
-    <path d="M95 33q-10 13-18 19 7 22 22 27 13-5 17-20m-17-10 4-8m-1 22 9-9" fill="none" stroke="paper"/>
-    <path fill="tone" d="m55 27 6 11-1 6-6 1-3-5Zm83 16 7 10-4 7-6-1-1-6Z"/>`,
-  壁垒:`<path fill="tone" d="M10 100V40l22-12 22-9 29 4 29-10 42 11v76Z"/>
-    <path fill="shade" d="M21 100V50h13V38h13v13h12V34h16v18h15V32h15v21h18V33h15v67Z"/>
-    <path d="M26 72h105m-99 11h104m-92-12v12m24-10v9m34-9v8m-48 4v13m43-13v13" fill="none" stroke="paper" opacity=".65"/>
-    <path fill="paper" d="m130 7 8 8 12 1-5 7-13 1-14-14Z"/>`,
-  塔盾:`<path fill="shade" d="M32 100l13-18 65-2 29 20Z"/><path fill="tone" d="M54 14l18-8 39 7 6 68-26 16-37-10Z"/>
-    <path fill="paper" d="M62 20l30-5 18 5 2 55-23 13-26-7Z"/><path fill="shade" d="M77 72V44h5V33h6v10h5v-9h5v10h5v29l-11 7Z"/>
-    <path d="M17 24l15 12m-17 13 24 9m83-30 18-7m-19 20 24-7" fill="none" stroke="paper"/>`,
-  盾墙:`<path fill="paper" d="M6 31l18-10 22 6v37L25 83 8 69Z M57 21l25-10 27 12v44L84 91 59 69Z M116 26l22-8 17 15-1 32-15 19-23-16Z"/>
-    <path fill="tone" d="M12 39l12-8 15 5v25L24 73 14 64Zm54-9 16-7 18 7v32L85 78 68 63Zm57 6 15-9 10 11-1 23-10 11-14-10Z"/>
-    <path d="M22 11v12M51 3v19m64-20v21m28-15v13M17 48l14 5m43-3 17-4m38 6 10-5" fill="none" stroke="paper"/>`,
-  铁皮人的铁幕:`<path fill="shade" d="M20 100V14l18-8 27 4 16 13 14-13 27-4 18 8v86Z"/><path fill="tone" d="M25 26l16-10 23 6 17 14 21-16 23-4 10 11v67H25Z"/>
-    <path d="M29 36h103M28 56h106M28 77h106m-98-55v70m17-66v68m29-53v53m24-70v69m17-70v70" fill="none" stroke="paper" opacity=".72"/>
-    <path fill="paper" d="m64 50 17-8 17 8-4 14-13 10-14-10Z"/><path d="m74 57 5 3m7-3 4-2"/>`,
-  暗袋:`<path fill="shade" d="M26 93q17-47 36-62l21-8 38 15 24 49-30 13Z"/><path fill="tone" d="M58 43l25 8 20-6-9 38-35-8Z"/>
-    <path fill="paper" d="m74 55 12-30 16 7-10 31Zm9 3 20-25 14 10-19 27Z"/><path d="m46 43 18-20m54 20 11 25m-67-5 30 11" fill="none" stroke="paper"/>`,
-  冰晶:`<path fill="shade" d="M0 101l16-30 23 1 21 9 58-13 42 19v14Z"/><path fill="tone" d="m42 72 5-24 22-16 2-20 18-10 22 14 8 59-28 19-36-6Z"/>
-    <path fill="paper" d="m71 12 18-10 11 28-18 19-14-19Zm11 37 18-19 16 43-24 20Zm-33 1 19-20 14 19-13 33-16 4Z"/>
-    <path d="m23 59 5-12m91-14 7-13m-101 9 11 4m95 25 16-9" fill="none" stroke="paper"/>`,
-  骨墙:`<path fill="shade" d="m4 99 9-41L39 41l26 6 17-20 23 9 33 9 21 55Z"/><path fill="paper" d="M12 70l31-22 5 3 24-10 8 6-25 9 7 11-9 7-12-16-23 20Z m51-1 17-36 7 5-5 19 20 5-2 7-23-6-5 15Z m38-18 14-7 24 12-4 7-17-6-3 22-9 1Z m-82 36 26-14 14 11-4 7-12-7-15 12Zm63-8 21-8 24 12 21-9 5 8-27 11-22-13-16 7Z"/>`,
-  彩带:`<path fill="shade" d="M6 98q28-24 53-29t97 7v24Z"/><path fill="tone" d="M14 31q55-28 102-4 14 12-5 23-14 6-39 3 70 1 69 25-3 13-39 15l-18-13q39 1 38-5-4-8-45-10-52-2-54-14 2-14 59-18 12-1 13-5-26-10-70 12Z"/>
-    <path fill="paper" d="M20 31q33-17 64-14 39 4 41 15-4 14-46 17l-11-8q40-8 34-12-29-11-74 10Z"/>`,
-}
-
-function prop(key,x,y,size,angle,color){
-  const list=bundles[key]||[key]
-  return list.map((item,i)=>{
-    const offset=(i-(list.length-1)/2)*15
-    return `<g transform="translate(${x+offset} ${y+Math.abs(offset)*.18}) rotate(${angle+offset*.8}) scale(${size/50}) translate(-25 -25)"><path d="${props[item]}" fill="${color}"/></g>`
+const byCard=new Map(paintings.split('\n').map(row=>{
+  const [id,name,color,strokes]=row.split('|')
+  const palette=palettes[color]
+  const [ink,background]=palette
+  const art=strokes.split(';').filter(Boolean).map(mark=>{
+    const [color,kind]=mark
+    const coords=mark.slice(2)
+    const paint=palette[Number(color)]
+    if(kind==='e'){
+      const [cx,cy,rx,ry]=coords.split(',').map(Number)
+      return `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${paint}"/>`
+    }
+    if(kind==='m')return `<path d="M${coords}" fill="none" stroke="${paint}" stroke-width="1.35"/>`
+    return `<path d="M${coords}" fill="${paint}"/>`
   }).join('')
-}
-const layouts={slash:[47,54,63,-17,123,39,38,-8],block:[97,52,68,7,29,30,39,-28],
-  throw:[96,37,57,22,36,75,44,-14],hide:[110,64,54,14,62,53,68,-14],echo:[49,52,62,-13,119,39,47,13],
-  crash:[80,39,70,-18,107,74,40,8],dodge:[66,51,64,-20,120,24,44,0],split:[49,54,52,-11,113,50,54,13],
-  rise:[82,47,72,0,35,78,41,-10],swirl:[55,64,64,17,114,31,48,-22],offer:[84,55,62,0,34,75,42,-10],
-  reflect:[106,53,59,4,40,47,46,-15],cross:[53,43,63,-25,105,59,55,18],pour:[63,32,56,-35,111,73,47,0],
-  still:[73,54,69,0,130,64,45,-4],draw:[109,41,59,-13,37,77,46,-19],stamp:[84,35,57,-3,58,76,61,-9],
-  swap:[48,46,60,-12,118,47,55,14],stitch:[61,43,60,-18,108,70,48,9],drip:[95,30,57,-23,73,75,50,0],
-  pin:[55,48,60,-28,105,57,58,6],reveal:[83,60,60,0,48,43,90,-17],chase:[110,43,61,-7,44,67,49,-11],
-  drift:[86,57,63,0,38,44,43,-11],drown:[87,66,67,16,42,33,41,-15],
-}
+  const svg=`<svg viewBox="0 0 80 50" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+    <rect width="80" height="50" fill="${background}"/>
+    <g stroke="${ink}" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round">${art}</g>
+  </svg>`
+  return [Number(id),{name,svg}]
+}))
 
-export function paintedPlate(name,kind){
-  const [setting,lead,extra,action]=cardScenes.get(name)??[]
-  if(!setting)return ''
-  const [shade,tone,paper,hill]=palettes[kind]||palettes.skill
-  const [x,y,size,angle,ex,ey,es,ea]=layouts[action]
-  const colors={shade,tone,paper}
-  const shapes=originals[name]?.replace(/"(shade|tone|paper)"/g,(_,part)=>`"${colors[part]}"`)
-    ??prop(extra,ex,ey,es,ea,tone)+prop(lead,x,y,size,angle,paper)
-  return `<svg viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" data-setting="${setting}" data-action="${action}"><rect width="160" height="100" fill="${tone}"/>
-    <path d="${landscapes[setting]}" fill="${hill}"/><path d="${gestures[action]}" fill="none" stroke="${paper}" stroke-width="2.2" stroke-linecap="round" opacity=".68"/>
-    <g stroke="${shade}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">${shapes}</g></svg>`
+export function paintedPlate(id,name){
+  const art=byCard.get(id)
+  return art?.name===name?art.svg:''
 }

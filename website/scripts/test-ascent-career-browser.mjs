@@ -69,7 +69,7 @@ try{
       assert.deepEqual(track,{stable:true,visible:true},role)
       if(role==='alchemist'){
         const art=scope.locator('.battle-hand .engraving svg').first()
-        assert.equal(await art.getAttribute('viewBox'),'0 0 160 100')
+        assert.equal(await art.getAttribute('viewBox'),'0 0 80 50')
         assert.ok(await art.locator('rect[fill]').count()>0)
       }
     }

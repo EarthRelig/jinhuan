@@ -36,13 +36,12 @@ function emblem(key,cls=''){
   return `<svg class="${cls}" viewBox="0 0 64 64" aria-hidden="true"><path d="${glyphs[key]}"/></svg>`
 }
 
-const colorStudies=new Map([[1,['格挡','1-v3']],[24,['燃血','24-v3']],[32,['空城计','32-v2']]])
+const colorStudies=new Map([[1,'格挡'],[24,'燃血'],[32,'空城计']])
 export function cardIllustration(card,id){
   const base=baseId(id)
   const name=card.name.replace(/⁺$/,'')
-  const study=colorStudies.get(base)
-  if(study?.[0]===name){
-    const url=new URL(`./painted/${study[1]}.webp`,import.meta.url)
+  if(colorStudies.get(base)===name){
+    const url=new URL(`./painted/${base}-gpt.webp`,import.meta.url)
     return `<span class="engraving painted-card" aria-hidden="true"><img src="${url.href}" width="640" height="404" alt="" draggable="false" decoding="async"></span>`
   }
   const art=paintedPlate(base,name)

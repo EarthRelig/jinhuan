@@ -8,8 +8,13 @@
 <main>
   <header class="top">
     <div><p>草饲高塔</p><h1>插画和牌框</h1></div>
-    <nav aria-label="浏览"><a href="#gallery-heading">看原画</a><a href="#compare-heading">看牌框</a><a href="./">返回高塔试玩</a></nav>
+    <nav aria-label="浏览"><a href="#gallery-heading">看原画</a><a href="#purpose-heading">看分类画窗</a><a href="#compare-heading">看牌框</a><a href="./art-lab.html">看整套美术</a><a href="./">返回高塔试玩</a></nav>
   </header>
+  <section aria-labelledby="purpose-heading">
+    <h2 id="purpose-heading">分类画窗</h2>
+    <p class="compare-note">先看轮廓分辨用途，再看底板颜色分辨职业和流派。外框的材质与角饰只显示稀有度。</p>
+    <div id="purpose-compare" class="compare art-samples"></div>
+  </section>
   <section aria-labelledby="gallery-heading">
     <div class="controls">
       <h2 id="gallery-heading">全牌图库</h2>
@@ -27,7 +32,7 @@
       <label>选择卡牌 <select id="compare-card"></select></label>
       <label><input id="compare-upgrade" type="checkbox"> 强化版</label>
     </div>
-    <p class="compare-note">同一张牌只换边框：前五款从朴素到华丽，最后一款是诅咒独有的暗色牌框。</p>
+    <p class="compare-note">同一张牌只换外框：前五款从朴素到华丽，最后一款是诅咒独有的暗色牌框。左上角费用徽座与外框配套。</p>
     <div id="compare" class="compare" aria-live="polite"></div>
   </section>
 </main>

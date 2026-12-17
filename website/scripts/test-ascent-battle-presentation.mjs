@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import {act,card,cardIds,create,roles} from '../public/ascent/game.js'
 import {battleState,captureBattle} from '../public/ascent/combat-events.js'
 import {cardIllustration} from '../public/ascent/illustrated.js'
-import {cardJobsOf,deckJobs} from '../public/ascent/tactics.js'
+import {cardJobsOf,deckJobs,cardPurpose,purposeNames} from '../public/ascent/tactics.js'
 import {generatedArtIds} from '../public/ascent/generated-art.js'
 import {face} from '../public/ascent/ui.js'
 
@@ -122,11 +122,21 @@ assert.equal(fingerprints.size,artIds.length,'each card must have its own image'
 assert.doesNotMatch(face(96,0,null),/>[^<]*诅咒[^<]*<\/span>/)
 const frameStyle=readFileSync(new URL('../public/ascent/style.css',import.meta.url),'utf8')
 const frames=['basic','common','uncommon','rare','legend','curse']
-for(const frame of frames){
-  assert.ok(frameStyle.includes(`/frames/${frame}-gpt.webp`))
-  const image=readFileSync(new URL(`../public/ascent/frames/${frame}-gpt.webp`,import.meta.url))
-  assert.equal(image.toString('ascii',8,12),'WEBP',frame)
+const localArt=path=>readFileSync(new URL(`../public/ascent/${path}`,import.meta.url))
+for(const asset of [...frames.flatMap(frame=>[`frames/${frame}-ranked.webp`,`frames/${frame}-cost-ranked.webp`]),
+  ...['rare','legend','curse'].map(frame=>`frames/crest-${frame}.webp`),
+  ...Object.keys(purposeNames).flatMap(key=>[`windows/${key}-frame.webp`,`windows/${key}-mask.webp`])]){
+  assert.ok(frameStyle.includes(`./${asset}`),asset)
+  assert.equal(localArt(asset).toString('ascii',8,12),'WEBP',asset)
 }
+const paintedManifest=readFileSync(new URL('../art-generation/ascent/world-preview-v2.jsonl',import.meta.url),'utf8').trim().split('\n').map(JSON.parse)
+for(const {out} of paintedManifest){
+  assert.equal(localArt(`world/${out.replace(/\.png$/,'.webp')}`).toString('ascii',8,12),'WEBP',out)
+}
+assert.deepEqual([0,1,4,33,96].map(id=>cardPurpose(card(id))),['pressure','shelter','setup','hybrid','hazard'])
+assert.match(face(19,0,null),/class="cost">X<\/span>/)
+assert.match(face(0,0,null,false,false,0),/class="cost reduced">0<\/span>/)
+assert.match(face(101,0,null),/data-upgraded/)
 const sample=face(1,0,null)
 for(const tier of ['基础','普通','罕见','稀有','传说','诅咒']){
   assert.equal(face(1,0,null,false,false,undefined,undefined,false,tier),sample.replace('tier-基础','tier-'+tier))

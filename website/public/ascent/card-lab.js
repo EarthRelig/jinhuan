@@ -13,6 +13,7 @@ for(const school of new Set(ids.map(id=>card(id).school)))option(schoolPicker,sc
 option(schoolPicker,'checks','含判定')
 const schoolLink=new URLSearchParams(location.search).get('school')
 if([...schoolPicker.options].some(item=>item.value===schoolLink))schoolPicker.value=schoolLink
+get('gallery-query').value=new URLSearchParams(location.search).get('q')||''
 picker.value=1
 
 function attach(host){
@@ -26,6 +27,8 @@ function attach(host){
   return content
 }
 const gallery=attach(get('gallery'))
+const samples=attach(get('purpose-compare'))
+samples.innerHTML=`<div class="cards art-grid">${[0,1,4,33,96].map(id=>face(id,0,null)).join('')}</div>`
 const compare=frames.map(tier=>{
   const column=document.createElement('article')
   const slot=document.createElement('div')

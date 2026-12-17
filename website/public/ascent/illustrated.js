@@ -5,8 +5,9 @@ import {hasBranches,mapTrails} from './routes.js'
 import {baseId} from './expansion.js'
 import {generatedArtIds,artRevision} from './generated-art.js'
 
-export function heroArt(role){
-  return new URL(`./illustrations/hero-${role}.svg`,import.meta.url).href
+import {worldArt,arenaArt} from './world-art.js'
+export function heroArt(role,artPreview){
+  return artPreview?worldArt(role):new URL(`./illustrations/hero-${role}.svg`,import.meta.url).href
 }
 const dealerArt=new URL('./illustrations/dealer.svg',import.meta.url).href
 
@@ -37,12 +38,12 @@ function emblem(key,cls=''){
 }
 
 const generatedArt=new Set(generatedArtIds)
-export function cardIllustration(id){
+export function cardIllustration(id,purpose){
   const base=baseId(id)
   if(generatedArt.has(base)){
     const url=new URL(`./painted/${base}-gpt.webp`,import.meta.url)
     url.searchParams.set('v',artRevision)
-    return `<span class="engraving painted-card" aria-hidden="true"><img src="${url.href}" width="640" height="404" alt="" draggable="false" decoding="async" loading="lazy"></span>`
+    return `<span class="engraving painted-card${purpose?' purpose-window window-'+purpose:''}" aria-hidden="true"><img src="${url.href}" width="640" height="404" alt="" draggable="false" decoding="async" loading="lazy"></span>`
   }
   return ''
 }
@@ -72,11 +73,12 @@ function scrollMargins(){
   </svg>`
 }
 
-export function routeSheet(run){
+export function routeSheet(run,artPreview){
   const area=chapter(run.floor),start=area*10,floors=mapTrails(run)
   const branched=hasBranches(run)
   const boss=floors.at(-1).nodes[0].room
   const height=floors.length*rowHeight
+  const icon=kind=>artPreview?`<img class="painted-map-icon" src="${worldArt('icon-'+kind)}" alt="" width="28" height="28">`:emblem(roomGlyph[kind])
   const curves=floors.flatMap(({nodes,edges},i)=>{
     const y=height-(i+.5)*rowHeight
     if(branched)return edges.map(edge=>
@@ -89,8 +91,8 @@ export function routeSheet(run){
   }).join('')
   return `<section class="ink-map" aria-label="${chapters[area]}路线图">
     <header class="ink-heading"><div><small>第 ${area+1} 章 · ${start+1}–${start+floors.length} 层</small><b>${chapters[area]}</b></div>
-      <span class="ink-boss-name">${emblem('crown')}${roomName(boss)}</span></header>
-    <div class="ink-scroll"><div class="ink-page">${scrollMargins()}<div class="ink-network" style="--row-height:${rowHeight}px">
+      <span class="ink-boss-name">${icon('boss')}${roomName(boss)}</span></header>
+    <div class="ink-scroll"><div class="ink-page">${artPreview?'':scrollMargins()}<div class="ink-network" style="--row-height:${rowHeight}px">
       <svg class="ink-route" viewBox="0 0 100 ${height}" preserveAspectRatio="none" aria-hidden="true">${curves}</svg>
       ${floors.map(({floor,nodes},row)=>`<div class="ink-row${floor===run.floor?' current':''}${row===floors.length-1?' summit':''}" data-floor="${floor}">
         <span class="ink-floor"${floor===run.floor?' aria-current="step"':''}>${floor}F</span>
@@ -98,15 +100,14 @@ export function routeSheet(run){
           const kind=room.kind
           const name=room.trial?'封印试炼':mapNames[kind]||'险境'
           const label=`${floor} 层 · ${roomName(room)}${room.trial?' · 封印试炼':''}${state==='blocked'?' · 不可达':state==='visited'?' · 已走':''}`
-          const icon=emblem(roomGlyph[kind]||'question')
           const attrs=`class="ink-node kind-${kind}${room.trial?' seal':''}" data-kind="${mapNames[kind]?kind:'event'}" data-node-state="${state}" data-branches="${options.join(' ')}" style="--x:${x}%;--dy:${dy}px" title="${label}"`
-          const body=`${icon}<span class="ink-node-label" aria-hidden="true">${name}</span>`
+          const body=`${icon(mapNames[kind]?kind:'event')}<span class="ink-node-label" aria-hidden="true">${name}</span>`
           return state==='available'?`<button type="button" ${attrs} data-act="enter" data-i="${index}" aria-label="进入${label}">${body}</button>`:
             `<span ${attrs} role="img" aria-label="${label}">${body}</span>`
         }).join('')}</div>`).reverse().join('')}
     </div></div></div>
     <footer class="ink-legend">
-      ${Object.entries(mapNames).map(([kind,name])=>`<button type="button" data-act="mapKind" data-kind="${kind}" class="kind-${kind}" aria-pressed="false">${emblem(roomGlyph[kind])}${name}</button>`).join('')}
+      ${Object.entries(mapNames).map(([kind,name])=>`<button type="button" data-act="mapKind" data-kind="${kind}" class="kind-${kind}" aria-pressed="false">${icon(kind)}${name}</button>`).join('')}
       ${branched?'<span class="ink-key"><i></i>已走路线</span>':'<small class="ink-legacy">旧路线 · 每层任选</small>'}
     </footer>
   </section>`
@@ -161,8 +162,12 @@ function arenaLandscape(floor){
 }
 
 const masks=['shield','sword','wheel','bag','dice','question','lamp','bolt','heart','curse','hand','scroll']
-function enemyFigure(run){
+function enemyFigure(run,artPreview){
   const {room,fight}=run
+  if(artPreview){
+    const figure=[12,13].includes(fight.id)?'dealer':room.kind==='boss'?'enemy-keeper':room.kind==='elite'?'enemy-elite':'enemy-street'
+    return `<img class="arena-portrait opponent" src="${worldArt(figure)}" alt="" width="512" height="576" draggable="false">`
+  }
   if(fight.id===12||fight.id===13)return `<img class="arena-portrait dealer" src="${dealerArt}" alt="" width="320" height="330" draggable="false">`
   const keeper=keeperOf(room)
   const seed=keeper?.id??fight.id
@@ -183,15 +188,17 @@ function enemyFigure(run){
     </g><svg x="109" y="109" width="59" height="61" viewBox="0 0 64 64"><path d="M32 4l27 27-26 28L6 32Z" fill="#362b42" stroke="${highlight}" stroke-width="2"/><path d="${glyphs[crest]}" fill="none" stroke="${highlight}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </svg>`
 }
-export function battleStage(run){
+export function battleStage(run,artPreview,backdrop=chapter(run.floor)){
   const job=roleOf(run),br=floorThemes[run.floor-1],name=roomName(run.room)
-  const scene=arenaLandscape(run.floor)
-  return `<figure class="ascent-arena" data-chapter="${chapter(run.floor)}" data-theme="${br?.[2]||'arch'}" aria-label="第 ${run.floor} 层 · ${scene.name}">
+  const scene=artPreview?
+    {name:chapters[backdrop],art:`<img class="arena-landscape" src="${worldArt(arenaArt[backdrop])}" alt="" width="1440" height="960" draggable="false">`}:
+    arenaLandscape(run.floor)
+  return `<figure class="ascent-arena" data-chapter="${backdrop}" data-theme="${br?.[2]||'arch'}"${artPreview?' data-painted-world':''} aria-label="第 ${run.floor} 层 · ${scene.name}">
     ${scene.art}<figcaption>${scene.name}</figcaption>
-    <div class="arena-unit hero"><img class="arena-portrait" src="${heroArt(job.id)}" alt="" width="320" height="330" draggable="false">
+    <div class="arena-unit hero"><img class="arena-portrait" src="${heroArt(job.id,artPreview)}" alt="" width="512" height="576" draggable="false">
       <button type="button" class="arena-confirm-target" data-confirm-target="hero" aria-label="对自己出牌" hidden>确认出牌</button></div>
-    <div class="arena-unit enemy">${enemyFigure(run)}
+    <div class="arena-unit enemy">${enemyFigure(run,artPreview)}
       <button type="button" class="arena-confirm-target" data-confirm-target="enemy" aria-label="对敌人出牌" hidden>确认出牌</button></div>
-    ${battleHud(run,name)}
+    ${battleHud(run,name,artPreview)}
   </figure>`
 }

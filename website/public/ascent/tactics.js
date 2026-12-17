@@ -23,13 +23,20 @@ export function cardJobsOf(c){
   const text=c.template
   const pressure=/造成[^。]*(?:伤害|点伤|等量伤)|施加[^。]*中毒|使中毒层数翻倍/.test(text)||
     ['poison','collect','default','interest'].includes(c.type)
-  const shelter=/获得[^。]*(?:护甲|点甲)|恢复[^。]*生命|攻击减半|跳过敌人|施加[^。]*虚弱/.test(text)||
+  const shelter=/获得[^。]*(?:护甲|点甲|\d\s*甲)|恢复[^。]*生命|攻击减半|跳过敌人|施加[^。]*虚弱/.test(text)||
     ['weak','stun','mute','retain','bastion','bandage'].includes(c.type)
   const setup=/抽[^。]*张|获得[^。]*(?:能量|筹码|必胜|力量|灵魂|血怒)|降低[^。]*费用|伤害翻倍|能量加|藏入|袖中|注入|借款|召唤|易伤/.test(text)||
     c.tag==='能力'||['fix','lucky','debt','double','power','reserve','cycle','draw','quickDraw','reduce','stash','reorder','retain'].includes(c.type)
   return cardJobs.filter((_,i)=>[pressure,shelter,setup||!pressure&&!shelter][i])
 }
 
+export const purposeNames={pressure:'进攻',shelter:'防守',setup:'运转',hybrid:'攻守',hazard:'负面'}
+export function cardPurpose(c){
+  if(c.penalty||c.pollution)return 'hazard'
+  const jobs=cardJobsOf(c)
+  if(jobs[0].key==='pressure'&&jobs.some(job=>job.key==='shelter'))return 'hybrid'
+  return jobs[0].key
+}
 export function deckJobs(ids){
   const counts=Object.fromEntries(cardJobs.map(({key})=>[key,0]))
   for(const id of ids)for(const {key} of cardJobsOf(card(id)))counts[key]++

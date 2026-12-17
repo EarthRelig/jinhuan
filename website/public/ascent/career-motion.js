@@ -20,7 +20,17 @@ const motion={
   sleeve:[{rotate:'28deg',translate:'-18px 9px'},{rotate:'-14deg',translate:'4px -6px',offset:.57},{rotate:'0deg',translate:'0 0'}],
   soul:[{translate:'0 18px',scale:.48},{translate:'0 -14px',scale:1.17,offset:.65},{translate:'0 -4px',scale:1}],
 }
-export const careerMotion=kind=>motion[kind]
+const paintedMotion={
+  guard:[{scale:'1 .52',translate:'0 -22px'},{scale:'1.1 1.08',translate:'0 5px',offset:.48},{scale:1,translate:'0 0'}],
+  parry:[{rotate:'-42deg',translate:'-26px 9px'},{rotate:'17deg',translate:'9px -6px',offset:.42},{rotate:'9deg',translate:'17px -10px'}],
+  break:[{scale:.67,translate:'-26px 5px'},{scale:1.21,translate:'16px -5px',offset:.45},{scale:.99,translate:'29px -7px'}],
+  ingredient:[{scale:.63,translate:'0 -24px'},{scale:1.04,translate:'0 2px',offset:.57},{scale:.89,translate:'0 9px'}],
+  redeem:[{rotate:'-18deg',scale:.64},{rotate:'8deg',scale:1.2,offset:.46},{rotate:'14deg',scale:.76,translate:'15px -7px'}],
+  stash:[{rotate:'-17deg',translate:'22px -7px'},{rotate:'6deg',translate:'-3px 0',offset:.47},{rotate:'17deg',translate:'-11px 6px',scale:.71}],
+  retrieve:[{rotate:'12deg',translate:'-17px 12px',scale:.58},{rotate:'-14deg',translate:'10px -9px',scale:1.17,offset:.53},{rotate:'-9deg',translate:'23px -15px'}],
+  bury:[{scale:1.08,translate:'0 -12px'},{scale:.98,translate:'0 2px',offset:.53},{scale:.6,translate:'0 22px'}],
+}
+export const careerMotion=(kind,variant)=>paintedMotion[variant]||motion[kind]
 
 const pose=(x,y,angle,sx=1,sy=1)=>`translate3d(${x}%,${y}%,0) rotate(${angle}deg) scale(${sx},${sy})`
 const actorMoves={

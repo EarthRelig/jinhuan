@@ -21,3 +21,20 @@ select,input[type=search]{font:inherit;color:inherit;background:#292733;border:1
 #gallery-count{margin:5px 0 9px}
 @media(max-width:960px){.compare{grid-template-columns:repeat(3,minmax(0,1fr));max-width:660px}}
 @media(max-width:600px){.controls h2{flex:1 0 100%}.compare{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.compare.art-samples{display:block;max-width:none}
+.world-cover{position:relative;display:grid;grid-template-columns:1fr 1fr;align-items:center;min-height:200px;isolation:isolate;overflow:hidden;padding:16px 24px;gap:12px;border:1px solid #ae8b64;border-radius:9px}
+.world-cover-scene{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:left 55%}
+.world-cover::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#191a29ea 69%);z-index:-1}
+.world-cover-tarot{display:block;width:min(100%,360px);max-height:230px;object-fit:contain;filter:drop-shadow(0 4px 12px #111018);justify-self:center}
+.world-cover h2{font-size:23px}.world-cover p{margin:6px 0 7px;color:#efe6d8}
+.world-cover a,.world-tile a{color:#ffd99e;text-underline-offset:3px}
+.lab-note{color:#d6c7af;margin:4px 0 10px;font-size:13px}
+.world-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:9px;margin-top:10px}
+.scene-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.world-tile{min-width:0;overflow:hidden;margin:0;border:1px solid #8b7555;border-radius:7px;background:#1d2230}
+.world-tile>img{width:100%;height:auto;aspect-ratio:5/4;object-fit:contain;display:block;padding:5px}
+.roster-grid .world-tile>img{aspect-ratio:4/5;object-position:center bottom;background:#263141 url('./world/role-stage.webp') center/cover}
+.scene-grid .world-tile>img{aspect-ratio:2;object-fit:cover;padding:0}
+.world-tile>div{padding:5px 8px 8px}.world-tile h3{font-size:15px;margin:0}.world-tile p,.world-tile a{font-size:12px}
+.world-tile a+a{margin-left:8px}.world-tile button{margin-top:4px;border:1px solid #9d835f;border-radius:4px;color:#ffdeb1;background:#322837;padding:3px 7px;cursor:pointer}
+@media(max-width:520px){.world-cover{min-height:155px;padding:9px;gap:6px}.world-cover h2{font-size:16px}.world-cover p,.world-cover a{font-size:12px}.roster-grid,.effects-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -2,8 +2,10 @@ import {battleState} from './combat-events.js'
 import {card,intent,roleOf} from './game.js'
 import {materials,spirits,stanceNames} from './careers.js'
 import {actorMotion,careerGlyph,careerMotion} from './career-motion.js'
+import {worldArt} from './world-art.js'
 
 const companionNames=[...spirits,'纸鸦']
+const paintedCompanions=['follower-bone','follower-ghost','follower-clay','follower-raven']
 const companionArt=[
   '<path d="M11 29Q8 16 17 11 26 6 33 17l1 12-7 5v7l-8-3-2 3v-8ZM16 23l6-2-1 6-4 1m10-7 4 3-4 4m-4 3h3" fill="#ece0bb"/><path d="M16 38l-5 7m17-6 8 7m-16-6-1 9m7-8 3 9"/>',
   '<path d="M6 41q8-6 8-21Q16 9 25 11 36 11 37 25l7 16-10-6-7 9-6-9-7 7Z" fill="#bcb9eb"/><path d="M17 22l4 3 1-4m11 0-2 5-3-3m-5 9 5-1"/>',
@@ -25,9 +27,11 @@ function combatant(side,name,hp,max,armor,conditions){
     <div class="battle-gauge${armor?' has-armor':''}" role="meter" aria-label="${safe(name)}生命" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${hp}"><i style="--life:${ratio(hp,max)}"></i><span data-life>${hp} / ${max}</span></div>
     <div class="battle-conditions" data-conditions>${conditions}</div></div>`
 }
-function companion({kind,life},i){
+function companion({kind,life},i,painted){
+  const art=painted?`<img src="${worldArt(paintedCompanions[kind])}" alt="" width="48" height="54" draggable="false">`:
+    `<svg viewBox="0 0 48 56" aria-hidden="true" fill="none" stroke="#251e28" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">${companionArt[kind]}</svg>`
   return `<span class="battle-follower" data-follower="${i}" data-spirit="${kind}" title="${companionNames[kind]} · 剩余 ${life} 次行动">
-    <svg viewBox="0 0 48 56" aria-hidden="true" fill="none" stroke="#251e28" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">${companionArt[kind]}</svg><b>${companionNames[kind]}</b><em>${'●'.repeat(life)}${'○'.repeat(2-life)}</em></span>`
+    ${art}<b>${companionNames[kind]}</b><em>${'●'.repeat(life)}${'○'.repeat(2-life)}</em></span>`
 }
 function mechanism(run,state){
   switch(run.role){
@@ -44,14 +48,14 @@ function mechanism(run,state){
 function mechanismHtml(run,state){
   return mechanism(run,state).map(([label,value])=>`<span>${label} <b>${safe(value)}</b></span>`).join('')
 }
-export function battleHud(run,name){
+export function battleHud(run,name,painted){
   const state=battleState(run),job=roleOf(run)
   if(!state)return ''
   return `<div class="battle-hud">${combatant('hero',job.name,state.player,state.playerMax,state.block,statuses(state,'hero'))}
     <div class="battle-intent"><small>敌人意图</small><b>${safe(intent(run).text)}</b></div>
     ${combatant('enemy',name,state.enemy,state.enemyMax,state.armor,statuses(state,'enemy'))}</div>
     <div class="battle-mechanism" data-mechanism>${mechanismHtml(run,state)}</div>
-    <div class="battle-company" data-company>${state.army.map(companion).join('')}</div>
+    <div class="battle-company" data-company>${state.army.map((unit,i)=>companion(unit,i,painted)).join('')}</div>
     <div class="battle-ticker" role="status" aria-live="polite" data-ticker>第 ${state.turn} 回合</div>
     <div class="battle-overlay" aria-hidden="true"></div>`
 }
@@ -81,7 +85,7 @@ function renderState(stage,run,state){
     if(mechanism.innerHTML!==html)mechanism.innerHTML=html
   }
   if(company){
-    const html=state.army.map(companion).join('')
+    const html=state.army.map((unit,i)=>companion(unit,i,stage.hasAttribute('data-painted-world'))).join('')
     if(company.innerHTML!==html)company.innerHTML=html
   }
   const table=stage.closest('main')
@@ -177,11 +181,16 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
   function ward(side){
     void popup(`${side} ward-ring`,'',[{opacity:0,scale:.54},{opacity:1,scale:1,offset:.45},{opacity:0,scale:1.22}],255)
   }
-  function careerCue(kind,caption,side='hero'){
+  function careerCue(kind,caption,side='hero',variant=kind){
     const el=floatText(layer,`${side} career-cue`,caption)
     el.dataset.careerEffect=kind
-    el.insertAdjacentHTML('afterbegin',careerGlyph(kind))
-    void animate(el.querySelector('svg'),careerMotion(kind),360)
+    const painted=stage.hasAttribute('data-painted-world')
+    const sprite={stance:'guard',sleeve:'stash'}
+    const art=painted?`<img class="career-sprite" src="${worldArt('fx-'+(sprite[variant]||variant))}" alt="" width="144" height="125" draggable="false">`:careerGlyph(kind)
+    el.insertAdjacentHTML('afterbegin',art)
+    const image=el.firstElementChild
+    const frames=careerMotion(kind,painted?variant:undefined)
+    void animate(image,painted?[{...frames[0],opacity:0},{...frames[1],opacity:1},{...frames[2],opacity:.76}]:frames,360)
     return animate(el,[{opacity:0,scale:.58,translate:'-50% 12px'},{opacity:1,scale:1.05,translate:'-50% 0',offset:.35},
       {opacity:1,scale:1,translate:'-50% -5px',offset:.68},{opacity:0,scale:.97,translate:'-50% -15px'}],390,true)
   }
@@ -328,7 +337,7 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
         const ids=type==='draw'?state.hand.slice(-count):detail.ids||[detail.id]
         if(type==='discard'&&action==='end')for(const card of stage.closest('main').querySelectorAll('.battle-hand .card'))card.classList.add('in-flight')
         if(type==='stash'||type==='retrieve'){
-          void careerCue('sleeve',text)
+          void careerCue('sleeve',text,'hero',type)
           void moveHero(type,300)
         }
         await pileFlight(type,type==='shuffle'?3:count,ids);break
@@ -338,7 +347,7 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
         const label=companionNames[detail.kind]
         if(type==='expire'){
           ticker.textContent=`${label}离场 · 回收灵魂`
-          void careerCue('soul','回收灵魂')
+          void careerCue('soul','回收灵魂','hero',action==='bury'?'bury':'soul')
           void moveHero('expire',280)
           await animate(actor(),motions.expire,205);showDelta(state)
         }else{
@@ -360,7 +369,7 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
         ticker.textContent=type==='brew'?`蒸馏 · ${text}`:text
         showDelta(state);sound?.('magic')
         if(type!=='curse')void moveHero(type)
-        if(type==='brew'||type==='ingredient')await careerCue('brew',text,type==='brew'&&state.enemy<initial.enemy?'enemy':'hero')
+        if(type==='brew'||type==='ingredient')await careerCue('brew',text,type==='brew'&&state.enemy<initial.enemy?'enemy':'hero',type)
         else await careerCue('contract',text,type==='curse'?'hero':undefined)
         break
       }
@@ -400,13 +409,13 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
         }else if(action==='stance'){
           const stance=tape.end?.stance??initial.stance
           void moveHero('stance'+stance)
-          await careerCue('stance',stanceNames[stance])
+          await careerCue('stance',stanceNames[stance],'hero',['guard','parry','break'][stance])
         }else if(action==='burst'||action==='drain'){
           void moveHero(action==='drain'?'drain':'fury')
           await careerCue('fury',actions[action])
         }else if(action==='redeem'){
           void moveHero('redeem')
-          await careerCue('contract','赎契','enemy')
+          await careerCue('contract','赎契','enemy','redeem')
         }
         else if(['bet','seal'].includes(action))await popup('magic',actions[action],undefined,155)
       }

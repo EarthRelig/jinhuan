@@ -807,3 +807,50 @@ article:has(.last-bet){background:linear-gradient(150deg,#401b1c,#141519 65%)}
   .battle-turn-controls .battle-forecast{font-size:10px}
   .deck-readout{gap:4px 7px;font-size:11px}
 }
+
+/* Leave the scroll its own width. Route cards sit below the map, like notes on the desk. */
+.illustrated-route{display:flex;flex-direction:column;gap:18px}
+.illustrated-route>.ink-map,.illustrated-route>.route-choices{width:100%}
+.route-choices .choices{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.ink-scroll{max-height:min(680px,70dvh)}
+.ink-page{padding:22px clamp(35px,8vw,108px) 22px;background:
+  radial-gradient(ellipse at 24% 30%,#f4e1b9aa,transparent 45%),
+  radial-gradient(ellipse at 73% 72%,#fff0c640,transparent 45%),linear-gradient(101deg,#d1aa78,#eedaad 15%,#e8cda0 84%,#c7a176)}
+.ink-page::before,.ink-page::after{width:18px;opacity:.55}
+.ink-margins{position:absolute;inset:0;width:100%;height:100%;color:#7d492d;opacity:.35;pointer-events:none}
+.ink-floor{left:-20px;opacity:.63}
+.ink-row.current .ink-floor{opacity:1}
+.ink-route path{stroke:#62432a;stroke-width:2.45;stroke-dasharray:3.1px 6px}
+.ink-route path.taken{stroke:#93382f;stroke-width:2.9}
+.ink-route path.active,.ink-route path.is-highlighted{stroke:#93382f;stroke-width:2.9;stroke-dasharray:3.1px 5px}
+.ink-route path.blocked{opacity:.55}
+.ink-map.is-tracing .ink-route path:not(.taken,.blocked,.is-highlighted){opacity:.42}
+.ink-node{background:radial-gradient(ellipse,#eed5a7 0 34%,#eed5a7 50%,transparent 64%);padding:7px}
+.ink-node svg{stroke-width:3;transform:rotate(-5deg)}
+.ink-row:nth-of-type(3n) .ink-node svg{transform:rotate(6deg)}
+.ink-row.summit .ink-node svg{transform:rotate(-3deg);filter:drop-shadow(0 3px 1px #a16c4c53)}
+.ink-node[data-node-state="blocked"]{opacity:.62}
+.ink-legacy{color:#6d492f;font:600 11px/1.4 system-ui}
+@media(max-width:700px){
+  .ink-page{padding-inline:27px 24px}
+  .ink-margins{opacity:.23}
+  .ink-scroll{max-height:min(490px,61dvh)}
+  .route-choices .choices{gap:8px}
+}
+
+/* The same frame holds the actors, cards, piles and turn button. */
+.battle-board{position:relative;isolation:isolate;border:1px solid #b49462;border-radius:13px;box-shadow:inset 0 0 0 2px #e0ad7020,0 10px 24px #0c091bb0;
+  background:linear-gradient(180deg,#262331 0,#322731 61%,#281e2e 83%,#251e2a 100%)}
+.battle-board .ascent-arena{border:0;margin:0;border-radius:12px 12px 0 0;box-shadow:none;background:transparent;overflow:visible}
+.battle-board .arena-landscape{height:calc(100% + 62px);border-radius:12px 12px 0 0}
+.battle-board .ascent-arena::after{content:"";position:absolute;left:0;right:0;bottom:-62px;height:92px;z-index:-1;
+  background:linear-gradient(transparent,#322731);pointer-events:none}
+.battle-board .battle-ticker{background:#251b2b9c;border-color:#b1926638}
+.battle-board .battle-table{position:relative;z-index:1;border:0;border-radius:0 0 12px 12px;background:transparent;box-shadow:none;padding-inline:9px}
+.battle-board .battle-hand .cards{margin-top:2px}
+.battle-board .hand-tip{margin-top:4px}
+.battle-board .battle-table-bar{border-color:#b1926638;padding-block:5px 8px}
+.battle-board .battle-prompt{padding:10px 12px 14px}
+.battle-board .battle-prompt .title{margin:0 0 9px}
+.battle-layout .battle-details{margin-top:5px}
+@media(max-width:540px){.battle-board .battle-table{padding-inline:1px}.battle-board .ascent-arena{height:234px}}

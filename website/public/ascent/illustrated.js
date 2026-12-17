@@ -66,12 +66,27 @@ export function cardIllustration(card,id,kind){
 
 const roomGlyph={fight:'sword',elite:'skull',boss:'crown',rest:'fire',shop:'bag',thief:'hand',event:'question'}
 const mapNames={fight:'战斗',elite:'精英',boss:'关主',rest:'篝火',shop:'夜市',event:'奇遇',thief:'窃贼'}
-const rowHeight=63
+const rowHeight=96
 
-function trailPath({from,to,fromY,toY},y){
-  const a=y+fromY,b=y-rowHeight+toY
-  const bend=from===to?1.3:Math.sign(to-from)*2
-  return `M${from} ${a} C${from+bend} ${a-24} ${to-bend} ${b+24} ${to} ${b}`
+function trailPath(from,a,to,b){
+  const bend=from===to?2.5:Math.sign(to-from)*2.5
+  const pull=(a-b)*.36
+  return `M${from} ${a} C${from+bend} ${a-pull} ${to-bend} ${b+pull} ${to} ${b}`
+}
+function scrollMargins(){
+  return `<svg class="ink-margins" viewBox="0 0 500 1000" preserveAspectRatio="none" aria-hidden="true">
+    <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 180q18-30 39-23t39-12 M4 189q24-26 47-20t31-11 M7 200q24-20 50-18t31-8
+        M500 249q-20-26-44-21t-40-14m84 53q-29-27-54-22t-35-15m89 51q-30-21-53-17t-41-19
+        M3 530q34-18 48-55 6-15 21-23m-69 89q46-18 57-52m-55 63q37-12 58-43
+        M497 633q-25-37-49-30t-26-17m72 61q-29-33-52-28m49 41q-24-24-49-22
+        M3 836q30-2 60-30m-60 44q39-1 74-37m-74 51q44 0 85-39
+        M497 888q-43 5-60-10m60 25q-40 5-71-11m71 28q-50 8-83-14"/>
+      <path d="M24 267l8-15 7 12 9-19 15 22m-32-6 6 7m10-15 6 11
+        M456 410l9-17 6 15 11-24 12 28m-26-8 8 7"/>
+      <path d="M24 697v38m-16-19h34m-18-22 5 19-5 22-5-22Z M457 54v37m-15-19h31m-16-17 5 15-5 19-5-19Z"/>
+    </g>
+  </svg>`
 }
 
 export function routeSheet(run){
@@ -79,13 +94,20 @@ export function routeSheet(run){
   const branched=hasBranches(run)
   const boss=floors.at(-1).nodes[0].room
   const height=floors.length*rowHeight
-  const curves=floors.flatMap(({edges},i)=>edges.map(edge=>
-    `<path class="${edge.state}" data-branches="${edge.options.join(' ')}" d="${trailPath(edge,height-(i+.5)*rowHeight)}"/>`
-  )).join('')
+  const curves=floors.flatMap(({nodes,edges},i)=>{
+    const y=height-(i+.5)*rowHeight
+    if(branched)return edges.map(edge=>
+      `<path class="${edge.state}" data-branches="${edge.options.join(' ')}" d="${trailPath(edge.from,y+edge.fromY,edge.to,y-rowHeight+edge.toY)}"/>`)
+    const targets=floors[i+1]?.nodes
+    if(!targets)return []
+    const mid=y-rowHeight/2
+    return [...nodes.map(node=>trailPath(node.x,y+node.dy,50,mid)),...targets.map(node=>trailPath(50,mid,node.x,y-rowHeight+node.dy))]
+      .map(path=>`<path class="open" d="${path}"/>`)
+  }).join('')
   return `<section class="ink-map" aria-label="${chapters[area]}路线图">
     <header class="ink-heading"><div><small>第 ${area+1} 章 · ${start+1}–${start+floors.length} 层</small><b>${chapters[area]}</b></div>
       <span class="ink-boss-name">${emblem('crown')}${roomName(boss)}</span></header>
-    <div class="ink-scroll"><div class="ink-page"><div class="ink-network" style="--row-height:${rowHeight}px">
+    <div class="ink-scroll"><div class="ink-page">${scrollMargins()}<div class="ink-network" style="--row-height:${rowHeight}px">
       <svg class="ink-route" viewBox="0 0 100 ${height}" preserveAspectRatio="none" aria-hidden="true">${curves}</svg>
       ${floors.map(({floor,nodes},row)=>`<div class="ink-row${floor===run.floor?' current':''}${row===floors.length-1?' summit':''}" data-floor="${floor}">
         <span class="ink-floor"${floor===run.floor?' aria-current="step"':''}>${floor}F</span>
@@ -102,7 +124,7 @@ export function routeSheet(run){
     </div></div></div>
     <footer class="ink-legend">
       ${Object.entries(mapNames).map(([kind,name])=>`<button type="button" data-act="mapKind" data-kind="${kind}" class="kind-${kind}" aria-pressed="false">${emblem(roomGlyph[kind])}${name}</button>`).join('')}
-      ${branched?'<span class="ink-key"><i></i>已走路线</span>':''}
+      ${branched?'<span class="ink-key"><i></i>已走路线</span>':'<small class="ink-legacy">旧路线 · 每层任选</small>'}
     </footer>
   </section>`
 }

@@ -224,9 +224,9 @@ function battleSupplies(s){
   </section>`
 }
 function battle(s,illustrated){
-  const stage=illustrated?battleSupplies(s)+battleStage(s):''
-  if(s.fight.bet)return stage+title('庄家邀约','押一把？','五成赢 2 能量，失败扣 6 生命。当前金币 '+s.cash+'，生命 '+s.hp)+button('bet','接受')+button('bet','拒绝 · 敌人 +8 甲',1)+button('bet','支付 15 金币',2,'',s.cash<15)
-  if(s.fight.pledge?.length)return stage+title('终局庄家','收债','选一件遗物，暂时封印两个回合。')+s.fight.pledge.map((id,i)=>button('seal',relics[id][0]+' · '+relics[id][1],i,'choice')).join('')
+  const board=content=>illustrated?`${battleSupplies(s)}<section class="battle-board" aria-label="战斗桌面">${battleStage(s)}${content}</section>`:content
+  if(s.fight.bet)return board('<div class="battle-prompt">'+title('庄家邀约','押一把？','五成赢 2 能量，失败扣 6 生命。当前金币 '+s.cash+'，生命 '+s.hp)+button('bet','接受')+button('bet','拒绝 · 敌人 +8 甲',1)+button('bet','支付 15 金币',2,'',s.cash<15)+'</div>')
+  if(s.fight.pledge?.length)return board('<div class="battle-prompt">'+title('终局庄家','收债','选一件遗物，暂时封印两个回合。')+s.fight.pledge.map((id,i)=>button('seal',relics[id][0]+' · '+relics[id][1],i,'choice')).join('')+'</div>')
   const f=s.fight,{action,damage,victory,lost,revived}=endPreview(s)
   const forecast=victory?'结束回合即可赢得战斗':lost?'若现在结束，本局将落败':revived?'若现在结束，将触发保命效果':damage?'若现在结束，将损失 '+damage+' 点生命':'本回合预计不会受伤'
   const curses=f.haunts.map(card)
@@ -267,7 +267,7 @@ function battle(s,illustrated){
     return `<details class="battle-stack"><summary class="battle-pile" data-pile="${kind}"><i></i>${label} <b data-battle-count="${kind}">${ids.length}</b></summary>
       <ul aria-label="${label}堆">${peek}${list.join('')||'<li>空</li>'}</ul></details>`
   }
-  return `${stage}<section class="battle-table" aria-label="出牌区">
+  return board(`<section class="battle-table" aria-label="出牌区">
     <p class="hand-tip"><span>拖到战场或点击出牌</span><span>点牌出牌，长按查看效果</span></p>
     <div class="battle-hand" tabindex="0" aria-label="手牌，可横向滚动">${hand}</div>
     <div class="battle-table-bar">${pile('draw','抽牌',f.pile)}
@@ -275,8 +275,7 @@ function battle(s,illustrated){
     ${pile('discard','弃牌',f.discard)}
     <span class="battle-turn-controls"><small class="battle-forecast${damage?' warns':''}">${forecast}</small>${button('end','结束回合',0,playableNow?'battle-end':'battle-end ready')}</span>
     </div>
-    <div class="battle-details">${challengeInfo(s)}${effects(s,false)}${effects(s,true)}${info}</div>
-  </section>`
+  </section>`)+`<div class="battle-details">${challengeInfo(s)}${effects(s,false)}${effects(s,true)}${info}</div>`
 }
 function merchandise({kind,id}){
   if(kind==='card')return face(id)

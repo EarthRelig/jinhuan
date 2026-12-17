@@ -116,8 +116,9 @@ export function chapterMap(run){
     const selected=run.routeVisits?.[floor-1]
     const nodes=rooms.map((room,index)=>{
       const x=room.lane??(rooms.length===1?50:19+68*index/(rooms.length-1))
-      const offset=rooms.length===1?0:(hash(run.initialSeed,floor,313+index)%9-4)/2+(hash(run.initialSeed,floor,349)%5-2)
-      const dy=rooms.length===1?0:hash(run.initialSeed,floor,337+index)%9-4+(x<50?-4:4)
+      const swing=rooms.length===2?9:rooms.length===3?4:2
+      const offset=rooms.length===1?0:hash(run.initialSeed,floor,313+index)%(swing*2+1)-swing+hash(run.initialSeed,floor,349)%11-5
+      const dy=rooms.length===1?0:hash(run.initialSeed,floor,337+index)%25-12+(x<50?-4:4)
       return {room,index,x:x+offset,dy,
         state:floor<run.floor?(selected===index?'visited':selected==null?'past':'blocked'):
           available.has(index)?(floor===run.floor?'available':'future'):'blocked'}

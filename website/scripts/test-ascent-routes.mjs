@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {act,create,restore} from '../public/ascent/game.js'
+import {routeSheet} from '../public/ascent/illustrated.js'
 import {availableRooms,branchHighlights,branchLoad,chapterMap,enterRoute,mapTrails,roomLinks,routeVersion} from '../public/ascent/routes.js'
 
 const editions=new Set()
@@ -98,6 +99,8 @@ assert.ok(editions.size>30)
   const old=create(52,'gambler',0,0,false,1)
   const copy=restore(JSON.parse(JSON.stringify(old)))
   assert.equal(copy.mapVersion,undefined)
+  assert.match(routeSheet(copy),/<path class="open" d="M/)
+  assert.match(routeSheet(copy),/旧路线 · 每层任选/)
   copy.floor=2
   assert.equal(availableRooms(copy).length,copy.route[1].length)
   const previous=create(52,'gambler',0,0,false,2)

@@ -14,6 +14,8 @@ import {captureBattle} from './combat-events.js'
 import {playBattlePresentation,presentationLabels} from './battle-view.js'
 import {bindBattleHand,syncHandFold} from './battle-hand.js'
 import {gameWindow} from '../game-window.js'
+
+const battleFocusQuery='(max-width: 720px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse)'
 export function openAscent(doc,uid,onPlaying,challenge) {
   gameWindow(doc,'ascent','草饲高塔',onPlaying,(dialog,minimize)=>{
     dialog.style.cssText='box-sizing:border-box;width:96vw;height:96dvh;max-width:100vw;max-height:100dvh;border:1px solid #697b75;padding:0;background:#36434a;color:#edece1;box-shadow:0 0 0 100vmax #000b'
@@ -22,7 +24,16 @@ export function openAscent(doc,uid,onPlaying,challenge) {
     dialog.append(host)
     const close=()=>dialog.close()
     close.minimize=minimize
-    return mount(host,uid,close,onPlaying,challenge,{artPreview:true,edition:productionEdition})
+    const onBattleFocus=active=>{
+      dialog.style.width=active?'100vw':'96vw'
+      dialog.style.height=active?'100dvh':'96dvh'
+      dialog.style.margin=active?'0':''
+      dialog.style.borderWidth=active?'0':'1px'
+      dialog.style.overscrollBehavior=active?'contain':''
+      dialog.style.setProperty('--battle-window-bottom',active?'0px':'2dvh')
+      if(active)dialog.scrollTop=0
+    }
+    return mount(host,uid,close,onPlaying,challenge,{artPreview:true,edition:productionEdition,onBattleFocus})
   })
 }
 const kinds={thief:'奇遇',fight:'遭遇',elite:'精英',boss:'关主',shop:'商店',event:'奇遇',rest:'休息'}
@@ -461,7 +472,7 @@ function homePage(s,started,saved,close,illustrated,artPreview){
     </div>
   </section>`
 }
-export function mount(host,uid,close,onPlaying,challenge,{artPreview=false,demo,resume=false,edition=currentEdition()}={}) {
+export function mount(host,uid,close,onPlaying,challenge,{artPreview=false,demo,resume=false,edition=currentEdition(),onBattleFocus}={}) {
   const pixel=artPreview&&edition==='pixel',roses=artPreview&&edition==='roses'
   const root=host.attachShadow({mode:'open'})
   const doc=host.ownerDocument
@@ -478,6 +489,9 @@ export function mount(host,uid,close,onPlaying,challenge,{artPreview=false,demo,
       ink.rel='stylesheet';ink.href=(pixel?new URL('./pixel-preview.css',import.meta.url):new URL('./roses-preview.css',import.meta.url)).href
       visual.after(ink)
     }
+    const focusCss=doc.createElement('link')
+    focusCss.rel='stylesheet';focusCss.href=new URL('./battle-focus.css',import.meta.url).href
+    panel.before(focusCss)
   }
   const disposeHand=bindBattleHand(panel)
   const viewport=host.closest('dialog')||doc.scrollingElement
@@ -490,6 +504,54 @@ export function mount(host,uid,close,onPlaying,challenge,{artPreview=false,demo,
   let illustrated=true,fast=false,muted=true,disposed=false,sceneAnimation=null
   let audio=null
   const reduce=doc.defaultView.matchMedia('(prefers-reduced-motion: reduce)')
+  const narrowBattle=doc.defaultView.matchMedia(battleFocusQuery)
+  let battleMenu
+  function closeBattleMenu(){
+    if(!battleMenu)return
+    battleMenu.close()
+    battleMenu.remove()
+    battleMenu=null
+    panel.querySelector('.battle-menu-toggle')?.setAttribute('aria-expanded','false')
+  }
+  function syncBattleFocus(){
+    const active=artPreview&&narrowBattle.matches&&panel.classList.contains('in-battle')
+    if(host.hasAttribute('data-battle-focus')===active)return
+    host.toggleAttribute('data-battle-focus',active)
+    if(!active)closeBattleMenu()
+    onBattleFocus?.(active)
+  }
+  function openBattleMenu(opener){
+    if(battleMenu||!host.hasAttribute('data-battle-focus'))return
+    const sheet=doc.createElement('dialog')
+    sheet.className='combat-menu'
+    sheet.setAttribute('aria-label','战斗菜单')
+    sheet.innerHTML=`<div class="combat-menu-head"><h2>战斗菜单</h2><button type="button" data-act="combatMenuClose" autofocus>返回战斗</button></div>`
+    const nav=panel.querySelector(':scope > header nav')?.cloneNode(true)
+    if(nav){nav.setAttribute('aria-label','战斗选项');sheet.append(nav)}
+    const supplies=panel.querySelector('.battle-canvas > .battle-supplies')?.cloneNode(true)
+    if(supplies)sheet.append(supplies)
+    const warning=panel.querySelector(':scope > .status .warning')?.cloneNode(true)
+    if(warning)sheet.append(warning)
+    const notes=panel.querySelector('.battle-layout .battle-details')?.cloneNode(true)
+    const log=panel.querySelector('.battle-layout > aside')?.cloneNode(true)
+    if(notes||log){
+      const more=doc.createElement('details')
+      more.innerHTML='<summary>战斗详情与记录</summary>'
+      if(notes)more.append(notes)
+      if(log)more.append(log)
+      sheet.append(more)
+    }
+    sheet.addEventListener('close',()=>{
+      if(battleMenu!==sheet)return
+      sheet.remove();battleMenu=null
+      opener.setAttribute('aria-expanded','false')
+    })
+    battleMenu=sheet
+    panel.append(sheet)
+    opener.setAttribute('aria-expanded','true')
+    sheet.showModal()
+  }
+  narrowBattle.addEventListener('change',syncBattleFocus)
   try{
     illustrated=localStorage.getItem(displayKey)!=='text'
     fast=localStorage.getItem(displayKey+'.fast')==='1'
@@ -619,6 +681,7 @@ export function mount(host,uid,close,onPlaying,challenge,{artPreview=false,demo,
   function render(keepScroll=false){return withEdition(edition,()=>renderEdition(keepScroll))}
   function renderEdition(keepScroll){
     if(disposed||sceneAnimation)return
+    closeBattleMenu()
     const previousTop=keepScroll?viewport.scrollTop:0
     panel.style.minHeight=''
     panel.classList.remove('in-battle')
@@ -636,6 +699,7 @@ export function mount(host,uid,close,onPlaying,challenge,{artPreview=false,demo,
     onPlaying?.((!home||!!s.practice)&&!['won','lost'].includes(s.phase),snapshot)
     const deck=view==='deck',help=view==='help',role=roleOf(s)
     if(view==='roles'){
+      syncBattleFocus()
       panel.classList.remove('on-cover')
       panel.innerHTML=chooseRole(selected,started&&!['won','lost'].includes(s.phase)?s:null,home,illustrated,artPreview)
       const cleared=progress.best[selected.id]??-1
@@ -666,6 +730,7 @@ export function mount(host,uid,close,onPlaying,challenge,{artPreview=false,demo,
       return
     }
     if(home&&!s.practice){
+      syncBattleFocus()
       const body=view==='records'?records(progress,remote,!!onPlaying?.scores)+notice:view==='collection'?collection():help?rules:view==='codex'?codex(s):''
       panel.classList.toggle('on-cover',!body)
       panel.innerHTML=body?button('backView','← 返回主菜单')+modeButton(illustrated)+'<main class="menu-view">'+body+'</main>':homePage(s,started,saved,close,illustrated,artPreview)
@@ -678,6 +743,7 @@ export function mount(host,uid,close,onPlaying,challenge,{artPreview=false,demo,
     const showMap=illustrated&&s.phase==='route'&&!view
     const showBattle=illustrated&&s.phase==='battle'&&!view
     panel.classList.toggle('in-battle',showBattle)
+    syncBattleFocus()
     panel.innerHTML=`<header><div><small>52D MEME　 /　${illustrated?'动画版':'文字版'}</small><h1>草饲高塔 <em>${s.practice?'图鉴试战':chapters[chapter(s.floor)]}</em></h1></div>
       <nav>${button('deck','牌组 '+s.deck.length)}${button('help','规则')}${s.practice?button('return','结束试战'):button('codex','名录')+button('home','主菜单')}${modeButton(illustrated)}${illustrated?motionControls():''}${windowButtons(close)}</nav></header>
       <section class="status"><b class="gold">${s.daily?'每日 · ':''}升格 ${s.level||0}${s.inverse?' · 逆位':''}</b>${Number.isInteger(s.initialSeed)?`<span>种子 ${s.initialSeed}</span>`:''}<b>${role.name}${s.awake?' · '+s.awake:''}</b><b class="red">生命 ${s.hp} / ${s.max}</b>${goldLabel('金币 '+s.cash)}${s.practice?'试战 · 不存档':'<b>封印 '+s.seals+'/2</b>'}<span class="${saved?'':'warning'}">${s.practice?'':saved?'已保存至本机':'无法保存，退出会丢失进度'}</span></section>
@@ -773,6 +839,9 @@ export function mount(host,uid,close,onPlaying,challenge,{artPreview=false,demo,
     if(!b||b.disabled||disposed)return
     const a=b.dataset.act,old=s.phase,prior=view,wasHome=home
     if(sceneAnimation&&!['minimize','close','skipMotion'].includes(a))return
+    if(a==='combatMenu'){openBattleMenu(b);return}
+    if(battleMenu?.contains(b))closeBattleMenu()
+    if(a==='combatMenuClose')return
     if(a==='skipMotion'){sceneAnimation?.abort();return}
     if(a==='mapKind'){
       const map=b.closest('.ink-map'),active=b.getAttribute('aria-pressed')==='true'
@@ -902,6 +971,9 @@ export function mount(host,uid,close,onPlaying,challenge,{artPreview=false,demo,
   return ()=>{
     disposed=true
     viewport.style.overflowAnchor=priorAnchor
+    narrowBattle.removeEventListener('change',syncBattleFocus)
+    closeBattleMenu()
+    host.removeAttribute('data-battle-focus')
     clearTimeout(hold)
     disposeHand()
     sceneAnimation?.abort()

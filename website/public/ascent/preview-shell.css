@@ -1,0 +1,3 @@
+/* Only the standalone lab has an edition bar outside the mounted game. */
+body:has(> main[data-battle-focus]) > :is(#edition-picker,#edition-links){display:none!important}
+body:has(> main[data-battle-focus]){overscroll-behavior:contain}

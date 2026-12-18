@@ -207,7 +207,7 @@ export function battleStage(run,artPreview,backdrop=chapter(run.floor),surface){
       <button type="button" class="arena-confirm-target" data-confirm-target="enemy" aria-label="对敌人出牌" hidden>确认出牌</button></div>
     ${battleHud(run,name,artPreview)}`
   return surface?`<section class="ascent-arena battle-board battle-canvas" ${attrs}>
-    ${scene.art}${surface.supplies}
+    ${scene.art}<button type="button" class="battle-menu-toggle" data-act="combatMenu" aria-label="打开战斗菜单" aria-haspopup="dialog" aria-expanded="false">菜单</button>${surface.supplies}
     <div class="battle-zone"><p class="arena-title">${scene.name}</p>${actors}</div>
     ${surface.content}
   </section>`:`<figure class="ascent-arena" ${attrs}>${scene.art}<figcaption>${scene.name}</figcaption>${actors}</figure>`

@@ -43,7 +43,7 @@ gameBoard.get(path,async c=>{
   const {u,g}=await needMember(c,gid)
   await assertCurrentAccess(c,u.id,gid)
   // 轮盘取服务器上的真人席位和开局时的公开名，不显示观众、等待席、AI 或账号编号。
-  const [tables,players,feed,personal]=await db.batch([
+  const [tables,players,feed,personal,grants]=await db.batch([
     db.prepare(`SELECT host_name,guest_name,guest FROM abyss_roulette_live
       WHERE group_id=? AND status='playing' AND turn_deadline>unixepoch()
       ORDER BY created_at,id`).bind(gid),
@@ -62,7 +62,13 @@ gameBoard.get(path,async c=>{
       CASE WHEN system_kind IN ('roulette_open','roulette_join','roulette_result') THEN system_ref END AS table_id
       FROM chat_game_notices WHERE group_id=? AND created_at>=? AND created_at>unixepoch()-300
       ORDER BY id DESC LIMIT 16`).bind(gid,g.joined_at),
-    db.prepare('SELECT deadline FROM abyss_roulette_probation WHERE group_id=? AND user_id=?').bind(gid,u.id)
+    db.prepare('SELECT deadline FROM abyss_roulette_probation WHERE group_id=? AND user_id=?').bind(gid,u.id),
+    db.prepare(`SELECT u.id,u.username,coalesce(nullif(u.nick,''),u.name) AS name,r.expires_at,r.remaining
+      FROM abyss_roulette_grants r JOIN users u ON u.id=r.user_id
+      JOIN chat_members cm ON cm.group_id=r.group_id AND cm.user_id=r.user_id
+      WHERE r.group_id=? AND r.expires_at>unixepoch() AND u.disabled=0 AND u.kind='user'
+        AND NOT EXISTS(SELECT 1 FROM chat_bans b WHERE b.group_id=r.group_id AND b.user_id=r.user_id)
+      ORDER BY r.expires_at,u.id`).bind(gid)
   ])
   const playing=await Promise.all(players.results.map(async value=>{
     const row=value as {id:number;username:string;name:string|null;game:string;summary:string|null}
@@ -74,7 +80,9 @@ gameBoard.get(path,async c=>{
     playing.push({name:String(row.host_name),game:'恶魔轮盘'})
     if(row.guest!=null)playing.push({name:String(row.guest_name),game:'恶魔轮盘'})
   }
-  return c.json({playing,notices:feed.results,probationDeadline:(personal.results[0] as {deadline:number}|undefined)?.deadline??null},200,{'Cache-Control':'private, no-store'})
+  const exileGrants=await Promise.all((grants.results as {id:number;name:string|null;username:string;expires_at:number;remaining:number}[])
+    .map(async row=>({name:await publicChatName(db,gid,row),expires_at:row.expires_at,remaining:row.remaining})))
+  return c.json({playing,notices:feed.results,exileGrants,probationDeadline:(personal.results[0] as {deadline:number}|undefined)?.deadline??null},200,{'Cache-Control':'private, no-store'})
 })
 
 // @ts-expect-error 浏览器和服务端共用无依赖的棋盘生成器。

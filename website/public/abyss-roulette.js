@@ -50,9 +50,10 @@ export function mountRoulette(host,{h,api,onRemoval,groupId,tableId,groups,onLea
     h('p',null,'双方道具公开，可以在自己行动时连续使用。每次行动限时 60 秒，主动认输或超时按整局认输结算。'),
     h('p',null,'困难 52D 每阶段随机得知一发非首发弹药的类型。你只剩一点生命时，她会发动猎手本能，优先争取连击。单局以 2∶0 完胜可解锁专属结算。'),
     h('dl',null,tableItems.map(id=>h('div',null,h('dt',null,cards[id][0]),h('dd',null,cards[id][1])))),
-    h('p',null,'每次赢都解除原群的放逐禁言，五分钟保护从本次获胜重新计时。地狱连胜按不同对手计算，守门人也只算一位。落败或中断对局会断连胜。两场计入连胜的胜局相隔满两小时，从后一局重新起算。'),
+    h('p',null,'每场赢都解除原群的放逐禁言，五分钟保护从本次获胜重新计时。飞升只计算在地狱赢下的困难守门人整局，三回合两胜计一胜。落败、中断、开打其他对局或两胜相隔满一小时，连胜重新起算。'),
     h('p',null,'每场落败昵称追加(输掉了唧唧)；获胜追加(重振雄风)，连续两胜为(长枪依在)，三胜起为(屹立不倒)。每次结算刷新五分钟，到期自动恢复。昵称连胜包含重复对手与守门人，落败、中断或两小时未获胜后重新起算，与出狱奖励分别记录。'),
-    h('p',null,'出狱时，三胜鸣钟，四胜擂鼓，五胜通知原群所有在线成员，并获得十分钟直接放逐权。'))
+    h('p',null,'连胜困难守门人三场后飞升，界面自动切回原普通群，仍可返回地狱轮盘。初始获得五道狱印，有效期十分钟。每用一道可在原群免投票放逐一位群成员，追加十分钟禁言。无视保护，同一人可反复放逐。'),
+    h('p',null,'狱印有效期内，每再赢困难守门人一场就加一道，并在原群游戏动态播报。期间的胜利只增加狱印，截止时间照旧。到期后重新累计三连胜。'))
   host.replaceChildren(errorBox,controls,rules)
   setDisplay(display,false)
 
@@ -135,6 +136,11 @@ export function mountRoulette(host,{h,api,onRemoval,groupId,tableId,groups,onLea
         showLesson(0,true)
       } else if(view==='table') {
         onTableState?.(data)
+        if(data.hell&&data.status==='finished'&&data.seat===data.winner&&data.reward?.match_id===data.id&&data.reward.ascended) {
+          poll=false
+          await onLeave?.(data.reward)
+          return
+        }
         const {messages:feed,...board}=data
         const key=JSON.stringify(board)
         if(key!==pageKey) {
@@ -212,18 +218,17 @@ export function mountRoulette(host,{h,api,onRemoval,groupId,tableId,groups,onLea
   }
   function originPicker(data) {
     if(!data.hell||data.origin!=null) return null
-    const choices=groups().filter(g=>!g.abyss)
+    const choices=groups().filter(g=>!g.abyss&&!g.internal)
     if(!choices.length) return null
     const select=h('select',{class:'input','aria-label':'出狱返回群',onchange:()=>{sourceGroup=Number(select.value)||null}},
-      h('option',{value:''},'自行入场 · 无原群公告'),choices.map(g=>h('option',{value:g.id},g.name)))
+      h('option',{value:''},'自动选择已加入的普通群'),choices.map(g=>h('option',{value:g.id},g.name)))
     select.value=sourceGroup==null?'':String(sourceGroup)
     return h('label',{class:'roulette-origin'},'出狱返回群',select)
   }
   function victoryChoice(pass) {
     const choose=choice=>submit('/tables/'+pass.match_id+'/choice',{choice},choice==='leave'?onLeave:null,pass.match_group)
-    const tier=pass.streak>=5?'十殿易主':pass.streak>=4?'四关破阵':pass.streak>=3?'三响归钟':''
     return h('section',{class:'roulette-choice'},h('strong',null,'出狱选择'),
-      note('本次结算连胜 '+pass.streak+' 位不同对手。'+(tier&&pass.origin?'此时出狱将向原群宣告「'+tier+'」。':'')),
+      note('困难守门人连胜 '+Math.min(pass.streak,3)+' / 3。'+(pass.streak>=3?'需要一个有效的普通群才能飞升。':'继续留在地狱挑战困难守门人，可在三连胜后飞升。')),
       row(button('离开地狱',()=>choose('leave'),true),button('继续留在地狱',()=>choose('stay'))))
   }
   function create(mode) {
@@ -241,7 +246,7 @@ export function mountRoulette(host,{h,api,onRemoval,groupId,tableId,groups,onLea
     const toggle=h('input',{type:'checkbox',onchange:()=>{pact=toggle.checked}})
     toggle.checked=pact
     const option=h('label',{class:'roulette-pact',hidden:aiLevel!=='death'},toggle,
-      h('span',null,h('strong',null,'地狱契约 · 连胜三局'),h('span',{class:'muted sm'},'每局三回合两胜。庄家记得你的习惯，输一局即终止。整份契约只结算一次。')))
+      h('span',null,h('strong',null,'地狱契约 · 连胜三局'),h('span',{class:'muted sm'},'每局三回合两胜。庄家记得你的习惯，输一局即终止。赢下整份契约只计一次胜利。')))
     const select=h('select',{class:'input','aria-label':'AI 难度',onchange:()=>{
       aiLevel=select.value
       option.hidden=aiLevel!=='death'
@@ -267,7 +272,7 @@ export function mountRoulette(host,{h,api,onRemoval,groupId,tableId,groups,onLea
     if(probation.length) nodes.push(probationNotice())
     if(data.reward?.in_hell && !data.reward.choice && !data.mine) nodes.push(victoryChoice(data.reward))
     if(data.hell && data.reward?.streak && data.reward.streak_until>Date.now()/1000)
-      nodes.push(note('当前连胜 '+data.reward.streak+' 位对手 · 下一场有效胜利须早于 '+protectionTime(data.reward.streak_until)))
+      nodes.push(note('困难守门人连胜 '+Math.min(data.reward.streak,3)+' / 3 · 下一场有效胜利须早于 '+protectionTime(data.reward.streak_until)))
     if(data.manager) nodes.push(row(button(data.enabled?'关闭本群开桌':'开启本群赌桌',
       ()=>submit('/settings',{enabled:!data.enabled}))))
     if(data.mine) nodes.push(button('回到我的赌桌',()=>go('table',data.mine.id,data.mine.group_id),true))

@@ -18,13 +18,14 @@ function ensureStyles() {
 }
 function displayCrown(body) {
   ensureStyles()
+  const ascension=body.startsWith('三狱尽断｜')
   const dialog=document.createElement('dialog')
   dialog.className='roulette-crown'
-  dialog.setAttribute('aria-label','五连胜出狱公告')
+  dialog.setAttribute('aria-label',ascension?'三连胜飞升公告':'五连胜出狱公告')
   const panel=document.createElement('div'),heading=document.createElement('h2')
   const copy=document.createElement('p'),dismiss=document.createElement('button')
-  heading.textContent='十殿易主'
-  copy.textContent=body.replace(/^十殿易主｜/,'')
+  heading.textContent=ascension?'三狱尽断':'十殿易主'
+  copy.textContent=body.replace(/^(三狱尽断|十殿易主)｜/,'')
   dismiss.type='button'
   dismiss.textContent='收起公告'
   dismiss.onclick=()=>dialog.close()

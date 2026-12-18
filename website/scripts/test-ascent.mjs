@@ -1,4 +1,5 @@
 import {schools,upgraded} from '../public/ascent/expansion.js'
+import {availableRooms} from '../public/ascent/routes.js'
 import assert from 'node:assert/strict'
 import {eventCard,paths,drainGain,raiseOdds,cardIds,hexCount,roles,roleOf,relics,preview,activeKeeper,restore,practice,act,create,playable,card,cards,events,eventAllowed,intent} from '../public/ascent/game.js'
 
@@ -62,7 +63,7 @@ assert.equal(keepers.length,48)
 assert.ok(keepers.every(k=>!k.name.toLowerCase().endsWith('bot')))
 for(const key of ['name','skill','item'])assert.equal(new Set(keepers.map(k=>k[key])).size,48)
 {
-  const old=create(19)
+  const old=create(19,'gambler',0,0,false,1)
   delete old.trophies
   delete old.seals
   Object.assign(old,{phase:'won',floor:10,hp:9})
@@ -116,7 +117,7 @@ for(const list of [cards,relics,events])assert.equal(new Set(list.map(a=>a[0])).
 for(const key of ['rule','boon'])assert.equal(new Set(keepers.map(k=>k[key])).size,48)
 // Exercise each trigger through normal actions. A matching rule in the catalog alone isn't sufficient.
 function probe(name,rule,item,trophy){
-  const s=create(37)
+  const s=create(37,'gambler',0,0,false,1)
   s.borrowed=[47,75,30]
   if(item!=null)s.items.push(item)
   if(trophy!=null)s.trophies.push(trophy)
@@ -456,9 +457,13 @@ function simulate(role,mode,runs,offset=0,preference=null,path=0,level=0){
         if(s.floor===20)second++
         if(s.floor===30)hidden++
         act(s,'ascend')
-      }else if(s.phase==='route')act(s,'enter',trial%2&&s.route[s.floor-1][1]?.kind==='event'?1:0)
+      }else if(s.phase==='route'){
+        const options=availableRooms(s)
+        const event=trial%2&&s.floor%10!==3?options.find(i=>s.route[s.floor-1][i].kind==='event'):undefined
+        act(s,'enter',event??options[0])
+      }
       else if(s.phase==='thief')act(s,'leave')
-      else if(s.phase==='event')act(s,'event',eventAllowed(s,1)?1:0)
+      else if(s.phase==='event')act(s,eventAllowed(s,0)||eventAllowed(s,1)?'event':'leave',eventAllowed(s,1)?1:0)
       else if(s.phase==='reward'){
         if(!preference)act(s,'take')
         else{
@@ -478,9 +483,11 @@ function simulate(role,mode,runs,offset=0,preference=null,path=0,level=0){
         act(s,'buy',4)
         act(s,'leave')
       }
-      else if(s.phase==='rest')act(s,s.hp>s.max-18?'upgrade':'rest')
+      else if(s.phase==='rest')act(s,s.hp>s.max-18&&s.deck.some(id=>!upgraded(id))?'upgrade':'rest')
       else if(s.phase==='upgrade')act(s,'choose',s.deck.findIndex(id=>!upgraded(id)))
       else if(s.phase==='remove')act(s,'choose')
+      else if(s.phase==='risk')act(s,'leave')
+      else if(s.phase==='duplicate')act(s,'skip')
       else assert.fail(s.phase)
       assert.ok(s.hp>=0&&s.hp<=s.max&&s.cash>=0)
       if(s.fight)assert.ok(s.fight.energy>=0&&s.fight.hp>=0)

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>草饲高塔 · 像素动漫版</title>
+<link rel="stylesheet" href="./card-lab.css">
+<link rel="stylesheet" href="./pixel-lab.css">
+<body>
+<main>
+  <header class="top">
+    <div><p>草饲高塔 · 实验室</p><h1>像素动漫版</h1></div>
+    <nav aria-label="版本"><a href="./">明亮版</a><a href="./?skin=roses">1909 塔罗版</a><a href="./?skin=pixel">像素版主界面</a></nav>
+  </header>
+  <p class="lab-note">低饱和、大块像素；按钮和说明保留普通可读字体。试玩不改存档。</p>
+  <div id="pixel-hero" class="pixel-hero"><a href="./?skin=pixel&demo=battle&role=gambler">试玩像素版 →</a><a href="./?skin=pixel&demo=battle&role=reaper&backdrop=1">试召唤与能量 →</a></div>
+  <section aria-labelledby="pixel-roles-title"><h2 id="pixel-roles-title">七个职业</h2><div id="pixel-roles" class="world-grid roster-grid"></div></section>
+  <section aria-labelledby="pixel-scenes-title"><h2 id="pixel-scenes-title">四个战斗场景</h2><div id="pixel-scenes" class="world-grid scene-grid"></div></section>
+  <section aria-labelledby="pixel-cards-title"><h2 id="pixel-cards-title">像素卡牌</h2><p class="lab-note" id="pixel-total"></p><div id="pixel-cards" class="world-grid scene-grid"></div></section>
+</main>
+<script type="module" src="./pixel-lab.js"></script>
+</body>
+</html>

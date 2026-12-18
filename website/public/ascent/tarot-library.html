@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>草饲高塔 · 1909 塔罗版</title>
+<link rel="stylesheet" href="./card-lab.css">
+<link rel="stylesheet" href="./tarot-library.css">
+<body>
+<main>
+  <header class="top">
+    <div><p>草饲高塔 · 两种美术版式</p><h1>1909 · Roses &amp; Lilies</h1></div>
+    <nav aria-label="美术版式"><a href="./?skin=roses">进入塔罗版</a><a href="./">进入明亮版</a><a href="./tarot-study.html">命运之轮试画</a><a href="#archival">原版塔罗</a></nav>
+  </header>
+  <p class="edition-intro">塔罗版的主界面、角色、战斗场景和卡牌以同一副 1909 年初版的原牌为参考，由 GPT Image 重绘。两版只换美术，不改卡牌数值或玩法。</p>
+  <p class="lab-note" id="library-progress" hidden></p>
+  <div class="edition-demos">
+    <a href="./?skin=roses&demo=battle&role=gambler">试玩塔罗版 →</a><a href="./?demo=battle&role=gambler">同场景看明亮版 →</a><a href="./card-lab.html?skin=roses">看塔罗版全牌图鉴 →</a>
+  </div>
+  <section aria-labelledby="edition-cover-title">
+    <h2 id="edition-cover-title">封面与职业</h2>
+    <div id="edition-cover"></div>
+    <div id="edition-roles" class="world-grid roster-grid"></div>
+  </section>
+  <section aria-labelledby="compare-title">
+    <div class="controls"><h2 id="compare-title">同一张卡，两种画法</h2><label>卡牌 <select id="compare-print"></select></label></div>
+    <div id="twin-cards" class="twin-cards">
+      <div><h3>明亮版</h3><div id="print-bright"></div></div>
+      <div><h3>1909 塔罗版</h3><div id="print-roses"></div></div>
+    </div>
+  </section>
+  <section aria-labelledby="boss-art-title">
+    <h2 id="boss-art-title">塔罗版守关者</h2>
+    <p class="lab-note">点守关者可以直接试玩。试战不改当前存档。</p>
+    <div id="boss-art" class="world-grid roster-grid"></div>
+  </section>
+  <section aria-labelledby="archival">
+    <div class="controls"><h2 id="archival">同一副原牌</h2>
+      <label>牌组 <select id="suit"><option value="arcana">大阿卡纳</option><option value="wands">权杖</option><option value="cups">圣杯</option><option value="swords">宝剑</option><option value="pentacles">星币</option><option value="all">全部 78 张</option></select></label>
+    </div>
+    <p class="lab-note">同一印本、同一扫描来源：Pamela Colman Smith 绘，Saskia Jansen 扫描，Wikimedia Commons 公共领域。点击牌可查看扫描原图与出处。</p>
+    <div id="archive-cards" class="archive-cards"></div>
+  </section>
+  <noscript>请启用 JavaScript 来查看两版卡面和原版塔罗目录。</noscript>
+</main>
+<script type="module" src="./tarot-library.js"></script>
+</body>
+</html>

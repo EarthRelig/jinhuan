@@ -1,0 +1,126 @@
+/* Calm pixel-anime art with low-contrast surroundings and no idle motion. */
+.pixel-preview{--pixel-field:#36434a;--pixel-panel:#46545a;--pixel-text:#edece1;--pixel-paper:#e0dfd1;--pixel-ink:#2d393c;--gold:#dfcda2;color:var(--pixel-text)}
+.art-preview.pixel-preview,.art-preview.pixel-preview.on-cover{background:var(--pixel-field)}
+.pixel-preview :is(h1,h2,h3){font-family:system-ui,"Microsoft YaHei",sans-serif;letter-spacing:.02em}
+.pixel-preview p,.pixel-preview .sub,.pixel-preview li{color:#dbdfd8}
+.pixel-preview .cover{background:var(--pixel-field);min-height:min(800px,87dvh)}
+.pixel-preview .cover::before,.pixel-preview .cover::after{display:none}
+.pixel-preview .cover .home-tarot{width:min(86%,420px);align-self:center;translate:none}
+.pixel-preview .home-tarot img{filter:none;image-rendering:pixelated}
+.pixel-preview .home-body h1{color:#f0eee3;text-shadow:none}
+.pixel-preview .arcana-title{color:#d3c7ab;letter-spacing:.12em}
+.pixel-preview .arcana-title::before,.pixel-preview .arcana-title::after{display:none}
+.pixel-preview .home-body :is(.motto,.save-note,.progress){color:#d2d8d0}
+.pixel-preview :is(.role-info,.role-art,.layout aside section,.menu-view details,.choice){background:var(--pixel-panel);border-color:#708079;box-shadow:none}
+.pixel-preview .role-art img{filter:none;image-rendering:pixelated}
+.pixel-preview .role-art p{text-shadow:none}
+.pixel-preview .ink-map .ink-page{background:#d7d9c8}
+.pixel-preview :is(.ink-heading,.ink-legend){background:#47555b}
+.pixel-preview .battle-canvas{background:var(--pixel-field);border:0;box-shadow:none}
+.pixel-preview .battle-canvas::before{display:none}
+.pixel-preview .battle-canvas :is(.battle-supplies,.battle-ticker,.battle-label){text-shadow:none}
+.pixel-preview .battle-canvas .battle-supplies{background:none}
+.pixel-preview .battle-canvas :is(.arena-title,.battle-mechanism span,.battle-readout,.battle-intent,.career-cue){background:#29373e;border:0;box-shadow:none;filter:none;text-shadow:none}
+.pixel-preview .battle-canvas :is(.arena-title,.battle-intent,.battle-label strong){color:var(--pixel-text)}
+.pixel-preview .battle-canvas .battle-gauge{background:#29373e;border-color:#859088;box-shadow:none}
+.pixel-preview .battle-canvas .battle-gauge i{background:#789281}
+.pixel-preview .battle-canvas .battle-readout.enemy .battle-gauge i{background:#ad7774}
+.pixel-preview .battle-canvas .arena-unit .arena-portrait{image-rendering:pixelated;filter:none;animation:none}
+.pixel-preview .battle-canvas .arena-portrait[data-mirror-portrait]{scale:-1 1}
+.pixel-preview .battle-canvas .arena-unit::before{width:42%;height:4px;filter:none;background:#29363c;opacity:.64}
+.pixel-preview .battle-canvas .arena-unit.aimed-at .arena-portrait{filter:none}
+.pixel-preview .battle-canvas .battle-follower img{image-rendering:pixelated;filter:none}
+.pixel-preview .battle-canvas :is(.battle-career,.hand-tip,.battle-forecast){text-shadow:none}
+.pixel-preview .battle-canvas .battle-orb-group{background:#2c3940;color:var(--pixel-text);border-color:#697b75}
+.pixel-preview .battle-canvas .battle-orbs i{box-shadow:none;background:#54635e;border-color:#697b75}
+.pixel-preview .battle-canvas .battle-orbs .lit{background:#cbb985;border-color:#cbb985}
+.pixel-preview .battle-canvas .battle-pile i,.pixel-preview .battle-travel .card-back{background:#6d827d;border:1px solid #9baa9e;box-shadow:none;filter:none}
+.pixel-preview .battle-canvas .career-cue{padding:3px 5px;background:#2b3c42!important;min-width:0;color:#f1e7ce}
+.pixel-preview .battle-canvas .card.hand-selected{box-shadow:none;outline-color:#adcab7}
+.pixel-preview.illustrated .tarot-card,
+.pixel-preview.illustrated .tarot-card:is(:enabled:hover,:focus-visible){
+  --quiet-rim:#69797a;color:var(--pixel-ink);background:var(--pixel-paper);border-radius:5px;box-shadow:none
+}
+.pixel-preview.illustrated .tarot-card.tier-普通{--quiet-rim:#90745a}
+.pixel-preview.illustrated .tarot-card.tier-罕见{--quiet-rim:#597b88}
+.pixel-preview.illustrated .tarot-card.tier-稀有{--quiet-rim:#997949}
+.pixel-preview.illustrated .tarot-card.tier-传说{--quiet-rim:#995b55}
+.pixel-preview.illustrated .tarot-card.tier-诅咒{--quiet-rim:#7d6b86}
+.pixel-preview.illustrated .tarot-card::before{
+  inset:2px;border-radius:4px;background:var(--pixel-paper);box-shadow:none
+}
+.pixel-preview.illustrated .tarot-card::after{
+  inset:0;border:1px solid var(--quiet-rim);border-image:none;border-radius:5px;box-shadow:none;filter:none
+}
+.pixel-preview.illustrated .tarot-card .rank-crest{display:none}
+.pixel-preview.illustrated .tarot-card .card-title b{color:var(--pixel-ink);text-shadow:none}
+.pixel-preview.illustrated .tarot-card :is(.sigil,.purpose-name){color:#435650}
+.pixel-preview.illustrated .tarot-card .cost{background:#bdc9bd;border:0;border-radius:4px;box-shadow:none;color:#263437;text-shadow:none;filter:none}
+.pixel-preview.illustrated .battle-hand .tarot-card[data-low-energy="true"] .cost{background:#d3afae;color:#56282a}
+.pixel-preview.illustrated .tarot-card .cost.reduced{background:#afd1bb;color:#233f31}
+.pixel-preview.illustrated .tarot-card .card-rule{border:0;border-top:1px solid #b0b3a6;border-radius:0;background:none;color:var(--pixel-ink);box-shadow:none}
+.pixel-preview.illustrated .tarot-card .description{color:var(--pixel-ink)}
+.pixel-preview.illustrated .tarot-card .card-affinity{color:#52645f}
+.pixel-preview.illustrated .tarot-card .card-jobs span{color:#415851;background:#cdd5cb;border-color:#a1ada1}
+.pixel-preview.illustrated .tarot-card .purpose-window{filter:none}
+.pixel-preview [data-pixel-card] img{image-rendering:pixelated}
+.pixel-preview .hand-preview.hand-lift .tarot-card{box-shadow:0 4px 12px #29343b77}
+@media(max-width:720px){
+ .pixel-preview .cover .home-tarot{width:min(63vw,36vh,250px)}
+ .pixel-preview .role-info .arcana{color:#ddcca7}
+}
+.pixel-preview .battle-canvas .battle-hand .card:enabled:hover{filter:none}
+
+/* Backgrounds support the battle; the same continuous surface extends behind the hand. */
+.pixel-preview .battle-canvas .combat-painting{image-rendering:pixelated;opacity:.56;object-position:center 57%}
+.pixel-preview .battle-canvas .battle-zone{min-height:clamp(192px,34dvh,345px)}
+/* Companions stand on the near plane towards the opponent, in front of their owner. */
+.art-preview.pixel-preview .battle-canvas .battle-company{
+  z-index:3;left:calc(var(--hero-x) + 4%);bottom:46px;align-items:end;
+  width:auto;max-width:calc(47% - var(--hero-x));gap:3px
+}
+.pixel-preview .battle-follower{flex:0 1 clamp(49px,6.4vw,92px);width:clamp(49px,6.4vw,92px);min-width:0}
+.pixel-preview .battle-canvas .battle-follower img{height:clamp(49px,6.6vw,94px);object-fit:contain}
+.pixel-preview .battle-follower b,.pixel-preview .battle-follower em{max-width:100%;text-shadow:none;background:#29373e;color:#f0e5ce;white-space:nowrap}
+.pixel-preview .combat-energy-center{display:flex;justify-content:center;position:relative;z-index:2;margin:3px auto 2px;pointer-events:none}
+.art-preview.pixel-preview .battle-canvas .combat-energy-center .battle-orb-group{
+  padding:3px 13px;min-width:120px;max-width:min(100%,250px);min-height:36px;gap:3px 8px;
+  border:0;background:#dfd2a4;color:#29363b;font-variant-numeric:tabular-nums;text-shadow:none
+}
+.pixel-preview .battle-energy-value{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:700;white-space:nowrap}
+.pixel-preview .battle-energy-value b{font-size:clamp(22px,2.2vw,30px);line-height:1;color:#222f33}
+.art-preview.pixel-preview .battle-canvas .combat-energy-center .battle-orb-group.empty{background:#c7b1a3}
+.pixel-preview .combat-energy-center .battle-orbs i{border-color:#776e54;background:#a69d80}
+.pixel-preview .combat-energy-center .battle-orbs i.lit{background:#576f5d;border-color:#576f5d}
+
+/* Use dark inks for every text state on the pale card, including dice predictions. */
+.pixel-preview.illustrated .tarot-card :is(.card-rule strong,.prediction,.prediction span,.roll-body small,.chance,.math-note,.upgrade-diff,.gold){color:#2d393c;text-shadow:none}
+.pixel-preview.illustrated .tarot-card .prediction .printed{color:#49565a}
+.pixel-preview.illustrated .tarot-card .prediction .gain{color:#294b39}
+.pixel-preview.illustrated .tarot-card .prediction .loss{color:#682c2e}
+.pixel-preview.illustrated .tarot-card .prediction .mixed{color:#554017}
+.pixel-preview.illustrated .tarot-card .die:not([data-side]),.pixel-preview.illustrated .tarot-card .die[data-side=""]{color:#3b4849}
+.pixel-preview.illustrated .tarot-card .die{box-shadow:none}
+
+/* Entire lower edges carry the shape; outline the same complete path, not a local notch. */
+.pixel-preview .window-pressure{--pixel-window:polygon(0 0,100% 0,100% 76%,50% 100%,0 76%);--picture-ink:#704647}
+.pixel-preview .window-shelter{--pixel-window:polygon(0 0,100% 0,100% 72%,96% 84%,86% 93%,70% 98%,50% 100%,30% 98%,14% 93%,4% 84%,0 72%);--picture-ink:#476675}
+.pixel-preview .window-setup{--pixel-window:polygon(0 0,100% 0,100% 100%,78% 89%,50% 85%,22% 89%,0 100%);--picture-ink:#566846}
+.pixel-preview .window-hybrid{--pixel-window:polygon(0 0,100% 0,100% 74%,76% 100%,24% 100%,0 74%);--picture-ink:#6c5b42}
+.pixel-preview .window-hazard{--pixel-window:polygon(0 0,100% 0,100% 83%,60% 100%,0 86%);--picture-ink:#68516f}
+.pixel-preview.illustrated .tarot-card .purpose-window{
+  position:relative;min-width:0;min-height:0;overflow:hidden;isolation:isolate;filter:none;
+  background:var(--picture-ink,#596568);clip-path:var(--pixel-window,inset(0))
+}
+.pixel-preview.illustrated .tarot-card .purpose-window img{
+  position:absolute;inset:2px;display:block;width:calc(100% - 4px);height:calc(100% - 4px);
+  max-width:100%;max-height:100%;clip-path:var(--pixel-window,inset(0));object-fit:cover
+}
+.art-preview.pixel-preview .battle-canvas .battle-hand .tarot-card .purpose-window{
+  width:100%;max-width:100%;height:100%;max-height:100%;aspect-ratio:auto;align-self:stretch
+}
+@media(max-width:540px){
+ .art-preview.pixel-preview .battle-canvas .battle-company{bottom:39px;left:calc(var(--hero-x) + 5%);max-width:calc(57% - var(--hero-x));gap:2px}
+ .pixel-preview .battle-follower{flex-basis:clamp(32px,12vw,52px);width:clamp(32px,12vw,52px)}
+ .pixel-preview .battle-canvas .battle-follower img{height:clamp(42px,13vw,54px)}
+}

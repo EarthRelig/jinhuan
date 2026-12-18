@@ -1,0 +1,213 @@
+/* Preview kit: the visual surfaces are ImageGen textures; text and controls stay live. */
+.art-preview{--ink-dark:#17202b;--warm-gold:#e0b97d;color:#f6ecd6;background:#181e29 url('./world/menu-plate.webp') center top/cover fixed;min-height:100dvh}
+.art-preview.on-cover{background:#171b26}
+.art-preview .cover{background:#131b29;grid-template-columns:53% 47%;padding:clamp(26px,5vw,72px);min-height:min(850px,96dvh);overflow:hidden}
+.art-preview .cover::before{inset:0;opacity:1;mix-blend-mode:normal;background:linear-gradient(90deg,#09142210 33%,#101625af 64%,#101625ed),url('./world/cover.webp') center/cover;z-index:-1}
+.art-preview .cover::after{inset:11px;border-color:#d7ab647d;border-radius:2px}
+.art-preview .home-tarot{position:relative;align-self:end;width:min(100%,515px);margin:0 auto;translate:0 4%;pointer-events:none}
+.art-preview .home-tarot img{display:block;width:100%;height:auto;filter:drop-shadow(0 10px 14px #090d16db)}
+.art-preview .home-body h1{color:#fff0cf;text-shadow:0 2px #724852,0 4px 24px #0a111e}
+.art-preview .arcana-title{color:#e9c698}.art-preview .motto,.art-preview .save-note{color:#e1d9ce}
+.art-preview .role-grid{gap:4%;margin-block:clamp(16px,5vh,49px)}
+.art-preview .role-art{position:relative;display:flex;align-items:center;flex-direction:column;padding:16px 5px 13px;min-width:0;border:1px solid #b29061;border-radius:12px 12px 6px 6px;background:#263141 url('./world/role-stage.webp') center/cover;box-shadow:inset 0 0 0 4px #d1a96743,0 10px 26px #0d1624b0}
+.art-preview .role-art img{width:min(93%,396px);margin:5px auto 0;max-height:min(54vh,432px);height:auto;object-fit:contain}
+.art-preview .role-art p{margin:4px 9px 0;color:#fee8bb;font-size:13px;text-shadow:0 1px 3px #100d11}
+.art-preview .tarot-index,.art-preview .tarot-caption{align-self:center;font:700 18px/1.3 Georgia,serif;color:#ffe1a0;text-shadow:0 2px 2px #1a1220}
+.art-preview .tarot-caption{font-family:"Songti SC",SimSun,serif;letter-spacing:.19em}
+.art-preview .role-info{padding:clamp(9px,2vw,22px);background:#16212beb;border:1px solid #ba965c;border-radius:9px}
+.art-preview .ink-map{border-color:#ae885b;background:#1b2835}
+.art-preview .ink-map .ink-page{background:#ceae7d url('./world/paper.webp') center top/100% auto repeat-y}
+.art-preview .ink-page::before,.art-preview .ink-page::after{display:none}
+.art-preview .ink-heading,.art-preview .ink-legend,.art-preview .battle-supplies{background:#222937 url('./world/hud-rail.webp') center/100% 100% no-repeat;color:#f9ebcf}
+.art-preview .ink-legend [data-act="mapKind"]{color:#f9ebcf}
+.art-preview .ink-legend [data-act="mapKind"]:is(:hover,:focus-visible,[aria-pressed="true"]){color:#231f2a}
+.art-preview .painted-map-icon{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.art-preview :is(.ink-legend,.ink-heading) .painted-map-icon{width:21px;height:21px}
+.art-preview .chips::before{background-image:url('./world/chip.webp')}
+.art-preview .arena-unit.enemy .arena-portrait{height:100%}
+.art-preview .arena-unit::before{background:#120f24;opacity:.4;max-width:55%;bottom:4px}
+.art-preview .ascent-arena figcaption,.art-preview .battle-intent,.art-preview .battle-career,.art-preview .battle-gauge{background:#211e2a url('./world/hud-rail.webp') center/100% 100% no-repeat;border-color:#997c60}
+.art-preview .battle-intent{color:#ffdfc5}.art-preview .battle-mechanism span{background:#211d2bea;color:#f9e4c8}
+.art-preview :is(.battle-stack .battle-pile i,.battle-travel .card-back){background:#211d32 url('./world/cardback.webp') center/cover no-repeat;border-color:#a9895f}
+.art-preview .battle-follower img{width:100%;height:min(48px,10vw);object-fit:contain;object-position:center bottom;filter:drop-shadow(1px 3px 2px #211923)}
+.art-preview .career-cue{top:22%;max-width:42%;min-width:60px;padding:0 3px 4px;border:0;background:none!important;text-shadow:0 1px 3px #130f17,0 2px 6px #100b17;filter:drop-shadow(0 0 9px #111020)}
+.art-preview .career-sprite{display:block;width:clamp(65px,15vw,154px);height:clamp(60px,13vw,126px);object-fit:contain;pointer-events:none}
+.art-preview .layout aside section,.art-preview .menu-view details,.art-preview .choice{background:#262634c8 url('./world/menu-plate.webp') center/cover;border-color:#947658}
+.art-preview .layout aside section{padding:9px;border:1px solid #94765875;border-radius:7px}
+.art-preview .ink-map.is-filtering .ink-node.is-room-match:is([data-node-state="available"],[data-node-state="visited"]) .painted-map-icon{filter:drop-shadow(0 0 4px #ffcc86)}
+@media(max-width:780px){
+ .art-preview .cover{grid-template-columns:1fr;padding:59px 18px 26px;gap:7px}
+ .art-preview .cover::before{background:linear-gradient(#10162514,#101625eb 60%),url('./world/cover.webp') 34% center/cover}
+ .art-preview .home-tarot{max-width:min(64vw,41dvh,360px);translate:0 0;align-self:center}
+ .art-preview .role-grid{gap:9px}
+}
+@media(max-width:700px){
+ .art-preview .role-grid{display:grid;grid-template-columns:minmax(0,1fr)}
+ .art-preview .role-art{position:relative;inset:auto;width:min(100%,284px);justify-self:center;padding:5px}
+ .art-preview .role-art img{width:100%;max-height:clamp(130px,30dvh,225px);margin:1px 0 0}
+ .art-preview .role-options{padding-right:0}
+ .art-preview .tarot-index,.art-preview .tarot-caption{font-size:12px}
+}
+
+/* One painting, one hit-test surface: the stage continues beneath every control. */
+.art-preview .battle-canvas{
+  --hero-x:26%;--enemy-x:74%;--side-rail:clamp(86px,11vw,138px);
+  position:relative;isolation:isolate;overflow:clip;height:auto;margin:0;border:0;border-radius:12px;
+  background:#211b27;box-shadow:0 14px 35px #0c101bd9;min-width:0
+}
+.art-preview .combat-painting{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;object-position:50% 50%;pointer-events:none;z-index:-2}
+.art-preview .battle-canvas::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(#1215208c 0%,transparent 22%,transparent 52%,#15132159 100%)}
+.art-preview .battle-canvas .battle-supplies{background:none;box-shadow:none;border:0;border-radius:0;margin:0;min-height:38px;padding:7px 15px;column-gap:clamp(8px,2vw,22px);text-shadow:0 1px 4px #080810}
+.art-preview .battle-canvas .battle-supplies details summary{padding:2px 6px}
+.art-preview .battle-zone{position:relative;height:clamp(222px,34vh,338px);min-width:0}
+.art-preview .arena-title{position:absolute;top:5px;left:50%;translate:-50% 0;text-align:center;color:#f3d8ae;font:750 12px/1.4 "Songti SC",SimSun,serif;letter-spacing:.11em;text-shadow:0 1px 5px #100d19;white-space:nowrap}
+.art-preview .battle-canvas .arena-unit{left:var(--hero-x);right:auto;translate:-50% 0;bottom:43px;width:37%;height:calc(100% - 64px)}
+.art-preview .battle-canvas .arena-unit.enemy{left:var(--enemy-x);height:calc(100% - 83px)}
+.art-preview .battle-canvas .arena-unit::before{bottom:2px;width:68%;height:9px;filter:blur(3px)}
+.art-preview .battle-canvas .battle-hud{display:block;inset:0}
+.art-preview .battle-canvas .battle-readout{position:absolute;top:calc(100% - 45px);left:var(--hero-x);width:min(29%,192px);translate:-50% 0}
+.art-preview .battle-canvas .battle-readout.enemy{left:var(--enemy-x)}
+.art-preview .battle-canvas .battle-label{justify-content:center;gap:5px;font-size:11px;text-align:center;text-shadow:0 1px 4px #080810}
+.art-preview .battle-canvas .battle-gauge{height:13px;border-color:#b7a080;border-radius:5px}
+.art-preview .battle-canvas .battle-gauge span{font-size:9px}
+.art-preview .battle-canvas .battle-conditions{justify-content:center;line-height:1.2}
+.art-preview .battle-canvas .battle-intent{position:absolute;top:3px;left:var(--enemy-x);translate:-50% 0;max-width:31%;min-width:61px;padding:2px 6px;border:1px solid #dc9a7e9c;background:#301f2aeb}
+.art-preview .battle-canvas .battle-company{bottom:46px;left:5%;width:35%}
+.art-preview .battle-canvas .battle-ticker{left:50%;right:auto;bottom:22px;translate:-50% 0;min-height:0;width:29%;padding:2px 3px;
+  color:#ffdfac;background:none;border:0;text-shadow:0 1px 4px #100c12,0 0 8px #100c12;font-size:11px;line-height:1.2}
+.art-preview .battle-canvas .battle-mechanism{left:50%;right:auto;bottom:5px;translate:-50% 0;width:32%;gap:1px 3px}
+.art-preview .battle-canvas .battle-mechanism span{font-size:9px;padding:0 3px;line-height:1.25;background:#181522bd}
+.art-preview .battle-canvas .battle-table{padding:0 clamp(6px,1.2vw,15px) 7px;background:none;border:0;box-shadow:none}
+.art-preview .battle-canvas .battle-career{justify-content:center;gap:3px 8px;border:0;background:none;padding:1px 0 3px;text-shadow:0 1px 4px #080810}
+.art-preview .battle-canvas .battle-career :is(.profession,.fury,.bankroll,.wager){flex:0 1 auto}
+.art-preview .combat-controls{display:grid;grid-template-columns:var(--side-rail) minmax(0,1fr) var(--side-rail);align-items:end;gap:1px 5px}
+.art-preview .combat-left,.art-preview .combat-right{position:relative;display:flex;flex-direction:column;gap:6px;justify-content:end;min-width:0;padding-bottom:5px}
+.art-preview .combat-right{align-items:end}
+.art-preview .battle-canvas .battle-hand{min-width:0;padding:8px 6px 8px;scrollbar-color:#ad8667 #211a2a63}
+.art-preview .battle-canvas .battle-hand .cards{gap:5px;margin:2px auto 0}
+.art-preview .battle-canvas :is(.battle-pile,.battle-orb-group){width:max-content;min-height:33px;max-width:100%;padding:3px 6px;gap:3px 6px;background:#161823ad;border:1px solid #af8c5f70;border-radius:6px;text-shadow:0 1px 3px #0b0a11}
+.art-preview .battle-canvas .battle-pile{min-height:36px}
+.art-preview .battle-canvas .battle-orb-group{display:flex;justify-content:center;max-width:104px}
+.art-preview .battle-canvas .battle-orbs{flex-wrap:wrap;max-width:100%}
+.art-preview .battle-canvas .battle-turn-controls{margin:0;min-height:0;padding:0;display:flex;flex-direction:column;align-items:end;gap:3px}
+.art-preview .battle-canvas .battle-end{position:relative;inset:auto;white-space:nowrap;min-width:0;min-height:42px;font-size:13px;padding:3px 8px}
+.art-preview .battle-canvas .battle-forecast{text-shadow:0 1px 4px #100d14;font-size:10px}
+.art-preview .battle-canvas .battle-skip{position:absolute;right:0;bottom:100%;white-space:nowrap}
+.art-preview .battle-canvas .hand-tip{margin:0;color:#ebd7ae;text-shadow:0 1px 4px #1c131b}
+@media(max-width:720px){
+ .art-preview .combat-controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1px 4px}
+ .art-preview .combat-controls .battle-hand{grid-row:1;grid-column:1/-1}
+ .art-preview .combat-controls .combat-left,.art-preview .combat-controls .combat-right{flex-direction:row;align-items:center;justify-content:flex-start;gap:4px;padding-bottom:0}
+ .art-preview .combat-controls .combat-right{justify-content:flex-end;flex-wrap:wrap}
+ .art-preview .battle-canvas .battle-forecast{position:absolute;bottom:calc(100% + 2px);right:0;display:none}
+ .art-preview .battle-canvas .combat-right:hover .battle-forecast,.art-preview .battle-canvas .combat-right:focus-within .battle-forecast{display:block;background:#211824ed;border-radius:4px;padding:2px 3px}
+ .art-preview .combat-painting{object-position:50% 45%}
+}
+@media(max-width:540px){
+ .art-preview.in-battle{padding-inline:clamp(6px,2vw,12px)}
+ .art-preview .battle-canvas{--hero-x:24%;--enemy-x:76%;border-radius:8px}
+ .art-preview .battle-zone{height:clamp(168px,28vh,230px)}
+ .art-preview .battle-canvas .arena-unit{width:43%;bottom:37px;height:calc(100% - 51px)}
+ .art-preview .battle-canvas .arena-unit.enemy{height:calc(100% - 70px)}
+ .art-preview .battle-canvas .battle-readout{top:calc(100% - 37px);width:31%}
+ .art-preview .battle-canvas .battle-intent{font-size:10px;max-width:37%;padding:2px 4px}
+ .art-preview .battle-canvas .battle-intent b{font-size:11px}
+ .art-preview .battle-canvas .battle-ticker{bottom:19px;width:29%;font-size:9px}
+ .art-preview .battle-canvas .battle-mechanism{bottom:2px;width:33%;line-height:1.05}
+ .art-preview .battle-canvas .battle-company{bottom:39px;max-width:32%}
+ .art-preview .battle-canvas .battle-career :is(.profession,.fury,.bankroll,.wager){font-size:10px;gap:3px 4px;justify-content:center}
+ .art-preview .battle-canvas .battle-career :is(button,summary){font-size:11px;min-height:31px;padding-inline:4px}
+ .art-preview .battle-canvas .battle-supplies{padding:4px 6px;column-gap:6px;font-size:10px;min-height:29px}
+ .art-preview .battle-canvas .arena-title{font-size:10px}
+ .art-preview .battle-canvas .battle-end{min-height:38px;font-size:12px;padding-inline:5px}
+ .art-preview .battle-canvas :is(.battle-pile,.battle-orb-group){padding:3px 4px;font-size:10px}
+ .art-preview .battle-canvas .battle-orbs i{width:8px;height:8px}
+ .art-preview .battle-canvas .battle-orb-group{max-width:60px}
+ .art-preview .battle-canvas .battle-pile i{width:11px;height:17px}
+}
+
+/* Use the window, not the menu column, for the playable canvas. */
+.art-preview.in-battle{max-width:none;width:100%;padding:clamp(7px,1.25vw,22px)}
+.art-preview .battle-canvas{
+  --hero-x:23%;--enemy-x:77%;--side-rail:clamp(86px,13vw,186px);--actor-cap:min(46dvh,410px);
+  display:flex;flex-direction:column;min-height:calc(100dvh - 98px)
+}
+.art-preview .battle-canvas::before{background:linear-gradient(#12152055 0%,transparent 17%,transparent 74%,#14222a26 100%)}
+.art-preview .battle-zone{flex:1 1 auto;min-height:clamp(178px,34dvh,330px)}
+.art-preview .battle-canvas .arena-unit{max-height:var(--actor-cap)}
+.art-preview .battle-canvas .arena-unit .arena-portrait{filter:drop-shadow(0 2px 1px #1c2028ae) drop-shadow(0 5px 5px #1b202574)}
+.art-preview .battle-canvas .arena-unit.aimed-at .arena-portrait{filter:drop-shadow(0 0 3px #f8e28a) drop-shadow(0 2px 4px #203d44)}
+.art-preview .battle-canvas .battle-intent{top:max(3px,calc(100% - var(--actor-cap) - 79px));box-shadow:0 2px 4px #1c202d81}
+.art-preview .battle-canvas .arena-title,.art-preview .battle-canvas .battle-ticker{color:#fff4dc}
+.art-preview .battle-canvas .arena-title{padding:2px 8px;background:#23303dcc;border-radius:4px}
+.art-preview .battle-canvas .battle-readout{padding:2px 4px;background:#172732e0;border-radius:5px}
+.art-preview .battle-canvas :is(.battle-pile,.battle-orb-group){border-color:#b9b090;background:#192b37e6}
+.art-preview .combat-hand-tools{display:flex;align-items:center;justify-content:center;gap:8px;min-height:24px}
+.art-preview .combat-hand-tools button{position:relative;padding:1px 6px;font-size:11px}
+.art-preview .battle-canvas .battle-hand{
+  --card-width:clamp(100px,8vw,120px);--card-height:clamp(108px,10vw,132px);
+  min-height:0;height:calc(var(--card-height) + 19px);padding:7px 5px 8px;overflow:auto hidden
+}
+.art-preview .battle-canvas .battle-hand .cards{
+  gap:clamp(3px,1.05vw,16px);margin:2px auto 0;height:var(--card-height);align-items:start;
+  transform-origin:50% 100%;transition:transform .24s ease,opacity .22s ease
+}
+.art-preview .battle-canvas .battle-hand .card{
+  display:grid;grid-template-rows:32px minmax(0,1fr);align-content:stretch;align-items:center;
+  width:var(--card-width);height:var(--card-height);min-height:0;padding:7px 7px 11px;gap:2px;--frame-drop:33px
+}
+.art-preview .battle-canvas .battle-hand .card::after{border-image-width:var(--frame-drop) 19px 18px}
+.art-preview .battle-canvas .battle-hand .card-head{margin-left:20px;padding:1px 0 1px 3px;min-height:0}
+.art-preview .battle-canvas .battle-hand .card-title b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:13px;line-height:1.12}
+.art-preview .battle-canvas .battle-hand .card-type{display:none}
+.art-preview .battle-canvas .battle-hand .cost{--pin:29px;top:calc(50% - 14px);font-size:15px}
+.art-preview .battle-canvas .battle-hand .engraving{width:100%;height:100%;max-height:73px;min-height:0;align-self:end}
+.art-preview .battle-canvas .battle-hand .rank-crest{top:31px;width:calc(var(--crest-size) * .68);height:calc(var(--crest-size) * .68)}
+.art-preview .battle-canvas .battle-hand .card-rule{
+  position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0
+}
+.art-preview[data-hand-folded] .battle-canvas .battle-hand .cards,.art-preview .battle-canvas .hand-stowing .cards{
+  transform:translateY(calc(var(--card-height) - 20px)) scale(.91);opacity:.73
+}
+.art-preview:not([data-hand-folded]) .battle-canvas .hand-dealing .cards{animation:hand-deal-in .28s cubic-bezier(.2,.75,.35,1) both}
+@keyframes hand-deal-in{from{transform:translateY(calc(var(--card-height) - 18px)) scale(.9);opacity:.6}to{transform:none;opacity:1}}
+.art-preview .hand-preview.hand-lift{
+  width:clamp(150px,16vw,183px);max-height:min(435px,79vh);padding:0;border:0;background:none;box-shadow:none;overflow:visible;
+  transform-origin:50% 100%;animation:tarot-lift .18s cubic-bezier(.2,.72,.32,1) both
+}
+.art-preview .hand-lift .tarot-card{width:100%;box-shadow:0 10px 24px #10212af0}
+.art-preview .hand-lift .card-rule{isolation:isolate;min-height:42px}
+.art-preview .hand-lift .description{font-size:13px;line-height:1.42}
+.art-preview .hand-lift.hand-lowering{animation:tarot-lower .17s ease-in both}
+@keyframes tarot-lift{from{opacity:0;transform:translateY(27px) scale(.82)}to{opacity:1;transform:none}}
+@keyframes tarot-lower{from{opacity:1;transform:none}to{opacity:0;transform:translateY(25px) scale(.83)}}
+@media(max-width:540px){
+ .art-preview.in-battle{padding:5px}
+ .art-preview .battle-canvas{--hero-x:23%;--enemy-x:77%;--actor-cap:min(38dvh,264px);min-height:calc(100dvh - 114px)}
+ .art-preview .battle-canvas .battle-intent{top:max(3px,calc(100% - var(--actor-cap) - 65px))}
+ .art-preview .battle-canvas .battle-hand{--card-width:101px;--card-height:113px}
+ .art-preview .battle-canvas .battle-hand .cards{gap:6px}
+ .art-preview .battle-canvas .battle-readout{padding:1px 3px}
+ .art-preview .combat-hand-tools{gap:4px}
+}
+@media(prefers-reduced-motion:reduce){
+ .art-preview .battle-canvas .battle-hand .cards,.art-preview .hand-preview.hand-lift{transition:none;animation:none}
+}
+
+/* Ordinary controls: a flat fill, with no painted frame or permanent outline. */
+.art-preview :is(header,.cover,.role-page,.menu-view,.battle-canvas) button:not(:where(.tarot-card,.choice,.ink-node,.shop-buy,[data-confirm-target])),
+.art-preview .battle-canvas :is(.battle-career summary,.battle-supplies summary,.battle-pile){
+  color:#fff3dd;background:#253440;border:0;border-radius:5px;box-shadow:none;text-shadow:none;filter:none
+}
+.art-preview :is(header,.cover,.role-page,.menu-view,.battle-canvas) button:is(.primary,.battle-end,[aria-pressed="true"]):not(:where(.tarot-card,.choice,.ink-node,.shop-buy,[data-confirm-target])),
+.art-preview .battle-canvas :is(.battle-career details,.battle-supplies details,.battle-stack)[open]>summary{
+  color:#20252d;background:#ebd7ae
+}
+.art-preview :is(header,.cover,.role-page,.menu-view,.battle-canvas) button:enabled:hover:not(:where(.tarot-card,.choice,.ink-node,.shop-buy,[data-confirm-target])),
+.art-preview .battle-canvas :is(.battle-career summary,.battle-supplies summary,.battle-pile):hover{
+  color:#fff8ee;background:#3b5060
+}
+.art-preview :is(header,.cover,.role-page,.menu-view,.battle-canvas) button:focus-visible:not(:where(.tarot-card,.choice,.ink-node,.shop-buy,[data-confirm-target])),
+.art-preview .battle-canvas :is(.battle-career summary,.battle-supplies summary,.battle-pile):focus-visible{
+  outline:2px solid #f9d588;outline-offset:2px
+}

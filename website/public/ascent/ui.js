@@ -1,61 +1,99 @@
 import {selector,challengeInfo,risk,records} from './journey.js'
-import {dayOf,daily,rooms,modifiers,traits,goldFor,chapterHeal,inversions} from './ascension.js'
+import {dayOf,daily,rooms,modifiers,traits,goldFor,chapterHeal,inversions,isAttack} from './ascension.js'
 import {colors,awakenings,materials,stanceNames,spirits,gifts} from './careers.js'
-import {die,diceFace,badge,prediction,effects,workshop,suitList} from './tactics.js'
+import {die,diceFace,badge,prediction,effects,workshop,suitList,cardJobs,cardJobsOf,deckJobs,cardPurpose,purposeNames} from './tactics.js'
 import {keepers,keeperOf,chapter,chapters} from './keepers.js'
 import {upgraded,eventText,relicTier} from './expansion.js'
+import {battleStage,cardIllustration,heroArt,routeSheet} from './illustrated.js'
+import {worldArt} from './world-art.js'
+import {currentEdition,withEdition,productionEdition,isRoses,isPixel,pixelWorld,rosesWorld,rosesReference} from './art-edition.js'
+import {availableRooms,branchHighlights,branchLoad,hasBranches} from './routes.js'
 import {burstDamage,debtCost,forecast,paths,canExchange,eventCard,drainGain,limits,healRoom,endPreview,cardIds,furyPower,odds,raiseOdds,hexCount,fatigueDamage,fatigueStart,roles,roleOf,canRemove,actualCost,cards,activeKeeper,restore,practice,create,act,preview,roomName,card,relics,intent,playable,restGain,events,eventAllowed} from './game.js'
 
+import {captureBattle} from './combat-events.js'
+import {playBattlePresentation,presentationLabels} from './battle-view.js'
+import {bindBattleHand,syncHandFold} from './battle-hand.js'
 import {gameWindow} from '../game-window.js'
+
+const battleFocusQuery='(max-width: 720px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse)'
 export function openAscent(doc,uid,onPlaying,challenge) {
   gameWindow(doc,'ascent','草饲高塔',onPlaying,(dialog,minimize)=>{
-    dialog.style.cssText='box-sizing:border-box;width:min(1120px,96%);height:min(870px,96dvh);max-width:100vw;max-height:100dvh;border:1px solid #6a5a40;padding:0;background:#101416;color:#efe6d4;box-shadow:0 0 0 100vmax #000b'
+    dialog.style.cssText='box-sizing:border-box;width:96vw;height:96dvh;max-width:100vw;max-height:100dvh;border:1px solid #697b75;padding:0;background:#36434a;color:#edece1;box-shadow:0 0 0 100vmax #000b'
+    dialog.style.setProperty('--battle-window-bottom','2dvh')
     const host=doc.createElement('div')
     dialog.append(host)
     const close=()=>dialog.close()
     close.minimize=minimize
-    mount(host,uid,close,onPlaying,challenge)
+    const onBattleFocus=active=>{
+      dialog.style.width=active?'100vw':'96vw'
+      dialog.style.height=active?'100dvh':'96dvh'
+      dialog.style.margin=active?'0':''
+      dialog.style.borderWidth=active?'0':'1px'
+      dialog.style.overscrollBehavior=active?'contain':''
+      dialog.style.setProperty('--battle-window-bottom',active?'0px':'2dvh')
+      if(active)dialog.scrollTop=0
+    }
+    return mount(host,uid,close,onPlaying,challenge,{artPreview:true,edition:productionEdition,onBattleFocus})
   })
 }
 const kinds={thief:'奇遇',fight:'遭遇',elite:'精英',boss:'关主',shop:'商店',event:'奇遇',rest:'休息'}
 const goldLabel=label=>`<b class="chips" title="金币用于夜市购物和奇遇。新局重新计算。">${label}</b>`
 const hints={thief:'以最大生命换取异职稀有牌，或用诅咒换取天赋',fight:'赢得 '+goldLabel('22 枚金币')+'，三选一收牌',elite:'高危战斗 · 额外获得一件遗物',shop:'购买卡牌、遗物或精简牌组',rest:'恢复生命或永久强化一张牌',event:'两种选择，代价各不相同',boss:'击败守桥人，夺取遗物并恢复 15 点生命'}
 const icons={thief:'✧',fight:'♠',elite:'♣',boss:'♛',shop:'♦',rest:'♥',event:'?'}
-const button=(a,name,i=0,cls='',disabled=false)=>`<button class="${cls}" data-act="${a}" data-i="${i}" ${disabled?'disabled':''}>${name}</button>`
+const button=(a,name,i=0,cls='',disabled=false)=>`<button type="button" class="${cls}" data-act="${a}" data-i="${i}" ${disabled?'disabled':''}>${name}</button>`
 const title=(tag,name,line)=>`<div class="title"><small>${tag}</small><h2>${name}</h2><p>${line}</p></div>`
-function rankLabel(tier){
-  return `<span class="rank">${tier}</span>`
+const attribute=text=>String(text).replace(/[&<">]/g,ch=>({'&':'&amp;','<':'&lt;','"':'&quot;','>':'&gt;'}[ch]))
+const schoolTints={通用:'#b7b6b0',幸运:'#efbf59',筹码:'#c79b53',循环:'#93d5d2',叠甲:'#95cfdf',卖血:'#ff887c',中毒:'#86d77c',
+  弃牌:'#aeb4ff',诅咒:'#d69beb',蒸馏:'#77d3c2',引魂:'#a5d1b6',污染:'#e29c9b'}
+function jobLabels(jobs,counts){
+  return '<span class="card-jobs">'+jobs.map(({key,name,hint})=>`<span data-job="${key}" title="${hint}">${name}${counts?' '+counts[key]:''}</span>`).join('')+'</span>'
 }
-function face(id,i,action,disabled=false,compare=false,cost,state) {
+function deckReadout(s){
+  return `<div class="deck-readout" aria-label="牌组用途"><span>牌组 ${s.deck.length} 张</span>${jobLabels(cardJobs,deckJobs(s.deck))}
+    <small>一张牌可承担多种用途</small></div>`
+}
+export function face(id,i,action,disabled=false,compare=false,cost,state,selectable=false,frameTier,roses=isRoses()) {
   const c=card(id)
   const value=compare?`<em class="upgrade-diff">${c.base} → <strong>${c.v}</strong></em>`:`<strong>${c.v}</strong>`
   const effect=upgraded(id)?c.template.replace('#',value):c.text
   const job=c.owner?roleOf({role:c.owner}).name:''
   const origin=c.partner?job+' × '+roleOf({role:c.partner}).name:job?job+'专属':c.penalty||c.pollution?'':'公共'
-  const label=[origin,c.penalty?'诅咒 · 入手附身':c.school==='诅咒'?'咒术配合':c.school,c.penalty?'':c.tag].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · ')
+  const label=[origin,c.penalty?'入手附身':c.school==='诅咒'?'咒术配合':c.school,c.penalty?'':c.tag].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · ')
   const f=state?.fight
   const detail=action==='play'&&c.type==='exorcise'?(!f.haunts.length?'护甲 +5':f.triggered.transfer?'本回合已转嫁':'转嫁「'+card(f.haunts[0]).name+'」 · +9 伤害'):
     action==='play'&&c.type==='hex'?'当前额外伤害 +'+Math.min(12,hexCount(state)*4):
     action==='take'&&roleOf(state).signature?.includes(id)?roleOf(state).name+'招牌':''
   const [color,symbol]=badge(c)
+  const purpose=cardPurpose(c)
   const inHand=action==='play'
   const outcomes=inHand&&!disabled?forecast(state,i):[]
   const dice=c.checks?diceFace(c,outcomes,state):null
   const head=`<span class="card-head">
-    <span class="card-title"><span class="sigil ${color}">${symbol}</span> <b>${c.name}</b></span>
     <span class="cost${cost!=null&&cost!==c.cost?' reduced':''}">${cost??c.cost}</span>
+    <span class="card-title"><b>${c.name}</b><span class="card-type"><span class="purpose-name">${purposeNames[purpose]}</span><span class="sigil ${color}"${c.penalty?' role="img" aria-label="诅咒"':''}>${symbol}</span></span></span>
   </span>`
   const compact=inHand&&dice&&['jackpot','allIn','coin','grandPrize','chipAll'].includes(c.type)&&outcomes.length
   const quick=!compact&&outcomes.length?prediction(state,i,outcomes):''
   const stake=c.type==='chipAll'&&inHand?`<small>押全部 ${f.chips} 枚筹码</small>`:''
-  const body=compact?`<span class="roll-body" title="${dice.details}">${dice.damage}${stake}${dice.strip}${dice.caption}</span>`:
-    `${quick}${dice?.strip||''}<small data-tier="${c.rarity}">${label}</small>${detail?'<strong>'+detail+'</strong>':''}<span class="description">${effect}</span>${dice?.caption||''}`
+  const body=compact?`<span class="roll-body" title="${attribute(dice.details)}">${dice.damage}${stake}${dice.strip}${dice.caption}</span>`:
+    `${quick}${dice?.strip||''}<small class="card-affinity">${label}</small>${detail?'<strong>'+detail+'</strong>':''}<span class="description">${effect}</span>${dice?.caption||''}`
   const primary=colors[c.owner]||'#a5acb4'
   const secondary=colors[c.partner]||primary
   const edge=`<i class="origin" style="--job-primary:${primary};--job-secondary:${secondary}" aria-hidden="true"></i>`
-  const copy=head+body+rankLabel(c.rarity)+edge
-  const cls='card tier-'+c.rarity+(c.checks?' fate':'')
-  return action?button(action,copy,i,cls,disabled):`<span class="${cls}">${copy}</span>`
+  const jobs=inHand?[]:cardJobsOf(c)
+  const copy=head+cardIllustration(id,purpose,roses)+`<span class="rank-crest" aria-hidden="true"></span><span class="card-rule">${body}${jobs.length?jobLabels(jobs):''}</span>`+edge
+  const cls='card tarot-card tier-'+(frameTier??c.rarity)+(c.checks?' fate':'')
+  const traits=`data-purpose="${purpose}"${upgraded(id)&&!c.pollution?' data-upgraded':''}`
+  const palette=`--career-left:${primary};--career-right:${secondary};--school-tint:${schoolTints[c.school]||primary};`
+  if(inHand){
+    const offense=isAttack(c)||outcomes.some(x=>x.hit||x.armor||x.poison)||/中毒|易伤|虚弱|敌人跳过/.test(c.template)
+    const fan=Math.max(-3,Math.min(3,i-(f.hand.length-1)/2))
+    const exhausted=cost==='X'?!f.energy:f.energy<cost
+    return `<button type="button" class="${cls}" ${traits} data-act="play" data-i="${i}" data-aim="${offense?'enemy':'hero'}"
+      data-rule="${attribute(c.text)}" aria-description="${attribute(c.text)}"${selectable?' aria-pressed="false"':''} data-low-energy="${exhausted}" style="${palette}--card-angle:${fan*1.65}deg;--card-rise:${Math.abs(fan)*2}px" ${disabled?'disabled':''}>${copy}</button>`
+  }
+  return action?`<button type="button" class="${cls}" ${traits} style="${palette}" data-act="${action}" data-i="${i}" ${disabled?'disabled':''}>${copy}</button>`:
+    `<span class="${cls}" ${traits} style="${palette}">${copy}</span>`
 }
 const list=(ids,fn)=>'<div class="cards">'+ids.map(fn).join('')+'</div>'
 function bar(hp,max,armor,label) {
@@ -89,25 +127,41 @@ function codex(s){
       ${hallmark(k)}<p><strong>${k.item}</strong>　${k.boon}</p>
       ${button('practice','试战 →',k.id)}</section>`).join('')+'</div>'
 }
-function route(s){
+function route(s,illustrated,artPreview){
   const rooms=s.route[s.floor-1],k=keeperOf(rooms[0])
+  const available=availableRooms(s)
+  const branches=hasBranches(s)
+  const byLane=(a,b)=>(rooms[a].lane??a)-(rooms[b].lane??b)
+  const ordered=rooms.map((_,index)=>index).sort(byLane)
+  const directions={2:['左路','右路'],3:['左路','中路','右路'],4:['左路','中左路','中右路','右路']}
   const label=s.floor===1?'入场券只有半张':s.floor===10?'赌城最后一桌':s.floor===31?'半张票的背面':k?(rooms[0].trial?'封印试炼':k.title):'高塔里的岔路'
   const line=s.floor===1?'「另一半，赢了我就给你。」52D 把骰子推过桌沿。挑一个对手，往第十层走。':
     s.floor===10?'52D 把发卡摘下，压在半张入场券上。「你想押什么？」':
     s.floor===31?'「你还记得吗？我们赌的，从来就不是这张票。」':k?'「'+k.quote+'」':'生命、金币、遗物和牌组会带到下一层。只能选一条路。'
-  return title('第 '+s.floor+' 层　/　'+chapters[chapter(s.floor)],label,line)+
-    '<div class="choices">'+rooms.map((r,i)=>{
+  const choices=title('第 '+s.floor+' 层　/　'+chapters[chapter(s.floor)],label,line)+
+    '<div class="choices">'+ordered.filter(i=>available.includes(i)).map(i=>{
+      const r=rooms[i]
       const boss=keeperOf(r)
       const extra=rooms[r.special||r.kind]
+      const stops=branches?branchHighlights(s,i):[]
+      const ahead=stops.length?'<small class="route-stops">'+stops.map(({floor,label,optional})=>`<span>${floor}F ${label}${optional?'（可选）':''}</span>`).join('')+'</small>':''
+      const load=branches&&available.length>1?branchLoad(s,i):[]
+      const threats=load.flatMap(([min,max],i)=>max?[`${min===max?min:`${min}–${max}`} 场${i?'精英或试炼':'普通战斗'}`]:[])
+      const forecast=threats.length?`<small class="route-load">之后 · ${threats.join(' / ')}</small>`:''
+      const lane=branches&&rooms.length>1?directions[rooms.length][ordered.indexOf(i)]+'　·　':''
       const desc=extra?'<p>'+extra[1]+'</p>':r.id===90?'<p>隐藏强敌 · 每次攻击令镜中人本回合攻击 +3，最多 +12；下回合复制你的剩余护甲，最多 10 点。胜利额外获得遗物。</p>':boss?hallmark(boss)+'<p>信物 · '+boss.item+'　'+boss.boon+'</p>'+
-        (r.trial?'<strong>胜利可得一枚封印。绕行会错过隐藏终章。</strong>':''):
+        (r.trial?'<p class="gold">胜利可得一枚封印。绕行会错过隐藏终章。</p>':''):
         '<p>'+(s.floor===10?'半血后提升攻击':s.floor===31?'每回合逆序借用一件信物原主的技能。第 4 张牌起每张使本回合进攻 +4，半血后狂怒。':
-        r.kind==='fight'?'赢得 '+goldLabel((goldFor(s,'fight')+(s.items.includes(3)?12:0))+' 枚金币')+'，三选一收牌':hints[r.kind])+'</p>'
-      return button('enter','<small>'+(icons[r.kind]||'✦')+'　'+(kinds[r.kind]||'险境')+'</small><h3>'+roomName(r)+'</h3>'+
-        (['fight','elite','boss'].includes(r.kind)?'<span>'+preview(s,r.id,r)+'</span>'+modifiers(s,r).map(t=>'<p class="gold">'+t+' · '+traits[t]+'</p>').join(''):'')+desc+'<strong>进入　→</strong>',i,'choice '+r.kind)
+        r.kind==='fight'?'赢得 '+goldLabel((goldFor(s,'fight')+(s.items.includes(3)?12:0))+' 枚金币')+'，三选一收牌':
+          r.kind==='rest'?`恢复 ${Math.min(s.max-s.hp,restGain(s))} 点生命，或强化一张牌`:hints[r.kind])+'</p>'
+      return button('enter','<small>'+lane+(icons[r.kind]||'✦')+'　'+(kinds[r.kind]||'险境')+'</small><h3>'+roomName(r)+'</h3>'+
+        (['fight','elite','boss'].includes(r.kind)?'<span>'+preview(s,r.id,r)+'</span>'+modifiers(s,r).map(t=>'<p class="gold">'+t+' · '+traits[t]+'</p>').join(''):'')+
+        desc+ahead+forecast+'<strong>进入　→</strong>',i,'choice '+r.kind)
     }).join('')+'</div>'
+  return illustrated?`<div class="illustrated-route">${routeSheet(s,artPreview)}<section class="route-choices">${choices}</section></div>`:
+    (branches?'<details class="text-route"><summary>查看路线</summary>'+routeSheet(s)+'</details>':'')+choices
 }
-function furyPanel(s){
+function furyPanel(s,compact){
   const f=s.fight
   const price=s.awake==='嗜血之王'?3:4
   const locked=f.spent||f.fury<price
@@ -115,14 +169,14 @@ function furyPanel(s){
     <div><b>血怒　${f.fury} / 12</b>　每段伤害 +${furyPower(s)}
       <div class="rage-meter">${Array.from({length:12},(_,i)=>'<i class="'+(i<f.fury?'lit':'')+'"></i>').join('')}</div>
     </div>
-    <p aria-live="polite">${f.burst?'狂击就绪 · 本回合下次攻击 +'+f.burst:f.burstUsed?'狂击已结算':f.spent?'饮血已用 · 恢复生命':'狂击需 '+price+' 血怒，饮血需 4 · 饮血每 3 伤回 1，整场一次。'}</p>
+    ${compact&&!f.burst?'':`<p aria-live="polite">${f.burst?'狂击就绪 · 本回合下次攻击 +'+f.burst:f.burstUsed?'狂击已结算':f.spent?'饮血已用 · 恢复生命':'狂击需 '+price+' 血怒，饮血需 4 · 饮血每 3 伤回 1，整场一次。'}</p>`}
     <div>${button('burst','狂击 +'+burstDamage(s),0,'',locked)} ${button('drain',f.drained?'饮血已用':'饮血 +'+drainGain(s),0,'',locked||f.fury<4||!drainGain(s))}</div>
   </div>`
 }
-function professionPanel(s){
+function professionPanel(s,compact=false){
   const f=s.fight
   if(s.role==='gambler')return ''
-  if(s.role==='berserker')return furyPanel(s)
+  if(s.role==='berserker')return furyPanel(s,compact)
   let line='',controls='',tip=''
   const blocked=f.used>=24||f.jobUsed
   if(s.role==='sentinel'){
@@ -150,9 +204,9 @@ function professionPanel(s){
   }
   if(s.awake)tip+=' '+s.awake+' · '+awakenings[s.role].find(([name])=>name===s.awake)?.[1]
   if(s.inverse)tip=inversions[s.role]+' '+tip
-  return `<section class="profession" style="--job:${colors[s.role]}"><b>${line}</b><div>${controls}</div><details><summary>${roleOf(s).talent.name} · 规则</summary>${tip}</details></section>`
+  return `<section class="profession" style="--job:${colors[s.role]}"><b>${line}</b><div>${controls}</div>${compact?'':`<details><summary>${roleOf(s).talent.name} · 规则</summary>${tip}</details>`}</section>`
 }
-function wager(s){
+function wager(s,compact=false){
   const f=s.fight
   if(s.role!=='gambler'&&!s.items.includes(86))return ''
   const available=f.hand.some((id,i)=>card(id).checks&&playable(s,id,i))
@@ -161,12 +215,12 @@ function wager(s){
   const result=[...(f.lastCheck||'')].map(die).join('')
   return `<div class="bankroll">
     <b class="tokens" aria-live="polite" title="仅本场使用。自然判定成功 +2，加注成功 +3，必胜和改判不产筹码。">筹码 ${f.chips} / ${limits.chips}</b>
-    <small>${f.exchanged?'本回合已兑换':s.awake==='赌场大亨'?'剩余兑换 '+(2-f.exchanges)+' 次':'每回合二选一'}</small>
+    ${compact?'':`<small>${f.exchanged?'本回合已兑换':s.awake==='赌场大亨'?'剩余兑换 '+(2-f.exchanges)+' 次':'每回合二选一'}</small>`}
     <div>${button('buyFix','6 枚换 2 次必胜',0,'',!canExchange(s,'buyFix'))}
     ${button('buyEnergy','8 枚换 1 能量',0,'',!canExchange(s,'buyEnergy'))}</div>
   </div>`+(s.role!=='gambler'?'':`<div class="wager${f.raising?' raised':''}">
-    <div><b class="gold">♠ 赌徒</b>　下次判定 <strong>${odds(s)}</strong>${result?'<span class="dice history-dice" aria-label="上次判定">上次 '+result+'</span>':''}</div>
-    <p aria-live="polite">${f.wagerResult||(f.raising?'只押第一枚，保留必胜和骰盅。':'')+(s.awake==='命运赌徒'?'押中 +'+6*chipMultiplier+' 筹码、2 能量并抽 2 张。押输最多丢 4 枚，下回合少抽 1 张，敌人进攻 +6，立即获得 1 次必胜。':'押中 +'+(s.awake==='赌场大亨'?4:3)*chipMultiplier+' 筹码、1 能量并抽 1 张。押输最多丢 2 枚，下回合少抽 1 张，'+risk+'。')}</p>
+    <div>${compact?'':'<b class="gold">♠ 赌徒</b>　'}下次判定 <strong>${odds(s)}</strong>${result?'<span class="dice history-dice" aria-label="上次判定">上次 '+result+'</span>':''}</div>
+    ${compact&&!f.wagerResult?'':`<p aria-live="polite">${f.wagerResult||(f.raising?'只押第一枚，保留必胜和骰盅。':'')+(s.awake==='命运赌徒'?'押中 +'+6*chipMultiplier+' 筹码、2 能量并抽 2 张。押输最多丢 4 枚，下回合少抽 1 张，敌人进攻 +6，立即获得 1 次必胜。':'押中 +'+(s.awake==='赌场大亨'?4:3)*chipMultiplier+' 筹码、1 能量并抽 1 张。押输最多丢 2 枚，下回合少抽 1 张，'+risk+'。')}</p>`}
     ${button('raise',f.wagerResult?'本回合已押':f.raising?'撤销加注':'加注 · '+raiseOdds(s)+'%',0,f.raising?'primary':raiseOdds(s)<50?'raise-low':raiseOdds(s)>=75?'raise-high':'',!!f.wagerResult||(!available&&!f.raising))}
   </div>`)
 }
@@ -176,38 +230,78 @@ function energyMeter(f){
   return `<div class="resources"><b class="gold">能量 ${f.energy}</b>
     <span class="energy-meter" role="meter" aria-label="剩余能量" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${f.energy}">${segments}</span></div>`
 }
-function battle(s){
-  if(s.fight.bet)return title('庄家邀约','押一把？','五成赢 2 能量，失败扣 6 生命。当前金币 '+s.cash+'，生命 '+s.hp)+button('bet','接受')+button('bet','拒绝 · 敌人 +8 甲',1)+button('bet','支付 15 金币',2,'',s.cash<15)
-  if(s.fight.pledge?.length)return title('终局庄家','收债','选一件遗物，暂时封印两个回合。')+s.fight.pledge.map((id,i)=>button('seal',relics[id][0]+' · '+relics[id][1],i,'choice')).join('')
+function battleSupplies(s){
+  const ward=s.fight?.sealed
+  const items=s.items.map(id=>`<li${id===ward?' class="sealed"':''}><b>${relics[id][0]}</b>${id===ward?'（封印）':''}<br>${relics[id][1]}</li>`).join('')
+  const tokens=s.trophies.map(id=>`<li><b>${keepers[id].item}</b><br>${keepers[id].boon}</li>`).join('')
+  return `<section class="battle-supplies" aria-label="本局资源">
+    <b>${roleOf(s).name}</b><span>第 ${s.floor} 层</span><span>${s.daily?'每日 · ':''}升格 ${s.level||0}${s.inverse?' · 逆位':''}</span><span class="gold">金币 ${s.cash}</span>
+    <span>${s.practice?'试战':'封印 '+s.seals+'/2'}</span>
+    <details><summary>遗物 ${s.items.length}${s.trophies.length?' · 信物 '+s.trophies.length:''}</summary><ul>${items+tokens||'<li>尚无遗物。</li>'}</ul></details>
+  </section>`
+}
+function battle(s,illustrated,artPreview,backdrop){
+  const board=content=>{
+    if(!illustrated)return content
+    const supplies=battleSupplies(s)
+    return artPreview?battleStage(s,true,backdrop,{supplies,content}):
+      `${supplies}<section class="battle-board" aria-label="战斗桌面">${battleStage(s,false,backdrop)}${content}</section>`
+  }
+  if(s.fight.bet)return board('<div class="battle-prompt">'+title('庄家邀约','押一把？','五成赢 2 能量，失败扣 6 生命。当前金币 '+s.cash+'，生命 '+s.hp)+button('bet','接受')+button('bet','拒绝 · 敌人 +8 甲',1)+button('bet','支付 15 金币',2,'',s.cash<15)+'</div>')
+  if(s.fight.pledge?.length)return board('<div class="battle-prompt">'+title('终局庄家','收债','选一件遗物，暂时封印两个回合。')+s.fight.pledge.map((id,i)=>button('seal',relics[id][0]+' · '+relics[id][1],i,'choice')).join('')+'</div>')
   const f=s.fight,{action,damage,victory,lost,revived}=endPreview(s)
   const forecast=victory?'结束回合即可赢得战斗':lost?'若现在结束，本局将落败':revived?'若现在结束，将触发保命效果':damage?'若现在结束，将损失 '+damage+' 点生命':'本回合预计不会受伤'
   const curses=f.haunts.map(card)
   const playableNow=f.hand.some((id,i)=>playable(s,id,i))
-  return `${challengeInfo(s)}<div class="encounter">
+  const hand=list(f.hand,(id,i)=>face(id,i,'play',!playable(s,id,i),false,actualCost(s,id,i),s,illustrated))
+  const measures=`<div class="encounter">
     <div><small>第 ${f.turn} 回合　/　${kinds[s.room.kind]}</small><h2>${roomName(s.room)}</h2>
     <b class="red">生命 ${f.hp} / ${f.max}</b>　${bar(f.hp,f.max,f.armor,'敌人生命')}
     ${effects(s,true)}</div>
     <div class="intent"><small>敌人意图</small><h3>${action?.text??'不会行动'}</h3>
-    <span>${forecast}</span></div></div>
-    ${f.turn>=fatigueStart-3&&f.poison<f.hp?'<p class="red">'+(fatigueDamage(s)?'疲劳 · 本回合结束失去 '+fatigueDamage(s)+' 点生命，之后每回合多失去 1 点。':'第 '+fatigueStart+' 回合起将受到递增的疲劳伤害。')+'护甲无法抵挡。</p>':''}
+    <span>${forecast}</span></div></div>`
+  const info=`${f.turn>=fatigueStart-3&&f.poison<f.hp?'<p class="red">'+(fatigueDamage(s)?'疲劳 · 本回合结束失去 '+fatigueDamage(s)+' 点生命，之后每回合多失去 1 点。':'第 '+fatigueStart+' 回合起将受到递增的疲劳伤害。')+'护甲无法抵挡。</p>':''}
     ${keeperOf(s.room)?hallmark(keeperOf(s.room)):f.id===13?hallmark(activeKeeper(s))+
       '<p class="echo">下回合 · '+activeKeeper(s,1).skill+'　'+activeKeeper(s,1).rule+'</p><p class="echo">终局加注 · 第 4 张牌起每张使本回合进攻 +4。回合末若生命不超过一半，狂怒 +4。</p>':''}
-    <section class="player${s.hp*4<=s.max?' danger':''}" aria-label="我的状态">
+    ${!illustrated?`<section class="player${s.hp*4<=s.max?' danger':''}" aria-label="我的状态">
       <div class="health"><b aria-live="polite">♥ 我的生命　${s.hp} / ${s.max}</b>${bar(s.hp,s.max,f.block,'我的生命')}</div>
       ${energyMeter(f)}
       ${button('end','结束回合',0,playableNow?'':'primary')}
       ${effects(s,false)}
-    </section>
+    </section>`:''}
     <details class="ledger"><summary>本回合计数与触发记录</summary>已出 ${f.used} 张 · 攻击 ${f.attacks} 次 · 弃牌 ${f.dropped} 张 · 累计洗牌 ${f.shuffles||0} 次 · 牌组诅咒 ${hexCount(s)} · 被动施毒 ${f.passiveDebt||0}/${limits.passiveDebt} · 幸运毒印 ${f.fortuneProcs||0}/3</details>
-    ${professionPanel(s)}${wager(s)}
+    ${!illustrated?professionPanel(s)+wager(s):''}
     ${f.healed||f.block>=limits.block||f.paid>=7?'<p class="gold">本回合还可治疗 '+healRoom(f)+' · 本场剩余治疗 '+((f.healLimit??limits.heal)-(f.healed||0))+' · 护甲 '+f.block+'/'+limits.block+' · 已耗能量 '+(f.paid||0)+'/'+limits.energy+'</p>':''}
-    <p class="sub">牌面 → 实际 · ↑ 增加，↓ 减少 · 点击出牌　抽牌堆 ${f.pile.length} / 弃牌堆 ${f.discard.length}　洗牌 ${f.turnShuffles||0}/2</p>
-    ${s.items.includes(21)&&f.sealed!==21?'<p class="sub">义眼 · '+(f.pile.slice(-3).reverse().map(id=>card(id).name).join(' → ')||'抽牌堆已空')+'</p>':''}
+    ${!illustrated?`<p class="sub">牌面 → 实际 · ↑ 增加，↓ 减少 · 点击出牌　抽牌堆 ${f.pile.length} / 弃牌堆 ${f.discard.length}　洗牌 ${f.turnShuffles||0}/2</p>`:''}
+    ${!illustrated&&s.items.includes(21)&&f.sealed!==21?'<p class="sub">义眼 · '+(f.pile.slice(-3).reverse().map(id=>card(id).name).join(' → ')||'抽牌堆已空')+'</p>':''}
     ${curses.length?'<p class="malice">已附身 · 回合末反噬'+curses.map(c=>'<br>'+c.name+' · '+c.penalty).join('')+'</p>':''}
-    ${list(f.hand,(id,i)=>face(id,i,'play',!playable(s,id,i),false,actualCost(s,id,i),s))}
     ${f.used>=16?'<p>本回合已出 '+f.used+' / 24 张牌。</p>':''}
-    ${playableNow?'':'<p class="gold">暂无可用手牌，请结束回合。</p>'}
+    ${!playableNow&&!illustrated?'<p class="gold">暂无可用手牌，请结束回合。</p>':''}
     ${f.id===12?'<p>52D 在回合末生命不超过一半时进入狂怒，之后进攻 +4。</p>':''}`
+  if(!illustrated)return challengeInfo(s)+measures+info+hand
+  const total=Math.max(3,f.energy+(f.paid||0))
+  const orbs=Array.from({length:total},(_,i)=>`<i class="${i<f.energy?'lit':''}"></i>`).join('')
+  const pile=(kind,label,ids)=>{
+    const counts=new Map()
+    for(const id of ids)counts.set(id,(counts.get(id)||0)+1)
+    const list=[...counts].sort(([id],[other])=>id-other).map(([id,n])=>`<li>${card(id).name}${n>1?' ×'+n:''}</li>`)
+    const peek=kind==='draw'&&s.items.includes(21)&&f.sealed!==21?'<li class="gold">义眼 · '+(ids.slice(-3).reverse().map(id=>card(id).name).join(' → ')||'牌堆已空')+'</li>':''
+    return `<details class="battle-stack"><summary class="battle-pile" data-pile="${kind}"><i></i>${label} <b data-battle-count="${kind}">${ids.length}</b></summary>
+      <ul aria-label="${label}堆">${peek}${list.join('')||'<li>空</li>'}</ul></details>`
+  }
+  const career=`<div class="battle-career" data-career="${s.role}" aria-label="${roleOf(s).name}职业操作">${professionPanel(s,true)}${wager(s,true)}</div>`
+  const handControl=`<div class="battle-hand"${artPreview?' id="ascent-hand"':''} tabindex="0" aria-label="手牌，可横向滚动">${hand}</div>`
+  const draw=pile('draw','抽牌',f.pile),discard=pile('discard','弃牌',f.discard)
+  const centeredEnergy=artPreview&&isPixel()
+  const energy=`<span class="battle-orb-group${f.energy?'':' empty'}"${centeredEnergy?' role="status"':''}><span class="battle-energy-value">能量 <b data-battle-count="energy">${f.energy}</b></span><span class="battle-orbs" aria-hidden="true">${orbs}</span></span>`
+  const turn=`<span class="battle-turn-controls"><small class="battle-forecast${damage?' warns':''}">${forecast}</small>${button('end','结束回合',0,playableNow?'battle-end':'battle-end ready')}</span>`
+  const hint=`<p class="hand-tip"><span>点牌选定后点目标，或直接拖牌</span><span>点牌选定后点目标，长按查看效果</span></p>`
+  return board(`<section class="battle-table" aria-label="出牌区">${career}${artPreview?
+    `${centeredEnergy?`<div class="combat-energy-center">${energy}</div>`:''}
+    <div class="combat-controls"><div class="combat-left">${centeredEnergy?'':energy}${draw}</div>${handControl}<div class="combat-right">${turn}${discard}</div></div>
+    <div class="combat-hand-tools">${hint}<button type="button" data-hand-fold aria-controls="ascent-hand" aria-expanded="true">收起手牌</button></div>`:
+    `${hint}${handControl}<div class="battle-table-bar">${draw}${energy}${discard}${turn}</div>`}
+  </section>`)+`<div class="battle-details">${challengeInfo(s)}${effects(s,false)}${effects(s,true)}${info}</div>`
 }
 function merchandise({kind,id}){
   if(kind==='card')return face(id)
@@ -217,7 +311,7 @@ function merchandise({kind,id}){
   const symbol=relic?'✦ 遗物':kind==='heal'?'♥ 恢复':'✂ 精简'
   return `<span class="card tier-${tier}">
     <span class="card-head"><span class="card-title"><span class="sigil ${relic?'luck':kind==='heal'?'toxin':'guard'}">${symbol}</span> <b>${name}</b></span></span>
-    <span class="description">${text}</span>${relic?rankLabel(tier):''}
+    <span class="description">${text}</span>
   </span>`
 }
 function shop(s){
@@ -231,9 +325,9 @@ function shop(s){
     return `<div class="shop-item${sold?' sold':''}">${buy}${barter?button('barter','改付 '+hp+' 生命',i,'shop-barter',s.hp<=hp):''}</div>`
   })
   return title('夜市','夜市商店','购买后可以继续挑选。金币仅在本局有效。')+
-    '<div class="shop-grid">'+goods.join('')+'</div>'+button('leave','离开夜市 →')
+    deckReadout(s)+'<div class="shop-grid">'+goods.join('')+'</div>'+button('leave','离开夜市 →')
 }
-function scene(s){
+function scene(s,illustrated,artPreview,backdrop){
   if(s.practice&&s.phase!=='battle')return title('图鉴试战 · '+keeperOf(s.room).name,s.phase==='won'?'试战胜利':'试战落败','主线进度未变。')+button('return','返回名录',0,'primary')
   switch(s.phase){
     case 'duplicate':return title('镜像之间','复制并强化一张牌','原牌仍留在牌组中。')+list(s.deck,(id,i)=>face(id,i,'duplicate'))+button('skip','跳过')
@@ -242,8 +336,8 @@ function scene(s){
       '<div class="choices">'+awakenings[s.role].map(([name,text],i)=>button('awaken','<h3>'+name+'</h3><p>'+text+'</p>',i,'choice')).join('')+'</div>'
     case 'thief':return title('奇遇','命运的窃贼','失去 8 点最大生命带走一张异职稀有牌，或选择下方交易。')+
       list(s.stolen,(id,i)=>face(id,i,'steal',s.max<=8))+button('gift','接受噩梦，获得 '+roles[s.giftIndex].name+'天赋 · '+gifts[s.giftIndex])+button('leave','收下 15 金币离开')
-    case 'route':return route(s)
-    case 'battle':return battle(s)
+    case 'route':return route(s,illustrated,artPreview)
+    case 'battle':return battle(s,illustrated,artPreview,backdrop)
     case 'pass':{
       const n=chapter(s.floor),hidden=s.floor===30
       return title(chapters[n]+' · 已攻克',hidden?'两枚封印，一张旧票':'下一站 · '+chapters[n+1],
@@ -253,7 +347,7 @@ function scene(s){
         button('ascend',hidden?'进入隐藏终章':'继续登阶 →',0,'primary')+(hidden?button('finish','收下胜利'):'')
     }
     case 'reward':return title('战斗胜利',s.items.includes(29)?'贪婪之冠 · 还需选 '+s.picks+' 张':'带走一张牌',keeperOf(s.room)?'信物 · '+keeperOf(s.room).item+'　'+keeperOf(s.room).boon+(s.room.trial?' 已获得一枚封印。':''):s.prize!=null?'获得遗物「'+relics[s.prize].slice(0,2).join('」 · '):s.items.includes(29)?'本次必须选择两张牌。':'点击收下，也可以保持精简的牌组。')+
-      list(s.offer,(id,i)=>face(id,i,'take',false,false,undefined,s))+(s.items.includes(29)?'':button('skip','跳过奖励 →'))
+      deckReadout(s)+list(s.offer,(id,i)=>face(id,i,'take',false,false,undefined,s))+(s.items.includes(29)?'':button('skip','不加牌 · 继续 →'))
     case 'event':{
       const [name,line,...choices]=events[s.room.id]
       if(!eventAllowed(s,0)&&!eventAllowed(s,1))return title('奇遇',name,'当前无法达成任何条件。')+button('leave','离开')
@@ -303,7 +397,7 @@ function coverArt(){
         <path d="M0 -260 225 130H-225Z M0 260 225 -130H-225Z"/>
         ${Array.from({length:12},(_,i)=>`<path transform="rotate(${i*30})" fill="#ffdc91" d="M0 -328 3 -317 10 -314 3 -311 0 -300 -3 -311 -10 -314 -3 -317Z"/>`).join('')}
       </svg>
-      <img class="cover-card wheel" alt="" src="/ascent/wheel-of-fortune.webp">
+      <img class="cover-card wheel" alt="" src="${new URL('./wheel-of-fortune.webp',import.meta.url).href}">
       <svg class="cover-card reverse" viewBox="0 0 180 312" stroke="#dbb574" fill="none">
         <rect x="6" y="6" width="168" height="300" rx="4"/><rect x="11" y="11" width="158" height="290"/>
         <path d="M90 12 169 156 90 300 11 156Z M11 11 169 301M11 301 169 11"/>
@@ -313,14 +407,19 @@ function coverArt(){
         </g>
         <circle cx="90" cy="53" r="14"/><circle cx="90" cy="259" r="14"/>
       </svg>
-      <img class="cover-card tower" alt="" src="/ascent/tower.webp">
+      <img class="cover-card tower" alt="" src="${new URL('./tower.webp',import.meta.url).href}">
     </div>`
 }
-function chooseRole(r,active,home){
+function modeButton(illustrated){
+  return `<button type="button" class="ascent-display" data-act="display" aria-pressed="${illustrated}">${illustrated?'切换文字版':'切换动画版'}</button>`
+}
+function chooseRole(r,active,home,illustrated,artPreview){
+  const art=illustrated?heroArt(r.id,artPreview):new URL(r.art,import.meta.url).href
   return `<main class="role-page">
-    <div class="role-top">${button('backView',home?'← 返回主菜单':'← 返回结算')}<small>草饲高塔　/　职业选择</small></div>
+    <div class="role-top">${button('backView',home?'← 返回主菜单':'← 返回结算')}<small>草饲高塔　/　职业选择</small>${modeButton(illustrated)}</div>
     <div class="role-grid">
-      <section class="role-art"><img src="${new URL(r.art,import.meta.url).href}" alt="韦特塔罗 · ${r.tarot}" width="736" height="1280">
+      <section class="role-art">${illustrated&&artPreview?`<b class="tarot-index">${r.arcana}</b>`:''}<img src="${art}" alt="${r.tarot} · ${r.name}" width="${illustrated?512:736}" height="${illustrated?576:1280}">
+        ${illustrated&&artPreview?`<strong class="tarot-caption">${r.tarot}</strong>`:''}
         <p>「${r.motto}」</p>
       </section>
       <section class="role-info">
@@ -344,14 +443,21 @@ function windowButtons(close){
   if(!close)return ''
   return (close.minimize?button('minimize','小窗'):'')+button('close','退出')
 }
-function homePage(s,started,saved,close){
+function homePage(s,started,saved,close,illustrated,artPreview){
   const finished=['won','lost'].includes(s.phase)
   const active=started&&!finished
   const status=active?chapters[chapter(s.floor)]+'　·　第 '+s.floor+' 层　·　生命 '+s.hp+' / '+s.max:
     finished?(s.phase==='won'?'上局通关':'上局止步')+'　·　第 '+s.floor+' 层':'七职业　◆　三章旅程　◆　四十八位守关者'
+  const printedSpread=isRoses()&&rosesWorld('tarot-spread')
+  const mascot=isPixel()&&pixelWorld('cover-emblem')
+  const coverSpread=mascot?`<div class="home-tarot" aria-hidden="true"><img src="${mascot}" width="232" height="218" alt=""></div>`:
+    printedSpread?`<div class="home-tarot" aria-hidden="true"><img src="${printedSpread}" width="600" height="470" alt=""></div>`:
+    isRoses()?`<div class="home-tarot roses-spread" aria-hidden="true">
+      ${['wheel','priestess','tower'].map(name=>`<img src="${rosesReference(name)}" width="290" height="505" alt="">`).join('')}
+    </div>`:`<div class="home-tarot" aria-hidden="true"><img src="${worldArt('tarot-spread')}" width="640" height="640" alt=""></div>`
   return `<section class="cover">
-    <div class="cover-top"><small>52D MEME　 /　文字版</small>${windowButtons(close)}</div>
-    ${coverArt()}
+    <div class="cover-top"><small>52D MEME　 /　${illustrated?'动画版':'文字版'}</small><div>${modeButton(illustrated)} ${windowButtons(close)}</div></div>
+    ${illustrated&&artPreview?coverSpread:coverArt()}
     <div class="home-body">
       <div class="arcana-title" aria-hidden="true">XVI　✦　THE TOWER</div>
       <h1>草饲高塔</h1>
@@ -366,15 +472,113 @@ function homePage(s,started,saved,close){
     </div>
   </section>`
 }
-export function mount(host,uid,close,onPlaying,challenge) {
+export function mount(host,uid,close,onPlaying,challenge,{artPreview=false,demo,resume=false,edition=currentEdition(),onBattleFocus}={}) {
+  const pixel=artPreview&&edition==='pixel',roses=artPreview&&edition==='roses'
   const root=host.attachShadow({mode:'open'})
   const doc=host.ownerDocument
   const css=doc.createElement('link')
   css.rel='stylesheet';css.href=new URL('./style.css',import.meta.url).href
   const panel=doc.createElement('article')
   root.append(css,panel)
+  if(artPreview){
+    const visual=doc.createElement('link')
+    visual.rel='stylesheet';visual.href=new URL('./art-preview.css',import.meta.url).href
+    css.after(visual)
+    if(roses||pixel){
+      const ink=doc.createElement('link')
+      ink.rel='stylesheet';ink.href=(pixel?new URL('./pixel-preview.css',import.meta.url):new URL('./roses-preview.css',import.meta.url)).href
+      visual.after(ink)
+    }
+    const focusCss=doc.createElement('link')
+    focusCss.rel='stylesheet';focusCss.href=new URL('./battle-focus.css',import.meta.url).href
+    panel.before(focusCss)
+  }
+  const disposeHand=bindBattleHand(panel)
+  const viewport=host.closest('dialog')||doc.scrollingElement
+  const priorAnchor=viewport.style.overflowAnchor
+  // Line-height and hand size change during combat. The browser must not pick a new scroll anchor.
+  viewport.style.overflowAnchor='none'
   const scope=onPlaying?.group??'local'
   const legacyKey='52dmeme.ascent.1.'+uid
+  const displayKey=legacyKey+(pixel?'.pixel.display':roses?'.roses.display':'.display')
+  let illustrated=true,fast=false,muted=true,disposed=false,sceneAnimation=null
+  let audio=null
+  const reduce=doc.defaultView.matchMedia('(prefers-reduced-motion: reduce)')
+  const narrowBattle=doc.defaultView.matchMedia(battleFocusQuery)
+  let battleMenu
+  function closeBattleMenu(){
+    if(!battleMenu)return
+    battleMenu.close()
+    battleMenu.remove()
+    battleMenu=null
+    panel.querySelector('.battle-menu-toggle')?.setAttribute('aria-expanded','false')
+  }
+  function syncBattleFocus(){
+    const active=artPreview&&narrowBattle.matches&&panel.classList.contains('in-battle')
+    if(host.hasAttribute('data-battle-focus')===active)return
+    host.toggleAttribute('data-battle-focus',active)
+    if(!active)closeBattleMenu()
+    onBattleFocus?.(active)
+  }
+  function openBattleMenu(opener){
+    if(battleMenu||!host.hasAttribute('data-battle-focus'))return
+    const sheet=doc.createElement('dialog')
+    sheet.className='combat-menu'
+    sheet.setAttribute('aria-label','战斗菜单')
+    sheet.innerHTML=`<div class="combat-menu-head"><h2>战斗菜单</h2><button type="button" data-act="combatMenuClose" autofocus>返回战斗</button></div>`
+    const nav=panel.querySelector(':scope > header nav')?.cloneNode(true)
+    if(nav){nav.setAttribute('aria-label','战斗选项');sheet.append(nav)}
+    const supplies=panel.querySelector('.battle-canvas > .battle-supplies')?.cloneNode(true)
+    if(supplies)sheet.append(supplies)
+    const warning=panel.querySelector(':scope > .status .warning')?.cloneNode(true)
+    if(warning)sheet.append(warning)
+    const notes=panel.querySelector('.battle-layout .battle-details')?.cloneNode(true)
+    const log=panel.querySelector('.battle-layout > aside')?.cloneNode(true)
+    if(notes||log){
+      const more=doc.createElement('details')
+      more.innerHTML='<summary>战斗详情与记录</summary>'
+      if(notes)more.append(notes)
+      if(log)more.append(log)
+      sheet.append(more)
+    }
+    sheet.addEventListener('close',()=>{
+      if(battleMenu!==sheet)return
+      sheet.remove();battleMenu=null
+      opener.setAttribute('aria-expanded','false')
+    })
+    battleMenu=sheet
+    panel.append(sheet)
+    opener.setAttribute('aria-expanded','true')
+    sheet.showModal()
+  }
+  narrowBattle.addEventListener('change',syncBattleFocus)
+  try{
+    illustrated=localStorage.getItem(displayKey)!=='text'
+    fast=localStorage.getItem(displayKey+'.fast')==='1'
+    muted=localStorage.getItem(displayKey+'.sound')!=='1'
+  }catch{}
+  function motionControls(){
+    return `<button type="button" data-act="speed" aria-pressed="${fast}">${fast?'演出 ×2':'演出 ×1'}</button>
+      <button type="button" data-act="sound" aria-pressed="${!muted}">${muted?'音效关':'音效开'}</button>`
+  }
+  const frequencies={card:284,swing:153,hit:108,armor:488,magic:650,dice:811,win:521}
+  function unlockAudio(){
+    if(muted)return
+    const AudioContext=doc.defaultView.AudioContext||doc.defaultView.webkitAudioContext
+    try{
+      if(AudioContext)audio??=new AudioContext()
+      if(audio?.state==='suspended')void audio.resume().catch(()=>{})
+    }catch{}
+  }
+  function sound(effect){
+    if(muted||!audio||audio.state!=='running')return
+    const oscillator=audio.createOscillator(),volume=audio.createGain(),now=audio.currentTime
+    oscillator.type=effect==='hit'?'triangle':'sine'
+    oscillator.frequency.setValueAtTime(frequencies[effect],now)
+    oscillator.frequency.exponentialRampToValueAtTime(frequencies[effect]*(effect==='magic'||effect==='win'?1.48:.54),now+.11)
+    volume.gain.setValueAtTime(.045,now);volume.gain.exponentialRampToValueAtTime(.001,now+.13)
+    oscillator.connect(volume).connect(audio.destination);oscillator.start(now);oscillator.stop(now+.14)
+  }
   const normalKey=onPlaying?.group?legacyKey+'.group.'+scope:legacyKey
   const profileKey=legacyKey+'.profile.'+scope
   const dailyKey=profileKey+'.daily'
@@ -409,6 +613,20 @@ export function mount(host,uid,close,onPlaying,challenge) {
   if(!started)s=fresh()
   restore(s)
   let ordinary=s
+  if(resume&&started&&!['won','lost'].includes(s.phase))home=false
+  if(demo){
+    selected=roles.find(r=>r.id===demo.role)||roles[0]
+    if(demo.screen==='roles'){view='roles';illustrated=true}
+    else if(demo.screen==='battle'){
+      mainRun=s
+      s=practice(create(52,selected.id),demo.boss??[0,16,32,47][demo.backdrop]??0)
+      illustrated=true
+      if(s.role==='berserker')s.fight.fury=4
+      if(s.role==='reaper')s.fight.souls=3
+      if(s.role==='alchemist')s.fight.mix=[0,1]
+      if(s.role==='gambler')s.fight.hand[0]=2
+    }
+  }
   if(onPlaying?.resume?.playing){
     if(onPlaying.resume.daily===dayOf()){
       const current=load(dailyKey)
@@ -438,7 +656,7 @@ export function mount(host,uid,close,onPlaying,challenge) {
     if(pending.has(run))return
     pending.add(run)
     notice='正在核验群榜成绩…'
-    onPlaying.scores({seed:run.initialSeed,job:roles.indexOf(roleOf(run)),level:run.level,inverse:run.inverse,day:run.daily||0,moves:run.moves}).then(()=>{
+    onPlaying.scores({seed:run.initialSeed,job:roles.indexOf(roleOf(run)),level:run.level,inverse:run.inverse,day:run.daily||0,mapVersion:run.mapVersion||1,moves:run.moves}).then(()=>{
       run.synced=true
       if(!run.daily&&run.phase==='won'){
         progress.best[run.role]=Math.max(progress.best[run.role]??-1,run.level)
@@ -453,15 +671,37 @@ export function mount(host,uid,close,onPlaying,challenge) {
     if(s.practice)return
     try{localStorage.setItem(key,JSON.stringify(s));saved=true}catch{saved=false}
   }
-  function render(){
+  function centerMap(){
+    const scroll=panel.querySelector('.ink-scroll'),current=scroll?.querySelector('.ink-row.current')
+    if(current&&scroll.clientHeight){
+      const offset=current.getBoundingClientRect().top-scroll.getBoundingClientRect().top
+      scroll.scrollTop+=offset-(scroll.clientHeight-current.offsetHeight)/2
+    }
+  }
+  function render(keepScroll=false){return withEdition(edition,()=>renderEdition(keepScroll))}
+  function renderEdition(keepScroll){
+    if(disposed||sceneAnimation)return
+    closeBattleMenu()
+    const previousTop=keepScroll?viewport.scrollTop:0
+    panel.style.minHeight=''
+    panel.classList.remove('in-battle')
+    panel.classList.toggle('illustrated',illustrated)
+    panel.classList.toggle('art-preview',illustrated&&artPreview)
+    panel.classList.toggle('roses-preview',illustrated&&roses)
+    panel.classList.toggle('pixel-preview',illustrated&&pixel)
+    const previousHand=panel.querySelector('.battle-hand')?.scrollLeft||0
+    const activeHand=root.activeElement?.closest('.battle-hand button[data-act="play"]')
+    const handIndex=activeHand?Number(activeHand.dataset.i):null
     const f=s.fight
-    const snapshot=Number.isInteger(s.initialSeed)?[s.floor,s.hp,s.max,f?.hp??0,f?.block??0,f?.turn??0,s.initialSeed,roles.indexOf(roleOf(s)),f?.poison??0,f?.energy??0,s.path??0,1000+(s.level||0)+100*Number(!!s.inverse),...s.deck.slice(0,78)]:null
+    const snapshot=Number.isInteger(s.initialSeed)?[s.floor,s.hp,s.max,f?.hp??0,f?.block??0,f?.turn??0,s.initialSeed,roles.indexOf(roleOf(s)),f?.poison??0,f?.energy??0,s.path??0,
+      (s.mapVersion||1)*1000+(s.level||0)+100*Number(!!s.inverse),...s.deck.slice(0,78)]:null
     if(onPlaying)onPlaying.daily=s.daily||0
     onPlaying?.((!home||!!s.practice)&&!['won','lost'].includes(s.phase),snapshot)
     const deck=view==='deck',help=view==='help',role=roleOf(s)
     if(view==='roles'){
+      syncBattleFocus()
       panel.classList.remove('on-cover')
-      panel.innerHTML=chooseRole(selected,started&&!['won','lost'].includes(s.phase)?s:null,home)
+      panel.innerHTML=chooseRole(selected,started&&!['won','lost'].includes(s.phase)?s:null,home,illustrated,artPreview)
       const cleared=progress.best[selected.id]??-1
       if(challenge?.level!=null&&cleared>=challenge.level-1)level=challenge.level
       if(challenge?.inverse&&cleared>=0)inverse=true
@@ -475,7 +715,7 @@ export function mount(host,uid,close,onPlaying,challenge) {
       const change=()=>{
         level=Number(panel.querySelector('#level').value)
         inverse=panel.querySelector('#inverse').checked
-        challenge={path:challenge?.path,seed:panel.querySelector('#seed').value}
+        challenge={...challenge,seed:panel.querySelector('#seed').value}
         render()
       }
       panel.querySelector('#level').onchange=change
@@ -490,25 +730,47 @@ export function mount(host,uid,close,onPlaying,challenge) {
       return
     }
     if(home&&!s.practice){
+      syncBattleFocus()
       const body=view==='records'?records(progress,remote,!!onPlaying?.scores)+notice:view==='collection'?collection():help?rules:view==='codex'?codex(s):''
       panel.classList.toggle('on-cover',!body)
-      panel.innerHTML=body?button('backView','← 返回主菜单')+'<main class="menu-view">'+body+'</main>':homePage(s,started,saved,close)
+      panel.innerHTML=body?button('backView','← 返回主菜单')+modeButton(illustrated)+'<main class="menu-view">'+body+'</main>':homePage(s,started,saved,close,illustrated,artPreview)
       return
     }
     panel.classList.remove('on-cover')
     const start=chapter(s.floor)*10
-    const main=view==='codex'?codex(s):deck?title('本局牌组','全部 '+s.deck.length+' 张','按获得顺序排列，⁺ 表示已经强化。')+list(s.deck,(id,i)=>face(id,i)):
-      help?rules:scene(s)
-    panel.innerHTML=`<header><div><small>52D MEME　 /　文字试玩版</small><h1>草饲高塔 <em>${s.practice?'图鉴试战':chapters[chapter(s.floor)]}</em></h1></div>
-      <nav>${button('deck','牌组 '+s.deck.length)}${button('help','规则')}${s.practice?button('return','结束试战'):button('codex','名录')+button('home','主菜单')}${windowButtons(close)}</nav></header>
+    const main=view==='codex'?codex(s):deck?title('本局牌组','全部 '+s.deck.length+' 张','按获得顺序排列，⁺ 表示已经强化。')+deckReadout(s)+list(s.deck,(id,i)=>face(id,i)):
+      help?rules:scene(s,illustrated,artPreview,demo?.screen==='battle'&&s.practice?demo.backdrop:undefined)
+    const showMap=illustrated&&s.phase==='route'&&!view
+    const showBattle=illustrated&&s.phase==='battle'&&!view
+    panel.classList.toggle('in-battle',showBattle)
+    syncBattleFocus()
+    panel.innerHTML=`<header><div><small>52D MEME　 /　${illustrated?'动画版':'文字版'}</small><h1>草饲高塔 <em>${s.practice?'图鉴试战':chapters[chapter(s.floor)]}</em></h1></div>
+      <nav>${button('deck','牌组 '+s.deck.length)}${button('help','规则')}${s.practice?button('return','结束试战'):button('codex','名录')+button('home','主菜单')}${modeButton(illustrated)}${illustrated?motionControls():''}${windowButtons(close)}</nav></header>
       <section class="status"><b class="gold">${s.daily?'每日 · ':''}升格 ${s.level||0}${s.inverse?' · 逆位':''}</b>${Number.isInteger(s.initialSeed)?`<span>种子 ${s.initialSeed}</span>`:''}<b>${role.name}${s.awake?' · '+s.awake:''}</b><b class="red">生命 ${s.hp} / ${s.max}</b>${goldLabel('金币 '+s.cash)}${s.practice?'试战 · 不存档':'<b>封印 '+s.seals+'/2</b>'}<span class="${saved?'':'warning'}">${s.practice?'':saved?'已保存至本机':'无法保存，退出会丢失进度'}</span></section>
-      ${s.practice?'':'<div class="track">'+s.route.slice(start,start+10).map((rooms,i)=>{
+      ${s.practice||showMap||showBattle?'':'<div class="track">'+s.route.slice(start,start+10).map((rooms,i)=>{
         const floor=start+i+1
         return '<span title="第 '+floor+' 层" class="'+(floor===s.floor?'current':floor<s.floor?'done':'')+'">'+(floor<s.floor?'✓':rooms[0].trial?'◆':rooms[0].kind==='boss'?'♛':floor)+'</span>'
       }).join('')+'</div>'}
-      <div class="layout"><main>${view?button('backView','← 回到本局'):''}${main}</main>
+      <div class="layout${showMap?' map-layout':showBattle?' battle-layout':''}"><main>${view?button('backView','← 回到本局'):''}${main}</main>
       <aside>${s.inverse?`<p>逆位 · ${inversions[s.role]}</p>`:''}${s.awake?`<p><b>${s.awake}</b> · ${awakenings[role.id].find(([name])=>name===s.awake)?.[1]}</p>`:''}${s.gift!=null?`<p>窃取天赋 · ${gifts[s.gift]}</p>`:''}${s.path?`<p>${paths[s.path].name} · ${paths[s.path].tip}</p>`:''}${suitList(s)}${role.talent?`<section><h3>职业天赋 · ${role.talent.name}</h3><p>${role.talent.text}${s.fight&&role.talent.when==='firstFail'&&s.fight.failures?'（首败护甲已触发）':''}</p></section>`:''}${s.trophies.length?'<section><h3>守关信物 · '+s.trophies.length+'</h3>'+s.trophies.map(id=>'<p><strong>'+keepers[id].item+'</strong>　'+keepers[id].boon+'</p>').join('')+'</section>':''}<section><h3>随身遗物 · ${s.items.length}</h3>${s.items.map(id=>'<p><b class="gold">'+relics[id][0]+'</b>　'+relics[id][1]+'</p>').join('')}</section>
       <section><h3>牌桌记录</h3><ol aria-live="polite">${s.log.map(line=>'<li>'+line+'</li>').join('')}</ol></section></aside></div>`
+    if(showBattle){
+      syncHandFold(panel)
+      const hand=panel.querySelector('.battle-hand')
+      if(hand)hand.scrollLeft=previousHand
+      if(hand&&handIndex!==null){
+        const cards=[...hand.querySelectorAll('button[data-act="play"]:enabled')]
+        const toFocus=cards.find(card=>Number(card.dataset.i)>=handIndex)||cards.at(-1)||panel.querySelector('[data-act="end"]')
+        toFocus?.focus({preventScroll:true})
+      }
+      if(keepScroll){
+        // A shorter hand can shrink the page below the current scroll position.
+        const extra=previousTop-(viewport.scrollHeight-viewport.clientHeight)
+        if(extra>0)panel.style.minHeight=Math.ceil(panel.getBoundingClientRect().height+extra)+'px'
+        if(viewport.scrollTop!==previousTop)viewport.scrollTop=previousTop
+      }
+    }
+    if(showMap)centerMap()
     if(!s.practice&&['lost','won'].includes(s.phase)&&!view){
       const rank=doc.createElement('p')
       rank.textContent=notice||(s.synced?'群榜成绩已核验。':'')
@@ -520,6 +782,7 @@ export function mount(host,uid,close,onPlaying,challenge) {
   panel.addEventListener('pointerdown',e=>{
     clearTimeout(hold)
     inspected=false
+    if(illustrated&&e.target.closest('.battle-hand'))return
     const target=e.target.closest('.card')?.querySelector('.roll-body[title],.prediction[title]')
     if(!target?.title||e.pointerType==='mouse')return
     hold=setTimeout(()=>{
@@ -532,6 +795,28 @@ export function mount(host,uid,close,onPlaying,challenge) {
     },450)
   })
   for(const event of ['pointerup','pointercancel','pointermove'])panel.addEventListener(event,()=>clearTimeout(hold))
+  function highlightMap(target){
+    const map=panel.querySelector('.ink-map')
+    if(!map)return
+    const kind=target?.closest?.('[data-act="mapKind"]')?.dataset.kind||map.querySelector('[data-act="mapKind"][aria-pressed="true"]')?.dataset.kind
+    map.classList.toggle('is-filtering',!!kind)
+    for(const node of map.querySelectorAll('.ink-node'))node.classList.toggle('is-room-match',node.dataset.kind===kind)
+    const choice=target?.closest?.('button[data-act="enter"]')
+    const index=hasBranches(s)?choice?.dataset.i:undefined
+    map.classList.toggle('is-tracing',index!=null)
+    for(const el of map.querySelectorAll('[data-branches]')){
+      el.classList.toggle('is-highlighted',index!=null&&el.dataset.branches.split(' ').includes(index))
+    }
+  }
+  panel.addEventListener('pointerover',e=>{if(e.pointerType==='mouse')highlightMap(e.target)})
+  panel.addEventListener('pointerout',e=>{if(e.pointerType==='mouse')highlightMap(e.relatedTarget)})
+  panel.addEventListener('focusin',e=>{
+    if(e.target.matches(':focus-visible'))highlightMap(e.target)
+  })
+  panel.addEventListener('focusout',e=>highlightMap(e.relatedTarget))
+  panel.addEventListener('toggle',e=>{
+    if(e.target.matches('.text-route[open]'))centerMap()
+  },true)
   let query=''
   function filterRoster(){
     const input=panel.querySelector('.lookup input')
@@ -551,8 +836,29 @@ export function mount(host,uid,close,onPlaying,challenge) {
   panel.addEventListener('click',e=>{
     if(inspected){inspected=false;return}
     const b=e.target.closest('button')
-    if(!b||b.disabled)return
+    if(!b||b.disabled||disposed)return
     const a=b.dataset.act,old=s.phase,prior=view,wasHome=home
+    if(sceneAnimation&&!['minimize','close','skipMotion'].includes(a))return
+    if(a==='combatMenu'){openBattleMenu(b);return}
+    if(battleMenu?.contains(b))closeBattleMenu()
+    if(a==='combatMenuClose')return
+    if(a==='skipMotion'){sceneAnimation?.abort();return}
+    if(a==='mapKind'){
+      const map=b.closest('.ink-map'),active=b.getAttribute('aria-pressed')==='true'
+      for(const option of map.querySelectorAll('[data-act="mapKind"]'))option.setAttribute('aria-pressed',String(option===b&&!active))
+      highlightMap(null)
+      return
+    }
+    if(a==='speed'||a==='sound'){
+      if(a==='speed')fast=!fast
+      else{
+        muted=!muted
+        unlockAudio()
+      }
+      try{localStorage.setItem(displayKey+'.'+(a==='speed'?'fast':'sound'),(a==='speed'?fast:!muted)?'1':'0')}catch{}
+      render();return
+    }
+    unlockAudio()
     if(a==='share'){
       const text='草饲高塔 · '+roleOf(s).name+' · 升格 '+(s.level||0)+(s.inverse?' 逆位':'')+(s.awake?' / '+s.awake:'')+' · 种子 '+s.initialSeed+'，我打到了第 '+s.floor+' 层，来挑战！'
       const note=doc.createElement('p')
@@ -561,9 +867,22 @@ export function mount(host,uid,close,onPlaying,challenge) {
       doc.defaultView.navigator.clipboard?.writeText(text).then(()=>{note.textContent='已复制 · '+text}).catch(()=>{})
       return
     }
-    if(a==='minimize')return close?.minimize()
+    if(a==='minimize'){sceneAnimation?.abort();return close?.minimize()}
     if(a==='close')return close?.()
+    if(a==='display'){
+      const seed=panel.querySelector('#seed')
+      if(seed)challenge={...challenge,seed:seed.value}
+      illustrated=!illustrated
+      try{localStorage.setItem(displayKey,illustrated?'animated':'text')}catch{}
+      render()
+      panel.querySelector('[data-act="display"]')?.focus({preventScroll:true})
+      if(view==='codex')filterRoster()
+      return
+    }
     if(a==='retry'){submit(s);return}
+    let tape
+    const useMotion=illustrated&&!reduce.matches
+    const stage=useMotion?panel.querySelector('.ascent-arena'):null
     if(a==='daily'){
       const day=remote?.day??dayOf(),config=daily(day)
       key=dailyKey
@@ -585,7 +904,7 @@ export function mount(host,uid,close,onPlaying,challenge) {
       const seed=panel.querySelector('#seed').value
       selected=roles[Number(b.dataset.i)]
       level=0;inverse=false
-      challenge=seed?{seed}:null
+      challenge=seed?{seed,mapVersion:challenge?.mapVersion}:null
     }
     else if(['deck','help','codex','collection'].includes(a))view=view===a?'':a
     else if(a==='backView')view=''
@@ -595,7 +914,7 @@ export function mount(host,uid,close,onPlaying,challenge) {
         if(!seed.reportValidity())return
         key=normalKey
         const runSeed=seed.value===''?crypto.getRandomValues(new Uint32Array(1))[0]:Number(seed.value)
-        s=create(runSeed,selected.id,challenge?.path??0,level,inverse)
+        s=create(runSeed,selected.id,challenge?.path??0,level,inverse,challenge?.mapVersion)
         if(!s.path){s.moves=[];s.group=scope}
         notice='';ordinary=s
         challenge=null
@@ -607,15 +926,57 @@ export function mount(host,uid,close,onPlaying,challenge) {
       else {
         const i=Number(b.dataset.i)
         if(!s.practice&&s.moves&&!['won','lost'].includes(s.phase))s.moves.push([a,i])
-        act(s,a,i)
+        if(useMotion&&(s.phase==='battle'||a==='enter'))tape=captureBattle(s,()=>act(s,a,i))
+        else act(s,a,i)
         finishRun()
       }
       save()
     }
-    render()
-    if(view==='codex')filterRoster()
-    if(old!==s.phase||prior!==view||wasHome!==home)host.scrollIntoView({block:'start'})
+    function finish(){
+      render(old==='battle'&&s.phase==='battle'&&prior===view&&wasHome===home)
+      if(view==='codex')filterRoster()
+      if(old!==s.phase||prior!==view||wasHome!==home)host.scrollIntoView({block:'start'})
+    }
+    function animateAction(arena,entry=false){
+      const controller=new AbortController()
+      sceneAnimation=controller
+      panel.setAttribute('data-resolving','')
+      panel.querySelector('.layout')?.setAttribute('aria-busy','true')
+      const skipHost=arena.querySelector('.combat-right')||panel
+      skipHost.insertAdjacentHTML('beforeend',button('skipMotion','跳过演出',0,'battle-skip'))
+      void playBattlePresentation(arena,s,tape,a,b,{speed:fast?2:1,signal:controller.signal,sound,entry}).catch(error=>{
+        console.error('高塔战斗演出',error)
+      }).finally(()=>{
+        sceneAnimation=null
+        panel.removeAttribute('data-resolving')
+        panel.querySelector('.layout')?.removeAttribute('aria-busy')
+        panel.querySelector('.battle-skip')?.remove()
+        if(!disposed){
+          finish()
+          if(a==='end'&&!controller.signal.aborted)panel.querySelector('.battle-canvas .battle-hand')?.classList.add('hand-dealing')
+          const ticker=panel.querySelector('[data-ticker]')
+          if(ticker&&arena.dataset.resultLabel)ticker.textContent=arena.dataset.resultLabel
+        }
+      })
+    }
+    if(stage&&tape&&(tape.events.length||presentationLabels[a]))animateAction(stage)
+    else{
+      finish()
+      const arena=tape?.end&&a==='enter'&&panel.querySelector('.ascent-arena')
+      if(arena)animateAction(arena,true)
+    }
   })
   render()
   sync()
+  return ()=>{
+    disposed=true
+    viewport.style.overflowAnchor=priorAnchor
+    narrowBattle.removeEventListener('change',syncBattleFocus)
+    closeBattleMenu()
+    host.removeAttribute('data-battle-focus')
+    clearTimeout(hold)
+    disposeHand()
+    sceneAnimation?.abort()
+    void audio?.close().catch(()=>{})
+  }
 }

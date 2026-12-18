@@ -39,7 +39,7 @@ for(const r of roles){
   const run=create(40,r.id)
   for(const [, ,a,b] of events)if(a.card!=null)assert.notEqual(eventCard(run,a.card),eventCard(run,b.card))
   for(const [i,[name]] of awakenings[r.id].entries()){
-    const s=create(40,r.id)
+    const s=create(40,r.id,0,0,false,1)
     s.floor=5;act(s,'enter');s.fight.hp=1;s.fight.hand=[0];act(s,'play')
     assert.equal(s.phase,'reward')
     act(s,'skip');assert.equal(s.phase,'awakening')

@@ -3,6 +3,8 @@ import {owners,partner,careers,awakenings} from './careers.js'
 import {professionState,jobAction,careerEffect,followers,infuse,borrow} from './profession.js'
 import {baseId,cardIndex,upgraded,extraCards,additions,extraRelics,encounters,eventText,schoolOf,rarity,relicTier} from './expansion.js'
 import {keepers,keeperOf,chapter,bonus,adjustDamage,guard,recover} from './keepers.js'
+import {battleEvent} from './combat-events.js'
+import {branchChapter,enterRoute,hasBranches,routeVersion} from './routes.js'
 
 // 随机数随局保存，读取界面不会改变下一抽。
 function roll(s,n){
@@ -17,6 +19,7 @@ function sample(s,pool,n=1){
 function log(s,line){
   s.log.unshift(line)
   s.log.length=Math.min(s.log.length,24)
+  battleEvent(s,'note',{line})
 }
 export const cards=[
   ['直击',1,'hit',6,10,'造成 # 点伤害'],
@@ -229,9 +232,10 @@ function ascend(s){
     s.route.push([{kind:'boss',id:13}])
     heal(s,chapterHeal(s))
   }else{
-    // 每章路线由入场种子生成，日赛中不受之前出牌和奖励随机数影响。
+    // 新分岔和每日路线使用独立的章节种子。旧普通局沿用当时的随机序列。
     const prior=s.seed
-    if(s.daily)s.seed=hash(s.initialSeed,floor)
+    const fixed=s.daily||hasBranches(s)
+    if(fixed)s.seed=hash(s.initialSeed,floor)
     // 同局不重复题型。两章各有一次可跳过的试炼。
     const used=new Set(s.route.flat().filter(keeperOf).map(r=>keeperOf(r).kind))
     const pool=sample(s,[...new Set(keepers.map(k=>k.kind))].filter(k=>!used.has(k)),5)
@@ -246,8 +250,9 @@ function ascend(s){
       else if(i===7)s.route.push([shop,event])
       else s.route.push([{kind:'fight',id:62+(floor===10?0:14)+roll(s,14)},event])
     }
-    if(s.daily)s.seed=prior
+    if(fixed)s.seed=prior
     if(s.level!=null)s.route[floor+6].push(sideRoom(s.initialSeed,floor+7))
+    if(hasBranches(s))branchChapter(s,floor,events.length)
     heal(s,chapterHeal(s))
   }
   next(s)
@@ -263,7 +268,7 @@ export const paths=[
   {name:'血祭',cards:[47,0],tip:'每回合首次主动失血获得 1 甲'},
   {name:'咒契',cards:[96,89],tip:'带着诅咒开战时获得 3 点力量'}
 ]
-export function create(seed,role='gambler',path=0,level=0,inverse=false){
+export function create(seed,role='gambler',path=0,level=0,inverse=false,mapVersion=routeVersion){
   const r=roleOf({role})
   const s={version:1,level,inverse,initialSeed:seed,trophies:[],seals:0,seed,role:r.id,hp:r.hp,max:r.hp,cash:r.cash,floor:1,deck:[...r.deck],items:[...r.items],log:[],wins:0,phase:'route'}
   if(path===0){
@@ -288,6 +293,11 @@ export function create(seed,role='gambler',path=0,level=0,inverse=false){
     return [fight,event]
   })
   s.route[1].push(sideRoom(seed,2))
+  if(hasBranches({mapVersion})){
+    s.mapVersion=mapVersion
+    s.routeVisits=[]
+    branchChapter(s,0,events.length)
+  }
   log(s,'门票已撕开。你带着 '+s.cash+' 枚金币走入地狱赌城。')
   return s
 }
@@ -404,6 +414,7 @@ function hurt(s,n){
   }
   s.hp=next
   if(!s.hp){f.chips=0;s.phase='lost'}
+  if(n)battleEvent(s,'life')
 }
 // 在每个时间点先做标记，再执行抽牌等效果，避免洗牌与弃牌互相递归。
 function fire(s,when){
@@ -541,6 +552,7 @@ function discard(s,n){
   const flowers=s.awake==='飞花'?4*Math.min(removed.length,Math.max(0,3-prior)):0
   f.hp=Math.max(0,f.hp-knives*5-flowers)
   f.discard.push(...removed)
+  battleEvent(s,'discard',{ids:removed})
   if(s.gift===5&&!prior)draw(s,1)
   fire(s,'discard')
 }
@@ -549,6 +561,7 @@ function receive(s,id){
   const f=s.fight
   if(f.hand.length<12)f.hand.push(id)
   else f.discard.push(id)
+  battleEvent(s,'draw',{id})
   if(stain(id)){
     if(id===603&&f.hand.length>1)f.confusion=roll(s,f.hand.length-1)
     return
@@ -569,6 +582,7 @@ function draw(s,n){
       f.pile=sample(s,f.discard,f.discard.length)
       f.discard=[]
       f.shuffles++
+      battleEvent(s,'shuffle')
       if(f.whirl&&!f.triggered.shuffle){f.block+=f.whirl;f.discount++}
       if(has(s,27)&&!f.triggered.shuffle)f.energy++
       fire(s,'shuffle')
@@ -640,6 +654,7 @@ function turn(s){
     hold=Math.min(hold,limits.retain)
   }
   const keep=Math.max(hold,Math.min(limits.retain,Math.floor(f.block*(f.bastion||0)/100)),has(s,24)?Math.min(15,Math.floor(f.block/2)):0,Math.min(f.retain,f.block||0))
+  if(f.turn>1&&keep<f.block)battleEvent(s,'guardReset',{keep})
   f.block=(keep||0)+(has(s,16)?3:0)+(f.turn===1&&has(s,10)?10:0)+f.pact*Math.min(3,hexCount(s))
   if(s.gift===2)f.block+=2
   if(f.turn===1){
@@ -673,6 +688,7 @@ function turn(s){
     if(!s.hp)return
   }
   const count=Math.max(1,5-Number(!!inverted(s,'magician'))+Number(s.gift===0&&f.turn===1)+(has(s,6)?1:0)+f.carry)
+  battleEvent(s,'turn')
   f.reserve=f.carry=0
   if(f.turn===1&&roleOf(s).id==='gambler'&&!f.pile.slice(-count).some(id=>card(id).checks)){
     const pos=f.pile.findLastIndex(id=>card(id).checks)
@@ -828,6 +844,7 @@ function check(s,outcomes){
   if(outcomes&&!fixed&&chance<100)outcomes.weight*=ok?chance/100:1-chance/100
   if(fixed)f.fix--
   const rescued=!raised&&!ok&&has(s,26)&&!f.flipped
+  battleEvent(s,'roll',{result:fixed?'必':rescued?'改':ok?'正':'反',raised})
   if(rescued){f.flipped=true;f.fix++;ok=true;log(s,'seven 掀开骰盅，替你改判了这一次。')}
   if(raised){
     if(ok){
@@ -876,6 +893,7 @@ function victory(s){
   const line=phaseChange(s)
   if(line)log(s,line)
   if(f.hp>0)return false
+  battleEvent(s,'defeat',{side:'enemy'})
   if(s.practice){f.chips=0;s.phase='won';return true}
   s.wins++
   const gold=goldFor(s,s.room.kind)+(has(s,3)?12:0)
@@ -911,10 +929,11 @@ function end(s,preview){
   const crow=crowDamage(s)
   if(crow){
     f.hp=Math.max(0,f.hp-crow)
+    battleEvent(s,'follower',{kind:3})
     log(s,'纸鸦啄击 · 敌方失去 2 点生命。')
   }
   f.hp=Math.max(0,f.hp-f.poison)
-  if(f.poison){log(s,'中毒发作 · 敌人失去 '+f.poison+' 点生命。');f.poison--}
+  if(f.poison){battleEvent(s,'poison');log(s,'中毒发作 · 敌人失去 '+f.poison+' 点生命。');f.poison--}
   if(victory(s))return
   for(const id of f.hand){
     if(id===601)hurt(s,3)
@@ -929,12 +948,14 @@ function end(s,preview){
   }
   const action=intent(s)
   if(preview)preview.action=action
+  battleEvent(s,'enemyTurn')
   if(hasTrait(f,'倒悬')&&f.turn%3===0){
     const change=Math.min(15,f.armor)-Math.min(15,f.block)
     f.block=Math.min(limits.block,f.block+change);f.armor-=change
   }else f.armor=0
   f.blocked=false
   for(const id of f.haunts){
+    battleEvent(s,'curse',{id})
     log(s,card(id).name+'反噬 · '+card(id).penalty+'。')
     switch(baseId(id)){
       case 96:hurt(s,5);break
@@ -948,17 +969,20 @@ function end(s,preview){
   f.last=0
   if(f.stun)log(s,'敌人跳过行动。')
   else if(action.attack!==undefined){
+    battleEvent(s,'attack',{side:'enemy',amount:action.attack})
     f.stored=f.envy=0
     f.protected=false
     f.swings=(f.swings||0)+1
     f.last=attackDamage(action,f.block)
     f.blocked=action.attack>0&&!f.last
     f.block=Math.max(0,f.block-(action.attack-action.pierce))
+    battleEvent(s,'impact',{side:'hero'})
     log(s,'敌人进攻 '+action.attack+'，你损失 '+f.last+' 点生命。')
     hurt(s,f.last)
     const retaliation=(s.path===1?3:0)+f.thorn+(f.stance===1?(s.awake==='荆棘王冠'?23:7):0)
     if(retaliation&&f.blocked){
       f.hp=Math.max(0,f.hp-retaliation)
+      battleEvent(s,'retaliate',{side:'enemy'})
       log(s,'完防反击 · 敌方失去 '+retaliation+' 点生命。')
       if(victory(s))return
     }
@@ -980,8 +1004,10 @@ function end(s,preview){
   f.weak=Math.max(0,f.weak-1)
   f.mark=Math.max(0,f.mark-1)
   f.stun=false
-  f.discard.push(...f.hand)
+  const discarded=f.hand
+  f.discard.push(...discarded)
   f.hand=[]
+  if(discarded.length)battleEvent(s,'discard',{ids:discarded})
   if((f.id===12||f.id===13)&&!f.rage&&f.hp<=f.max/2){
     f.rage=true
     log(s,'52D 笑了。「热身结束。」进攻 +4。')
@@ -1008,6 +1034,7 @@ function play(s,i,outcomes) {
   if(cost!=='X')f.discount=0
   f.paid=(f.paid||0)+paid
   f.energy-=paid
+  battleEvent(s,'play',{id,index:i,exhaust})
   let damage=0,hits=1
   log(s,'打出「'+name+'」。')
   if(checks[type])f.lastCheck=''
@@ -1214,7 +1241,9 @@ function play(s,i,outcomes) {
     f.damageDone=(f.damageDone||0)+Math.min(f.hp,dealt)
     if(dealt)f.wounded=true
     f.armor=Math.max(0,f.armor-adjusted)
+    battleEvent(s,'impact',{side:'enemy',hits})
     f.hp=Math.max(0,f.hp-dealt)
+    battleEvent(s,'life',{side:'enemy'})
     if(hasTrait(f,'命运税')&&dealt>20&&!f.triggered.tax){f.armor+=Math.floor((dealt-20)/2);f.triggered.tax=true}
     if(hasTrait(f,'荆棘')&&f.attacks<=2)hurt(s,2)
     log(s,'「'+name+'」造成 '+dealt+' 点伤害。')
@@ -1247,6 +1276,7 @@ function play(s,i,outcomes) {
   if(!f.hand.length&&!f.empty){f.empty=true;fire(s,'empty')}
   afterAbility(s,previousBlock,priorEnergy)
   if(!exhaust)f.discard.push(id)
+  battleEvent(s,exhaust?'exhaust':'resolve',{id})
   victory(s)
 }
 // 图鉴试战使用当前构筑的副本，固定于第十一层，不推进主线随机数。
@@ -1447,7 +1477,7 @@ export function act(s,action,i=0) {
       if(action==='ascend')ascend(s)
       else if(action==='finish'&&s.floor===30)s.phase='won'
       break
-    case 'route':if(action==='enter'&&s.route[s.floor-1][i])enter(s,s.route[s.floor-1][i]);break
+    case 'route':if(action==='enter'&&enterRoute(s,i))enter(s,s.route[s.floor-1][i]);break
     case 'battle':{
       const f=s.fight,block=f.block,energy=f.energy
       if(f.bet){

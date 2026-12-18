@@ -1,0 +1,22 @@
+:root{color-scheme:dark;font:15px/1.55 system-ui,sans-serif;color:#f2ead7;background:#191b24}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(#242637,#181a24 70vh)}
+main{margin:auto;padding:clamp(14px,4vw,52px);max-width:1140px}
+header,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px 16px}
+header{padding-bottom:13px;border-bottom:1px solid #947c596d}
+h1,p,figure{margin:0}h1{font:700 clamp(24px,5vw,42px)/1.25 "Songti SC",SimSun,serif;letter-spacing:.04em}
+.eyebrow{font-size:11px;color:#dbc1a0;letter-spacing:.18em;margin-bottom:4px}
+nav a{color:#f0cc9e;font-size:13px;text-underline-offset:4px}
+.lede{margin:12px 0 9px;color:#dfd5c3;font-size:14px}
+.controls{margin:0 0 12px}.controls button{color:#fff3d9;background:#393449;border:1px solid #978066;border-radius:5px;padding:5px 10px;min-height:34px;font:inherit;font-size:13px;cursor:pointer}
+.comparison{display:grid;grid-template-columns:repeat(4,minmax(0,232px));gap:clamp(8px,2vw,20px);align-items:start}
+.sample{min-width:0}.sample figcaption{display:block;color:#e3d4b6;text-align:center;font-size:12px;margin-bottom:5px}
+.reference img{display:block;width:100%;height:auto;box-shadow:0 8px 10px #100e17a0;border-radius:5px}
+.tarot-sample{--ink:#25251f;--paper:#f1e3c0;--accent:#555f68;position:relative;min-width:0;padding:7px 7px 0;color:var(--ink);background:var(--paper);border:1px solid #372c21;border-radius:5px;box-shadow:0 8px 10px #100e17a0;text-align:center}
+[data-purpose="pressure"]{--sample-accent:#806026}[data-purpose="shelter"]{--sample-accent:#426579}[data-purpose="setup"]{--sample-accent:#626058}
+.printed-art{display:block;width:100%;height:auto;aspect-ratio:32/43;object-fit:cover;border:1px solid var(--ink)}
+.tarot-sample .cost{position:absolute;display:grid;place-items:center;top:3px;left:3px;width:clamp(24px,4vw,29px);aspect-ratio:1;border:2px double var(--sample-accent,var(--accent));border-radius:50%;color:var(--ink);background:var(--paper);font:700 17px/1 Georgia,serif}
+.tarot-sample h2{font:700 clamp(17px,2.5vw,24px)/1.3 "Songti SC",SimSun,serif;margin:0;padding:5px 2px 4px;border-bottom:1px solid var(--ink);letter-spacing:.05em;color:var(--sample-accent,var(--accent))}
+.tarot-sample .effect{font:13px/1.4 system-ui,sans-serif;text-align:left;padding:6px 3px 8px;min-height:6.1em;overflow-wrap:anywhere}
+.credits{max-width:780px;margin-top:13px;color:#cfc3b0;font-size:12px}
+.comparison.hand-size{grid-template-columns:repeat(4,minmax(0,143px))}.hand-size .tarot-sample .effect{font-size:12px;min-height:7.1em}
+@media(max-width:640px){.comparison,.comparison.hand-size{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.comparison.hand-size{grid-template-columns:repeat(2,minmax(0,141px))}.sample figcaption{font-size:11px}.tarot-sample .effect{font-size:12px;min-height:6.1em}}

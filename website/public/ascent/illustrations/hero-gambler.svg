@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 330">
+  <defs>
+    <linearGradient id="paint" x2="1" y2="1"><stop stop-color="#518c80"/><stop offset="1" stop-color="#214752"/></linearGradient>
+    <pattern id="etch" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M-1 5 5-1m-2 8 5-5" stroke="#241e28" stroke-width=".65" opacity=".45"/></pattern>
+  </defs>
+  <g stroke="#241923" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round">
+<path fill="#b9795f" d="M156 128q-64-39-120 29 40-9 42 18-31 22-45 54 48-14 72 14l40-11Z"/>
+    <path fill="#e9bd74" d="M236 99a54 55 0 1 0 .1 0Z"/><path fill="#513b58" stroke="#a46f52" d="M235 110a42 44 0 1 0 .1 0Z"/>
+    <path fill="none" stroke="#f2cc81" d="M236 115v75m-37-37h75m-64-28 52 53m2-53-53 55"/><path fill="#f2ca7c" d="m236 132 5 14 15 6-15 7-5 15-6-15-15-7 15-6Z"/>
+    <path fill="#363444" d="M105 221l76 1 2 42 45 32-8 14-46-14-29-32-23 37-44 11-13-14 29-26Z"/>
+    <path fill="url(#paint)" d="M111 120q38-14 70 9l19 44-14 35 16 53-28 14-32-29-24 28-42-12 14-46-10-30Z"/>
+    <path fill="#e6bc7e" d="m105 125 19-7 29 37 22-28 20 13-22 29-6 39-14-33-19 19Z"/><path fill="#86334a" d="m124 128 26 17 23-15-14 37-30-14Z"/>
+    <path fill="#dda67d" d="M89 58q11-33 49-37 44 0 61 26l3 29-13 19-3 15-12 1-16 14-30 2-24-19-14-23Z"/>
+    <path fill="#332637" d="M90 88Q65 64 84 39l21-17 30-8 34 4 16 8 24 22-4 27-17-14-4 16-11-15-16 18-5-13-21 19-10-8-11 24Z"/>
+    <path fill="#33405a" d="M77 52q28-44 88-34 38 9 54 30-31-1-51 6-53 11-91-2Z"/><path fill="#dbb673" d="m150 33 7-13 8 11 14-6-5 14-23 2Z"/>
+    <path fill="none" d="m127 91 8-1m33-5 8-1m-26 26 12 1 10-8"/><circle cx="136" cy="94" r="2.4" fill="#251922"/><circle cx="175" cy="88" r="2.4" fill="#251922"/>
+    <path fill="url(#paint)" d="M102 132q-20 0-38 20l-9 28 11 17 29-24 29-12M182 132q29 4 40 28l-5 26-31-7-16-20"/>
+    <path fill="#daa67d" d="m54 176-15 9 6 17 14 0 10-12m133-18 10-17 11 4 2 21-12 10Z"/>
+    <path fill="#efe2b7" d="m24 150 22-10 18 33-20 13Zm9-8 3-21 25 4-6 28Zm10-18 14-18 19 12-10 24Z"/><path fill="#8d4557" d="m44 154 7 5-3 9-7-4Z"/>
+    <path fill="url(#etch)" stroke="none" d="M77 250 100 208l-1 35 21 14-6 15ZM154 178l17 39 28 35-24 11-22-29ZM180 237l13 28 2 13 26 23-6 5-45-36Z"/>
+  </g>
+  <g fill="none" stroke="#fff1d2" stroke-width="1.35" stroke-linecap="round" opacity=".58">
+<path d="M85 43q29-22 70-19m-65 22q32 2 58-4M135 77l12-7m-20 36 11 10m25-7 6-4m-15-9 4-5M105 144l-9 18m14 42-8 28m70-24 10 23M52 218l26-18m22 85 12-13m60 4 18 17M213 114l11-6m24 89 14-8"/>
+  </g>
+</svg>

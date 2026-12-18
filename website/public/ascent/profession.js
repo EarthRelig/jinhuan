@@ -1,5 +1,6 @@
 import {inverted,detach,hasTrait} from './ascension.js'
 import {materials,spirits} from './careers.js'
+import {battleEvent} from './combat-events.js'
 
 export function professionState(){
   return {stance:0,thorn:0,sleeve:[],mix:[],debts:[],army:[],souls:1,dead:0}
@@ -9,6 +10,7 @@ export function infuse(s,kind,count=1){
   const f=s.fight
   for(let i=0;i<count;i++){
     f.mix.push(kind)
+    battleEvent(s,'ingredient',{kind})
     if(f.mix.length<3)continue
     const batch=f.mix.splice(0)
     const [poison,fire,ice]=materials.map((_,id)=>batch.filter(x=>x===id).length)
@@ -32,10 +34,15 @@ export function infuse(s,kind,count=1){
       f.backlash=(f.backlash||0)+1
     }
     s.log.unshift('蒸馏 · '+batch.map(k=>materials[k]).join(' + '))
+    battleEvent(s,'brew',{batch})
   }
 }
-export function summon(f,kind,count=1){
-  while(count-->0&&f.army.length<3)f.army.push({kind,life:2})
+export function summon(s,kind,count=1){
+  const f=s.fight
+  while(count-->0&&f.army.length<3){
+    f.army.push({kind,life:2})
+    battleEvent(s,'summon',{kind,index:f.army.length-1})
+  }
 }
 function die(s,i){
   const f=s.fight
@@ -49,6 +56,7 @@ function die(s,i){
   if(unit.kind===2)f.block+=3*times
   if(s.awake==='安息')f.block+=3
   if(s.awake==='挽歌')direct(f,4)
+  battleEvent(s,'expire',{index:i,kind:unit.kind})
 }
 export function followers(s){
   const f=s.fight
@@ -57,9 +65,11 @@ export function followers(s){
     if(unit.kind===0)direct(f,s.awake==='白骨军团'?5:1)
     if(unit.kind===1)direct(f,1)
     if(unit.kind===2)f.block+=3
-    if(!--unit.life)die(s,i)
+    unit.life--
+    battleEvent(s,'follower',{index:i,kind:unit.kind})
+    if(!unit.life)die(s,i)
   }
-  if(s.gift===6)direct(f,2)
+  if(s.gift===6){direct(f,2);battleEvent(s,'follower',{kind:3})}
 }
 function retrieve(s,i){
   const f=s.fight
@@ -67,6 +77,7 @@ function retrieve(s,i){
   const [slot]=f.sleeve.splice(i,1)
   if(inverted(s,'magician')&&!f.triggered.freeSleeve){f.freeIndex=f.hand.length;f.triggered.freeSleeve=true}
   f.hand.push(slot.id)
+  battleEvent(s,'retrieve',{id:slot.id,index:i})
   if(slot.knife)f.discount++
   if(slot.turn<f.turn&&!f.triggered.returned){
     f.discount++
@@ -78,6 +89,7 @@ export function borrow(s,n){
   const f=s.fight
   f.debts.push({due:f.turn+(inverted(s,'pact')?1:2),n})
   if(s.awake==='收债人'&&!f.triggered.borrow){direct(f,9);f.triggered.borrow=true}
+  battleEvent(s,'contract')
 }
 export function jobAction(s,action,i,card){
   const f=s.fight
@@ -86,6 +98,7 @@ export function jobAction(s,action,i,card){
     if(action==='stashCard'&&f.hand[i]!=null&&f.sleeve.length<3&&f.stashed<(s.awake==='千面'?2:1)){
       const [id]=detach(f,i)
       f.sleeve.push({id,turn:f.turn,knife:card(id).name.startsWith('飞刀')})
+      battleEvent(s,'stash',{id,index:i})
       if(!f.stashed&&f.sealed!==84&&s.items.includes(84))f.block++
       f.stashed++
     }else if(action==='retrieve')retrieve(s,i)
@@ -100,7 +113,7 @@ export function jobAction(s,action,i,card){
     f.energy--;f.paid++;f.haunts.shift();direct(f,9)
   }else if(s.role==='reaper'&&action==='summon'&&i<spirits.length&&f.souls&&f.army.length<3){
     if(s.inverse)f.backlash=1
-    f.souls--;summon(f,i)
+    f.souls--;summon(s,i)
   }else if(s.role==='reaper'&&action==='bury'&&f.army[i])die(s,i)
   else return false
   f.jobUsed=true
@@ -152,9 +165,9 @@ export function careerEffect(s,effects,value,{draw,charge,heal,receive,bleed,gai
       case 'discount':f.discount+=n;break
       case 'combo':damage+=n+Math.min(12,2*f.used);break
       case 'soul':f.souls=Math.min(9,f.souls+n);break
-      case 'bone':summon(f,0,n);break
-      case 'ghost':summon(f,1,n);break
-      case 'golem':summon(f,2,n);break
+      case 'bone':summon(s,0,n);break
+      case 'ghost':summon(s,1,n);break
+      case 'golem':summon(s,2,n);break
       case 'bury':if(f.army.length){die(s,0);damage+=n}break
       case 'army':damage+=n+3*f.army.length;break
       case 'requiem':damage+=n+Math.min(16,2*f.dead);break

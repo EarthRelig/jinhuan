@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>草饲高塔 · 塔罗美术实验室</title>
+<link rel="stylesheet" href="./card-lab.css">
+<body>
+<main>
+  <header class="top">
+    <div><p>草饲高塔 · 美术预览</p><h1>塔罗与高塔</h1></div>
+    <nav aria-label="浏览"><a href="./">打开明亮版</a><a href="./tarot-library.html">1909 塔罗版对照</a><a href="#roster-heading">七个职业</a><a href="#arena-heading">场景</a><a href="#effects-heading">机制特效</a><a href="./card-lab.html">卡面和牌框</a></nav>
+  </header>
+  <section class="world-cover" aria-labelledby="cover-heading">
+    <img class="world-cover-scene" src="./world/cover.webp" alt="月下的高塔">
+    <img class="world-cover-tarot" src="./world/tarot-spread.webp" alt="命运之轮、高塔和女祭司">
+    <div><h2 id="cover-heading">塔罗主界面</h2><p>保留大阿卡纳，以塔罗牌阵和月下高塔组成新版封面。</p><a href="./">进入主界面 →</a> · <a href="./?skin=classic">对比旧版</a></div>
+  </section>
+  <section aria-labelledby="roster-heading">
+    <h2 id="roster-heading">七个职业</h2><p class="lab-note">「试战」直接进入对应职业的演出样局，不计战绩、不改存档。</p>
+    <div id="roster" class="world-grid roster-grid"></div>
+  </section>
+  <section aria-labelledby="arena-heading">
+    <h2 id="arena-heading">战斗场景与界面</h2>
+    <figure class="combat-study">
+      <img src="./world/combat-concept.webp?v=daylight-2" alt="明亮版战斗构图稿：冷暖角色、浅石建筑与塔罗手牌处在同一片场地" width="1600" height="900" loading="lazy">
+      <figcaption>GPT Image 构图稿 · 明亮版 · <a href="./?demo=battle&role=gambler">进入对应实机试战 →</a></figcaption>
+    </figure>
+    <div id="stages" class="world-grid scene-grid"></div>
+  </section>
+  <section aria-labelledby="effects-heading">
+    <h2 id="effects-heading">职业机制特效</h2><p class="lab-note">下方可单独回放特效；实际战斗里还会同步触发角色动作。</p>
+    <div id="effects" class="world-grid effects-grid"></div>
+  </section>
+  <noscript>请启用 JavaScript 来查看美术目录。</noscript>
+</main>
+<script type="module" src="./art-lab.js"></script>
+</body>
+</html>

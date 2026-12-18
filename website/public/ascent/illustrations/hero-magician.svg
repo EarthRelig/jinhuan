@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 330">
+  <defs>
+    <linearGradient id="paint" x2="1" y2="1"><stop stop-color="#956075"/><stop offset="1" stop-color="#462d59"/></linearGradient>
+    <pattern id="etch" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M-1 5 5-1m-2 8 5-5" stroke="#241e28" stroke-width=".65" opacity=".45"/></pattern>
+  </defs>
+  <g stroke="#241923" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round">
+<path fill="#4a3853" d="M105 222l79 0 17 49 35 21-5 19-42-4-34-42-29 40-45 9-6-16 22-27Z"/>
+    <path fill="url(#paint)" d="M106 127q41-18 82 0l17 48-19 39 26 53-31 10-29-30-18 31-50-10 15-43 4-48-15-31Z"/>
+    <path fill="#e7d0af" d="m117 126 30 27 23-25 18 16-26 39 10 38-21 37-26-16 13-38-20-32-11-24Z"/>
+    <path fill="#d2a67d" d="M98 62q5-37 48-41 43-2 59 29l2 27-15 27-21 19-29 6-29-21-13-21Z"/>
+    <path fill="#503951" d="M97 92Q77 67 94 42l15-18 29-11 31 1 18 8 18 23 7 22-16 20-7-21-8 9-21-18-18 18-15-9-15 18-7-13Z"/>
+    <path fill="#d0a96f" d="m96 52 21-12 26 1 20-10 23 3 14 14-8 9-29-8-32 9Z"/>
+    <path fill="none" d="m120 95 13-3m29-6 14 1m-34 23 14 5 15-10"/><circle cx="132" cy="96" r="2"/><circle cx="174" cy="92" r="2"/>
+    <path fill="url(#paint)" d="m104 132-27 14-19-25-15-43-15 3 12 59 32 37 40-13m74-31 29 7 34 33-10 21-31-20-25-19"/>
+    <path fill="#dcb785" d="M37 99 20 24l7-12 9 6 10 79Z"/><path fill="#eed483" d="m20 23-8-11 13-8 9 11Z"/>
+    <path fill="#a66d55" d="M212 202l91 2v14l-92 4Zm7 18 9 78 9-2 0-78m46 0 6 80 10 2-1-82"/>
+    <path fill="#dcb573" d="M226 176h20q0 16-9 16v9h-4v-9q-7-3-7-16Zm29 5 37-12-6 11-29 7Z"/><circle cx="269" cy="193" r="7" fill="#f0cd89"/>
+    <path fill="none" stroke="#f1d178" d="M127 14q-16-20 5-12 8 4 20 15 19 11 27 0 6-16-10-13-12 4-21 16-13 11-21-6Z"/>
+    <path fill="url(#etch)" stroke="none" d="M86 251l24-51-7 44 22 23-25 2Zm70-65 16 17 19 54-20 11-22-29Z"/>
+  </g>
+  <g fill="none" stroke="#fff1d2" stroke-width="1.35" stroke-linecap="round" opacity=".58">
+<path d="M103 46q20-24 46-24m20 12 19 9m-69 62 8 10m61-31-2 11m-45 49 9 13m-40 29-8 35m66 2 17 32m-125-98 11 11m138 14 15 10m27-10 15-3m-48 45 3 24"/>
+  </g>
+</svg>

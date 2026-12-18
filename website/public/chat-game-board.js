@@ -199,19 +199,90 @@ export function openDodge52(doc,gid,report){
   const win=doc.defaultView
   gameWindow(doc,'dodge52','躲避52D',report,(dialog,minimize)=>{
     dialog.className='dodge52-window'
+    const handle=doc.createElement('header')
+    handle.className='dodge52-handle'
+    handle.tabIndex=0
+    handle.title='拖动窗口，也可用方向键移动'
+    handle.setAttribute('aria-label','移动躲避52D窗口')
+    handle.textContent='躲避52D'
     const frame=doc.createElement('iframe')
     frame.title='躲避52D'
     frame.src='/dodge52/index.html?'+new URLSearchParams({gid,viewer:report.viewer})
-    dialog.append(frame)
+    dialog.append(handle,frame)
+    const visual=win.visualViewport
+    const saved=report.resume?.position
+    if(Number.isFinite(saved?.x)&&Number.isFinite(saved?.y))report.position=saved
+    let sizing=null,drag=null
+    function place(){
+      if(!dialog.open)return
+      const view={x:visual?.offsetLeft??0,y:visual?.offsetTop??0,width:visual?.width??win.innerWidth,height:visual?.height??win.innerHeight}
+      const sidebar=sizing?.sidebar??0
+      const desiredWidth=sizing?Math.max(360,sizing.width+sidebar+16):360
+      const width=Math.max(1,Math.floor(Math.min(desiredWidth,view.width-12)))
+      const boardHeight=sizing?Math.min(sizing.width,width-sidebar-16)/sizing.ratio:330
+      const desiredHeight=sizing?Math.max(sidebar?260:0,sizing.chrome+boardHeight+2):530
+      const height=Math.max(1,Math.floor(Math.min(desiredHeight,view.height-handle.offsetHeight-12)))
+      frame.style.width=width+'px'
+      frame.style.height=height+'px'
+      const left=report.position?.x??view.x+(view.width-dialog.offsetWidth)/2
+      const top=report.position?.y??view.y+(view.height-dialog.offsetHeight)/2
+      dialog.style.left=Math.round(Math.min(Math.max(view.x+6,left),Math.max(view.x+6,view.x+view.width-dialog.offsetWidth-6)))+'px'
+      dialog.style.top=Math.round(Math.min(Math.max(view.y+6,top),Math.max(view.y+6,view.y+view.height-dialog.offsetHeight-6)))+'px'
+    }
+    function move(x,y){
+      report.position={x,y}
+      place()
+    }
+    handle.onpointerdown=e=>{
+      if(e.button!==0||drag)return
+      const {left,top}=dialog.getBoundingClientRect()
+      drag={id:e.pointerId,x:e.clientX-left,y:e.clientY-top}
+      handle.setPointerCapture(e.pointerId)
+      dialog.classList.add('dragging')
+    }
+    handle.onpointermove=e=>{
+      if(drag?.id===e.pointerId)move(e.clientX-drag.x,e.clientY-drag.y)
+    }
+    handle.onlostpointercapture=()=>{
+      drag=null
+      dialog.classList.remove('dragging')
+      if(dialog.open&&report.position){
+        report.position={x:dialog.offsetLeft,y:dialog.offsetTop}
+        report.saveWindow?.()
+      }
+    }
+    dialog.onkeydown=e=>{
+      if(e.key==='Escape'){e.preventDefault();minimize();return}
+      if(e.target!==handle)return
+      const step={ArrowLeft:[-16,0],ArrowRight:[16,0],ArrowUp:[0,-16],ArrowDown:[0,16]}[e.key]
+      if(!step)return
+      e.preventDefault()
+      move(dialog.offsetLeft+step[0],dialog.offsetTop+step[1])
+      report.saveWindow?.()
+    }
     function receive(e){
       if(e.source!==frame.contentWindow||e.origin!==win.location.origin||e.data?.type!=='dodge52')return
-      if(typeof e.data.animated==='boolean')dialog.classList.toggle('animated',e.data.animated)
+      const {width,ratio,chrome,sidebar}=e.data
+      if([width,ratio,chrome].every(v=>Number.isFinite(v)&&v>0)){
+        sizing={width,ratio,chrome,sidebar:Number.isFinite(sidebar)&&sidebar>=0?sidebar:0}
+        place()
+      }
       if(e.data.minimize)minimize()
       else if(e.data.close)dialog.close()
       else if(typeof e.data.playing==='boolean')report(e.data.playing)
     }
+    const resize=new win.ResizeObserver(place)
+    resize.observe(handle)
     win.addEventListener('message',receive)
-    dialog.onclick=e=>{if(e.target===dialog)minimize()}
-    return ()=>win.removeEventListener('message',receive)
-  })
+    win.addEventListener('resize',place)
+    visual?.addEventListener('resize',place)
+    visual?.addEventListener('scroll',place)
+    return ()=>{
+      resize.disconnect()
+      win.removeEventListener('message',receive)
+      win.removeEventListener('resize',place)
+      visual?.removeEventListener('resize',place)
+      visual?.removeEventListener('scroll',place)
+    }
+  },{floating:true})
 }

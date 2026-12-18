@@ -4,11 +4,29 @@ import {readFile} from 'node:fs/promises'
 import {once} from 'node:events'
 const {chromium}=await import(process.env.ROULETTE_PLAYWRIGHT||'playwright-core')
 const browser=await chromium.launch({executablePath:process.env.ROULETTE_CHROMIUM||undefined})
+const demo=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/chat.css"><button id="launch">开棋盘</button><button id="chat">聊天</button>
+<script type="module">
+import {openDodge52} from '/chat-game-board.js'
+import {gameWindows} from '/game-window.js'
+const report=()=>{}
+report.viewer=42
+report.group=8
+document.querySelector('#launch').onclick=()=>openDodge52(document,8,report)
+report.resume=gameWindows(window,42).dodge52
+if(report.resume)document.querySelector('#launch').click()
+</script>`
 const server=createServer(async(req,res)=>{
   const file=new URL(req.url,'http://localhost').pathname.slice(1)
-  if(!['index.html','board.js','game.js','style.css'].includes(file))return res.writeHead(404).end()
+  if(file==='chat'){
+    res.setHeader('content-type','text/html')
+    return res.end(demo)
+  }
+  const base=file.replace(/^dodge52\//,'')
+  const shell=['chat.css','chat-game-board.js','game-window.js'].includes(file)
+  if(!shell&&!['index.html','board.js','game.js','style.css'].includes(base))return res.writeHead(404).end()
   res.setHeader('content-type',file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html')
-  res.end(await readFile(new URL('../public/dodge52/'+file,import.meta.url)))
+  res.end(await readFile(new URL('../public/'+(shell?file:'dodge52/'+base),import.meta.url)))
 })
 server.listen(0,'127.0.0.1')
 await once(server,'listening')
@@ -51,18 +69,79 @@ try{
     await page.close()
     console.log(mode,'flag chord, number chord, review and direct hit passed')
   }
-  const clipped=await browser.newPage({viewport:{width:490,height:710}})
-  await clipped.goto(`http://127.0.0.1:${server.address().port}/index.html?mode=animated`)
-  await clipped.selectOption('#level',{index:1})
-  const edges=clipped.locator('#edges')
-  await edges.waitFor()
-  assert.match(await edges.innerText(),/↓ 2 行/)
-  await clipped.locator('.viewport').evaluate(el=>el.scrollTop=el.scrollHeight)
-  await edges.filter({hasText:'↑'}).waitFor()
-  assert.doesNotMatch(await edges.innerText(),/↓/)
-  await clipped.reload()
-  await edges.filter({hasText:'↑'}).waitFor()
-  await clipped.close()
+  for(const {width,height} of [{width:1280,height:900},{width:490,height:710},{width:320,height:568},{width:800,height:360}]){
+    const mobile=width<500
+    const page=await browser.newPage({viewport:{width,height},hasTouch:mobile,isMobile:mobile})
+    page.setDefaultTimeout(10000)
+    await page.goto(`http://127.0.0.1:${server.address().port}/chat`)
+    await page.click('#launch')
+    const floating=page.locator('.dodge52-window[open]')
+    const iframe=floating.locator('iframe')
+    const frame=await (await iframe.elementHandle()).contentFrame()
+    const cells=frame.locator('#grid button')
+    await cells.first().waitFor()
+    assert.equal(await page.locator('dialog:modal').count(),0)
+    const fit=()=>frame.waitForFunction(()=>{
+      const grid=document.querySelector('#grid')
+      const first=grid.firstElementChild.getBoundingClientRect(), last=grid.lastElementChild.getBoundingClientRect()
+      const board=grid.getBoundingClientRect()
+      return first.x>=0&&first.y>=0&&last.right<=innerWidth&&last.bottom<=innerHeight&&
+        board.right<=innerWidth&&board.bottom<=innerHeight&&grid.scrollWidth<=grid.clientWidth+1&&grid.scrollHeight<=grid.clientHeight+1
+    },null,{timeout:10000})
+    for(const mode of ['text','animated']){
+      if(mode==='animated')await frame.click('#mode')
+      for(const [level,count] of [[0,81],[1,256],[2,480],[3,600],[4,768],[5,864]]){
+        await frame.selectOption('#level',{index:level})
+        assert.equal(await cells.count(),count)
+        await fit()
+        assert.equal(await frame.evaluate(()=>window.scrollY),0)
+      }
+    }
+    await frame.selectOption('#level',{index:0})
+    await frame.click('#mode')
+    await fit()
+    await page.locator('#chat').focus()
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'chat')
+    if(width>=1024)await page.click('#chat')
+    const title=floating.locator('.dodge52-handle')
+    const initial=await floating.boundingBox()
+    if(mobile){
+      const session=await page.context().newCDPSession(page)
+      const box=await title.boundingBox()
+      await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+50,y:box.y+15}]})
+      await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:box.x+90,y:box.y+48}]})
+      await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+    }else{
+      const box=await title.boundingBox()
+      await page.mouse.move(box.x+50,box.y+15)
+      await page.mouse.down()
+      await page.mouse.move(box.x+90,box.y+48,{steps:4})
+      await page.mouse.up()
+    }
+    const moved=await floating.boundingBox()
+    assert.ok(moved.y>initial.y,JSON.stringify({initial,moved}))
+    assert.ok(moved.x>=0&&moved.y>=0&&moved.x+moved.width<=width&&moved.y+moved.height<=height)
+    if(mobile){await cells.nth(40).tap();await cells.nth(40).tap()}
+    else await cells.nth(40).dblclick()
+    await frame.locator('#grid button:not(.open)').first().click()
+    await frame.locator('#grid .flag').first().waitFor()
+    const savedPosition=await floating.boundingBox()
+    await frame.click('#mini')
+    await page.getByRole('button',{name:'继续躲避52D'}).click()
+    await frame.locator('#grid .flag').first().waitFor()
+    await page.reload()
+    await floating.waitFor()
+    const restored=await (await floating.locator('iframe').elementHandle()).contentFrame()
+    await restored.locator('#grid .flag').first().waitFor()
+    await page.waitForFunction(({x,y})=>{
+      const box=document.querySelector('.dodge52-window').getBoundingClientRect()
+      return box.x===x&&box.y===y
+    },savedPosition)
+    await restored.click('#exit')
+    await page.locator('.dodge52-window').waitFor({state:'detached'})
+    await page.close()
+    console.log(`${width}×${height}: all cells fit in both modes, floating chat access, drag, minimize, reload and close passed.`)
+  }
   const race=await browser.newPage()
   const requests=[]
   const start=Date.now()-12000

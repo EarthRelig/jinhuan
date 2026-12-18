@@ -2749,10 +2749,12 @@ html[data-jh-embed="room"] body.chat-mode #main { padding-top: 0; padding-bottom
   .cm-game-body:not([hidden]) {margin-top:4px;max-height:100px}
   .cm-stage:has(.cm-toolbox.open) .cm-game-board {visibility:hidden}
 }
-.dodge52-window {border:0;padding:0;border-radius:12px;max-width:96vw;max-height:94dvh}
-.dodge52-window::backdrop {background:#10182b80}
-.dodge52-window iframe {display:block;border:0;width:min(360px,95vw);height:min(550px,92dvh)}
-.dodge52-window.animated iframe {width:min(620px,95vw);height:min(920px,92dvh)}
+.dodge52-window {position:fixed;inset:auto;left:50%;top:6px;z-index:85;margin:0;border:0;padding:0;border-radius:12px;max-width:none;max-height:none;overflow:hidden;box-shadow:0 10px 32px #13275e45}
+.dodge52-window iframe {display:block;border:0;width:min(360px,calc(100vw - 12px));height:min(530px,calc(100dvh - 46px))}
+.dodge52-handle {display:flex;align-items:center;justify-content:center;min-height:34px;padding:4px 12px;background:#213563;color:white;font-weight:700;cursor:grab;touch-action:none;user-select:none}
+.dodge52-handle::before {content:"";width:18px;height:6px;margin-right:8px;border-block:1px solid #adc2ec}
+.dodge52-window.dragging .dodge52-handle {cursor:grabbing}
+.dodge52-window.dragging iframe {pointer-events:none}
 .ship-it-window {border:0;padding:0;border-radius:12px;width:min(1440px,calc(100vw - 16px));max-width:none;max-height:94dvh;background:#05040c;color:#fff}
 .ship-it-window::backdrop {background:#10182b80}
 .ship-it-window header {box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;height:44px;padding:0 12px}

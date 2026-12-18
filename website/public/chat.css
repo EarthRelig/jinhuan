@@ -260,7 +260,7 @@ body.chat-mode #main:has(.gr-open) { max-width:1800px; }
 .cm-msg:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
 .cm-msg.flash { animation: cm-flash 1.6s ease-out; }
 @keyframes cm-flash { 0%, 30% { background: color-mix(in srgb, var(--primary) 18%, transparent); } }
-.cm-side { width: 36px; flex: none; display: flex; justify-content: center; align-items: flex-start; }
+.cm-side { width: 52px; flex: none; display: flex; justify-content: center; align-items: flex-start; }
 .cm-face { border-radius: 50%; }
 .cm-face .avatar { border-radius: 50%; }
 .cm-side time { font-size: 11px; color: var(--text-3); padding-top: 3px; opacity: 0; font-variant-numeric: tabular-nums; }

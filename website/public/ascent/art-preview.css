@@ -34,7 +34,7 @@
 .art-preview .career-sprite{display:block;width:clamp(65px,15vw,154px);height:clamp(60px,13vw,126px);object-fit:contain;pointer-events:none}
 .art-preview .layout aside section,.art-preview .menu-view details,.art-preview .choice{background:#262634c8 url('./world/menu-plate.webp') center/cover;border-color:#947658}
 .art-preview .layout aside section{padding:9px;border:1px solid #94765875;border-radius:7px}
-.art-preview .ink-map.is-filtering .ink-node.is-room-match .painted-map-icon{filter:drop-shadow(0 0 4px #ffcc86)}
+.art-preview .ink-map.is-filtering .ink-node.is-room-match:is([data-node-state="available"],[data-node-state="visited"]) .painted-map-icon{filter:drop-shadow(0 0 4px #ffcc86)}
 @media(max-width:780px){
  .art-preview .cover{grid-template-columns:1fr;padding:59px 18px 26px;gap:7px}
  .art-preview .cover::before{background:linear-gradient(#10162514,#101625eb 60%),url('./world/cover.webp') 34% center/cover}

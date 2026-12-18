@@ -1,0 +1,7 @@
+:root,body{background:#354248;color:#e7e8df}body{background-image:none}
+.top{border-color:#697b75}.top p,.lab-note{color:#d0d8d1}.top a{color:#ede0be}
+.pixel-hero{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;background:#45545a;padding:13px;border-radius:6px;color:#efeee1}
+.pixel-hero img{width:94px;height:88px;object-fit:contain;order:-1;image-rendering:pixelated}
+.pixel-hero a,.world-tile a{color:#eddfbd;text-underline-offset:3px}
+#pixel-roles .world-tile,#pixel-cards .world-tile{background:#45545a;border:0}
+#pixel-roles img,#pixel-cards img{image-rendering:pixelated;background:#425057}

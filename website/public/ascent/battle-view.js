@@ -27,8 +27,8 @@ function combatant(side,name,hp,max,armor,conditions){
     <div class="battle-gauge${armor?' has-armor':''}" role="meter" aria-label="${safe(name)}生命" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${hp}"><i style="--life:${ratio(hp,max)}"></i><span data-life>${hp} / ${max}</span></div>
     <div class="battle-conditions" data-conditions>${conditions}</div></div>`
 }
-function companion({kind,life},i,painted){
-  const art=painted?`<img src="${worldArt(paintedCompanions[kind])}" alt="" width="48" height="54" draggable="false">`:
+function companion({kind,life},i,painted,edition){
+  const art=painted?`<img src="${worldArt(paintedCompanions[kind],edition)}" alt="" width="48" height="54" draggable="false">`:
     `<svg viewBox="0 0 48 56" aria-hidden="true" fill="none" stroke="#251e28" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">${companionArt[kind]}</svg>`
   return `<span class="battle-follower" data-follower="${i}" data-spirit="${kind}" title="${companionNames[kind]} · 剩余 ${life} 次行动">
     ${art}<b>${companionNames[kind]}</b><em>${'●'.repeat(life)}${'○'.repeat(2-life)}</em></span>`
@@ -85,7 +85,7 @@ function renderState(stage,run,state){
     if(mechanism.innerHTML!==html)mechanism.innerHTML=html
   }
   if(company){
-    const html=state.army.map((unit,i)=>companion(unit,i,stage.hasAttribute('data-painted-world'))).join('')
+    const html=state.army.map((unit,i)=>companion(unit,i,stage.hasAttribute('data-painted-world'),stage.dataset.artEdition)).join('')
     if(company.innerHTML!==html)company.innerHTML=html
   }
   const table=stage.closest('main')
@@ -162,12 +162,15 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
   table.append(travel)
   const hero=stage.querySelector('.arena-unit.hero'),enemy=stage.querySelector('.arena-unit.enemy')
   const animated=new Set()
+  const quiet=stage.hasAttribute('data-pixel-world')
   let showing=initial,played=null
   const picked=source?.matches('.card')?source.getBoundingClientRect():null
   let turnBadge=initial.turn
   function animate(el,frames,ms,fade=false){
     if(!el||signal.aborted)return Promise.resolve()
-    const animation=el.animate(frames,{duration:ms/speed,easing:'cubic-bezier(.22,.72,.28,1)',fill:fade?'forwards':'none'})
+    // Keep the motion, but omit brightness and color pulses in the quieter art edition.
+    const keys=quiet?frames.map(({filter,...key})=>key):frames
+    const animation=el.animate(keys,{duration:ms/speed,easing:'cubic-bezier(.22,.72,.28,1)',fill:fade?'forwards':'none'})
     animated.add(animation)
     return animation.finished.catch(()=>{}).finally(()=>{
       animated.delete(animation)
@@ -179,14 +182,18 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
     return animate(el,frames||[{opacity:0,translate:'0 8px'},{opacity:1,translate:'0 0',offset:.26},{opacity:0,translate:'0 -19px'}],ms||320,true)
   }
   function ward(side){
+    if(quiet)return
     void popup(`${side} ward-ring`,'',[{opacity:0,scale:.54},{opacity:1,scale:1,offset:.45},{opacity:0,scale:1.22}],255)
   }
   function careerCue(kind,caption,side='hero',variant=kind){
     const el=floatText(layer,`${side} career-cue`,caption)
     el.dataset.careerEffect=kind
+    if(quiet){
+      return animate(el,[{opacity:0,translate:'-50% 5px'},{opacity:1,translate:'-50% 0',offset:.25},{opacity:1,translate:'-50% 0',offset:.78},{opacity:0,translate:'-50% -4px'}],320,true)
+    }
     const painted=stage.hasAttribute('data-painted-world')
     const sprite={stance:'guard',sleeve:'stash'}
-    const art=painted?`<img class="career-sprite" src="${worldArt('fx-'+(sprite[variant]||variant))}" alt="" width="144" height="125" draggable="false">`:careerGlyph(kind)
+    const art=painted?`<img class="career-sprite" src="${worldArt('fx-'+(sprite[variant]||variant),stage.dataset.artEdition)}" alt="" width="144" height="125" draggable="false">`:careerGlyph(kind)
     el.insertAdjacentHTML('afterbegin',art)
     const image=el.firstElementChild
     const frames=careerMotion(kind,painted?variant:undefined)

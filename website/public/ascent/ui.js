@@ -6,7 +6,7 @@ import {keepers,keeperOf,chapter,chapters} from './keepers.js'
 import {upgraded,eventText,relicTier} from './expansion.js'
 import {battleStage,cardIllustration,heroArt,routeSheet} from './illustrated.js'
 import {worldArt} from './world-art.js'
-import {isRoses,rosesWorld,rosesReference} from './art-edition.js'
+import {currentEdition,withEdition,productionEdition,isRoses,isPixel,pixelWorld,rosesWorld,rosesReference} from './art-edition.js'
 import {availableRooms,branchHighlights,branchLoad,hasBranches} from './routes.js'
 import {burstDamage,debtCost,forecast,paths,canExchange,eventCard,drainGain,limits,healRoom,endPreview,cardIds,furyPower,odds,raiseOdds,hexCount,fatigueDamage,fatigueStart,roles,roleOf,canRemove,actualCost,cards,activeKeeper,restore,practice,create,act,preview,roomName,card,relics,intent,playable,restGain,events,eventAllowed} from './game.js'
 
@@ -16,13 +16,13 @@ import {bindBattleHand,syncHandFold} from './battle-hand.js'
 import {gameWindow} from '../game-window.js'
 export function openAscent(doc,uid,onPlaying,challenge) {
   gameWindow(doc,'ascent','草饲高塔',onPlaying,(dialog,minimize)=>{
-    dialog.style.cssText='box-sizing:border-box;width:min(1120px,96%);height:min(870px,96dvh);max-width:100vw;max-height:100dvh;border:1px solid #6a5a40;padding:0;background:#101416;color:#efe6d4;box-shadow:0 0 0 100vmax #000b'
-    dialog.style.setProperty('--battle-window-bottom','calc((100dvh - min(870px, 96dvh)) / 2)')
+    dialog.style.cssText='box-sizing:border-box;width:96vw;height:96dvh;max-width:100vw;max-height:100dvh;border:1px solid #697b75;padding:0;background:#36434a;color:#edece1;box-shadow:0 0 0 100vmax #000b'
+    dialog.style.setProperty('--battle-window-bottom','2dvh')
     const host=doc.createElement('div')
     dialog.append(host)
     const close=()=>dialog.close()
     close.minimize=minimize
-    return mount(host,uid,close,onPlaying,challenge)
+    return mount(host,uid,close,onPlaying,challenge,{artPreview:true,edition:productionEdition})
   })
 }
 const kinds={thief:'奇遇',fight:'遭遇',elite:'精英',boss:'关主',shop:'商店',event:'奇遇',rest:'休息'}
@@ -281,11 +281,13 @@ function battle(s,illustrated,artPreview,backdrop){
   const career=`<div class="battle-career" data-career="${s.role}" aria-label="${roleOf(s).name}职业操作">${professionPanel(s,true)}${wager(s,true)}</div>`
   const handControl=`<div class="battle-hand"${artPreview?' id="ascent-hand"':''} tabindex="0" aria-label="手牌，可横向滚动">${hand}</div>`
   const draw=pile('draw','抽牌',f.pile),discard=pile('discard','弃牌',f.discard)
-  const energy=`<span class="battle-orb-group${f.energy?'':' empty'}"><span>能量 <b data-battle-count="energy">${f.energy}</b></span><span class="battle-orbs" aria-hidden="true">${orbs}</span></span>`
+  const centeredEnergy=artPreview&&isPixel()
+  const energy=`<span class="battle-orb-group${f.energy?'':' empty'}"${centeredEnergy?' role="status"':''}><span class="battle-energy-value">能量 <b data-battle-count="energy">${f.energy}</b></span><span class="battle-orbs" aria-hidden="true">${orbs}</span></span>`
   const turn=`<span class="battle-turn-controls"><small class="battle-forecast${damage?' warns':''}">${forecast}</small>${button('end','结束回合',0,playableNow?'battle-end':'battle-end ready')}</span>`
   const hint=`<p class="hand-tip"><span>点牌选定后点目标，或直接拖牌</span><span>点牌选定后点目标，长按查看效果</span></p>`
   return board(`<section class="battle-table" aria-label="出牌区">${career}${artPreview?
-    `<div class="combat-controls"><div class="combat-left">${energy}${draw}</div>${handControl}<div class="combat-right">${turn}${discard}</div></div>
+    `${centeredEnergy?`<div class="combat-energy-center">${energy}</div>`:''}
+    <div class="combat-controls"><div class="combat-left">${centeredEnergy?'':energy}${draw}</div>${handControl}<div class="combat-right">${turn}${discard}</div></div>
     <div class="combat-hand-tools">${hint}<button type="button" data-hand-fold aria-controls="ascent-hand" aria-expanded="true">收起手牌</button></div>`:
     `${hint}${handControl}<div class="battle-table-bar">${draw}${energy}${discard}${turn}</div>`}
   </section>`)+`<div class="battle-details">${challengeInfo(s)}${effects(s,false)}${effects(s,true)}${info}</div>`
@@ -436,7 +438,9 @@ function homePage(s,started,saved,close,illustrated,artPreview){
   const status=active?chapters[chapter(s.floor)]+'　·　第 '+s.floor+' 层　·　生命 '+s.hp+' / '+s.max:
     finished?(s.phase==='won'?'上局通关':'上局止步')+'　·　第 '+s.floor+' 层':'七职业　◆　三章旅程　◆　四十八位守关者'
   const printedSpread=isRoses()&&rosesWorld('tarot-spread')
-  const coverSpread=printedSpread?`<div class="home-tarot" aria-hidden="true"><img src="${printedSpread}" width="600" height="470" alt=""></div>`:
+  const mascot=isPixel()&&pixelWorld('cover-emblem')
+  const coverSpread=mascot?`<div class="home-tarot" aria-hidden="true"><img src="${mascot}" width="232" height="218" alt=""></div>`:
+    printedSpread?`<div class="home-tarot" aria-hidden="true"><img src="${printedSpread}" width="600" height="470" alt=""></div>`:
     isRoses()?`<div class="home-tarot roses-spread" aria-hidden="true">
       ${['wheel','priestess','tower'].map(name=>`<img src="${rosesReference(name)}" width="290" height="505" alt="">`).join('')}
     </div>`:`<div class="home-tarot" aria-hidden="true"><img src="${worldArt('tarot-spread')}" width="640" height="640" alt=""></div>`
@@ -457,7 +461,8 @@ function homePage(s,started,saved,close,illustrated,artPreview){
     </div>
   </section>`
 }
-export function mount(host,uid,close,onPlaying,challenge,{artPreview=false,demo,resume=false}={}) {
+export function mount(host,uid,close,onPlaying,challenge,{artPreview=false,demo,resume=false,edition=currentEdition()}={}) {
+  const pixel=artPreview&&edition==='pixel',roses=artPreview&&edition==='roses'
   const root=host.attachShadow({mode:'open'})
   const doc=host.ownerDocument
   const css=doc.createElement('link')
@@ -468,9 +473,9 @@ export function mount(host,uid,close,onPlaying,challenge,{artPreview=false,demo,
     const visual=doc.createElement('link')
     visual.rel='stylesheet';visual.href=new URL('./art-preview.css',import.meta.url).href
     css.after(visual)
-    if(isRoses()){
+    if(roses||pixel){
       const ink=doc.createElement('link')
-      ink.rel='stylesheet';ink.href=new URL('./roses-preview.css',import.meta.url).href
+      ink.rel='stylesheet';ink.href=(pixel?new URL('./pixel-preview.css',import.meta.url):new URL('./roses-preview.css',import.meta.url)).href
       visual.after(ink)
     }
   }
@@ -481,7 +486,7 @@ export function mount(host,uid,close,onPlaying,challenge,{artPreview=false,demo,
   viewport.style.overflowAnchor='none'
   const scope=onPlaying?.group??'local'
   const legacyKey='52dmeme.ascent.1.'+uid
-  const displayKey=legacyKey+(artPreview&&isRoses()?'.roses.display':'.display')
+  const displayKey=legacyKey+(pixel?'.pixel.display':roses?'.roses.display':'.display')
   let illustrated=true,fast=false,muted=true,disposed=false,sceneAnimation=null
   let audio=null
   const reduce=doc.defaultView.matchMedia('(prefers-reduced-motion: reduce)')
@@ -611,14 +616,16 @@ export function mount(host,uid,close,onPlaying,challenge,{artPreview=false,demo,
       scroll.scrollTop+=offset-(scroll.clientHeight-current.offsetHeight)/2
     }
   }
-  function render(keepScroll=false){
+  function render(keepScroll=false){return withEdition(edition,()=>renderEdition(keepScroll))}
+  function renderEdition(keepScroll){
     if(disposed||sceneAnimation)return
     const previousTop=keepScroll?viewport.scrollTop:0
     panel.style.minHeight=''
     panel.classList.remove('in-battle')
     panel.classList.toggle('illustrated',illustrated)
     panel.classList.toggle('art-preview',illustrated&&artPreview)
-    panel.classList.toggle('roses-preview',illustrated&&artPreview&&isRoses())
+    panel.classList.toggle('roses-preview',illustrated&&roses)
+    panel.classList.toggle('pixel-preview',illustrated&&pixel)
     const previousHand=panel.querySelector('.battle-hand')?.scrollLeft||0
     const activeHand=root.activeElement?.closest('.battle-hand button[data-act="play"]')
     const handIndex=activeHand?Number(activeHand.dataset.i):null

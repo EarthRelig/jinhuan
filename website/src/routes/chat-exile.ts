@@ -74,6 +74,7 @@ chatExile.post(groupBase, async c=>{
     if(typeof body.command_id!=='string'||!/^[a-f0-9]{32}$/.test(body.command_id)
       ||typeof body.grant!=='string'||!/^[a-f0-9]{32}$/.test(body.grant)) return fail(400,'放逐令无效')
     if(await replay()) return c.json({ok:true,direct:true})
+    if(u.silenced) return fail(403,'账号处于禁言状态')
     if(!await activeGrant()) return fail(403,'本群的狱印已用完或已过期')
   }
   if(!direct) await requireGroupSpeaking(c,gid,u.id)
@@ -84,6 +85,7 @@ chatExile.post(groupBase, async c=>{
       SELECT ?1,?2,?3,?4,?5,?8,?6,unixepoch() WHERE EXISTS(SELECT 1 FROM abyss_roulette_grants
         WHERE group_id=?2 AND user_id=?3 AND match_id=?7 AND expires_at>unixepoch() AND remaining>0)
         AND ${currentMember('?2','?3')} AND ${currentMember('?2','?4')}
+        AND EXISTS(SELECT 1 FROM users WHERE id=?3 AND silenced=0)
         AND (?5 IS NULL OR EXISTS(SELECT 1 FROM chat_messages WHERE id=?5 AND group_id=?2 AND user_id=?4 AND deleted=0 AND system_kind IS NULL))
         AND (?8 IS NULL OR ?8=?4 OR EXISTS(SELECT 1 FROM anon_identities WHERE group_id=?2 AND user_id=?4 AND alias_id=?8))`)
       .bind(body.command_id,gid,u.id,target.id,mid,target.label,body.grant,ref).run()

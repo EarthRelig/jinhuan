@@ -54,6 +54,7 @@ export async function rouletteBrowser({address,tickets,admin,feeder,watcher,hero
     await ascent.locator('[data-act="new"]:enabled').first().click()
     await ascent.locator('[data-act=enter]').first().click()
     await ascent.locator('[data-act=end]').click()
+    await ascent.locator('[data-resolving]').waitFor({state:'detached'})
     const status=await ascent.locator('.status').innerText()
     await button(ascent,'小窗').click()
     await button(host,'继续草饲高塔').waitFor()
@@ -70,7 +71,10 @@ export async function rouletteBrowser({address,tickets,admin,feeder,watcher,hero
     await host.reload({waitUntil:'domcontentloaded'})
     await ascent.locator('[data-act=end]').waitFor()
     assert.match(await ascent.locator('.status').innerText(),/每日/)
-    for(let i=0;i<24&&await ascent.locator("[data-act=end]").count();i++)await ascent.locator("[data-act=end]").click()
+    for(let i=0;i<24&&await ascent.locator("[data-act=end]").count();i++){
+      await ascent.locator("[data-act=end]").click()
+      await ascent.locator('[data-resolving]').waitFor({state:'detached'})
+    }
     await ascent.getByText(/成绩已核验/).waitFor()
     await ascent.locator('[data-act="close"]').first().click()
     await climbing.first().waitFor({state:'detached'})
@@ -120,14 +124,16 @@ export async function rouletteBrowser({address,tickets,admin,feeder,watcher,hero
     return {
       async checkCrown() {
         await champion.waitForURL(address+'/chat/8')
+        const winnerCrown=champion.getByRole('dialog',{name:'三连胜飞升公告'})
+        await winnerCrown.getByRole('button',{name:'收起公告',exact:true}).click()
+        const latest=champion.getByRole('button',{name:/^回到最新/}).first()
+        if(await latest.isVisible()) await latest.click()
         await champion.locator('.roulette-notice.roulette_ascension').filter({hasText:'三狱尽断'}).first().waitFor()
         assert.equal(await champion.locator('.cm-game-news [data-kind="roulette_ascension"]').count(),0)
         await champion.locator('.cm-game-seal').filter({hasText:/狱印 5 次 · \d+:\d{2}/}).waitFor()
         await audience.getByRole('dialog',{name:'三连胜飞升公告'}).waitFor()
         assert.match(await audience.getByRole('dialog',{name:'三连胜飞升公告'}).innerText(),/五道狱印.*免投票/)
         await audience.getByRole('button',{name:'收起公告',exact:true}).click()
-        const winnerCrown=champion.getByRole('dialog',{name:'三连胜飞升公告'})
-        if(await winnerCrown.isVisible()) await winnerCrown.getByRole('button',{name:'收起公告',exact:true}).click()
         assert.equal(await otherGroup.locator('dialog.roulette-crown').count(),0)
         assert.deepEqual((await (await otherGroup.request.get(address+'/api/chat/roulette/crowns')).json()).items,[])
         await audience.reload({waitUntil:'domcontentloaded'})

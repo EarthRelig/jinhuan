@@ -217,9 +217,9 @@ export function mountRoulette(host,{h,api,onRemoval,groupId,tableId,groups,onLea
       note('若未翻盘，将在「'+origin+'」禁言 '+p.penalty_seconds/60+' 分钟。'+(p.attempts?'再次开打将增加五分钟禁言。':'第一次翻盘挑战免费。')))
   }
   function originPicker(data) {
-    if(!data.hell||data.origin!=null) return null
     const choices=groups().filter(g=>!g.abyss&&!g.internal)
-    if(!choices.length) return null
+    if(!data.hell||data.origin!=null||!choices.some(g=>g.id===sourceGroup)) sourceGroup=null
+    if(!data.hell||data.origin!=null||!choices.length) return null
     const select=h('select',{class:'input','aria-label':'出狱返回群',onchange:()=>{sourceGroup=Number(select.value)||null}},
       h('option',{value:''},'自动选择已加入的普通群'),choices.map(g=>h('option',{value:g.id},g.name)))
     select.value=sourceGroup==null?'':String(sourceGroup)

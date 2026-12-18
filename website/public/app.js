@@ -12090,7 +12090,7 @@ function chatMsg(m, { cont, pane, pending } = {}) {
   const at = (e) => { if (!canAt) return card(e); e.preventDefault(); pane.atUser(m.user.anon ? pubName(m.user) : m.user.username) }
   // 右键 / 长按头像操作在 chatPane 的委托里做（主列表、历史层一样）。
   const faceTitle=!m.mine&&pane?.group&&!m.system_kind?`${who} · 右键或长按查看成员操作`:canAt?`${who} · 右键或长按 @TA`:m.mine&&pane?.atUser&&canAtSelf(pane.group)?`${who} · 右键或长按 @自己`:who
-  const protected52=isOwner52Suit(personalOf(m.user,'chat')?.id);const shieldColor=['green','blue','purple','black'][Math.abs(Number(m.id||0))%4];const face = h('button', { class: 'cm-face'+(protected52?' di52-protected-face':''), type: 'button', title: faceTitle, 'data-pop': 'u' + m.user.username, 'data-di52-protected': protected52?'true':null, 'data-di52-shield': protected52?shieldColor:null, onclick: card }, framedAvatar(m.user, 36, who), protected52&&h('span',{class:'di52-shield','aria-hidden':'true'}))
+  const protected52=isOwner52Suit(personalOf(m.user,'chat')?.id);const shieldColor=['green','blue','purple','black'][Math.abs(Number(m.id||0))%4];const face = h('button', { class: 'cm-face'+(protected52?' di52-protected-face':''), type: 'button', title: faceTitle, 'data-pop': 'u' + m.user.username, 'data-di52-protected': protected52?'true':null, 'data-di52-shield': protected52?shieldColor:null, onclick: card }, framedAvatar(m.user, 52, who), protected52&&h('span',{class:'di52-shield','aria-hidden':'true'}))
   const botMessage = m.system_kind === 'chat_bot'
   const body = []
   let ref = null

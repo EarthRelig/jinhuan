@@ -102,14 +102,17 @@ function renderState(stage,run,state){
     orbs.parentElement.classList.toggle('empty',!state.energy)
   }
 }
+// Arena units are already centered with the CSS `translate` property. Animate
+// `transform` instead, so a lunge never replaces that placement offset.
 const motions={
-  heroLunge:[{translate:'0'},{translate:'20% -5%',rotate:'7deg',offset:.40},{translate:'0'}],
-  foeLunge:[{translate:'0'},{translate:'-20% -4%',rotate:'-7deg',offset:.45},{translate:'0'}],
-  impact:[{transform:'none'},{transform:'translateX(8px) rotate(3deg)',filter:'brightness(1.6)',offset:.24},{transform:'translateX(-4px)',offset:.59},{transform:'none'}],
+  heroLunge:[{transform:'none'},{transform:'translate(20%, -5%) rotate(7deg)',offset:.40},{transform:'none'}],
+  foeLunge:[{transform:'none'},{transform:'translate(-20%, -4%) rotate(-7deg)',offset:.45},{transform:'none'}],
+  heroImpact:[{transform:'none'},{transform:'translateX(-8px) rotate(-3deg)',filter:'brightness(1.6)',offset:.24},{transform:'translateX(4px)',offset:.59},{transform:'none'}],
+  foeImpact:[{transform:'none'},{transform:'translateX(8px) rotate(3deg)',filter:'brightness(1.6)',offset:.24},{transform:'translateX(-4px)',offset:.59},{transform:'none'}],
   guard:[{filter:'none'},{filter:'brightness(1.4) drop-shadow(0 0 10px #8ee5e4)',offset:.37},{filter:'none'}],
-  summon:[{opacity:0,translate:'0 16px',scale:.6},{opacity:1,translate:'0 -4px',scale:1.12,offset:.68},{translate:'0',scale:1}],
+  summon:[{opacity:0,transform:'translateY(16px) scale(.6)'},{opacity:1,transform:'translateY(-4px) scale(1.12)',offset:.68},{transform:'none'}],
   expire:[{opacity:1},{opacity:0,translate:'0 -15px',scale:.64}],
-  defeat:[{opacity:1},{opacity:.32,translate:'0 24%',rotate:'11deg'}],
+  defeat:[{opacity:1,transform:'none'},{opacity:.32,transform:'translateY(24%) rotate(11deg)'}],
 }
 function floatText(layer,kind,label){
   const el=layer.ownerDocument.createElement('span')
@@ -323,7 +326,7 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
         const change=showDelta(state)
         if(type==='poison')ticker.textContent='中毒发作'
         const target=change.some(x=>x.side==='hero'&&x.kind==='生命')?hero:enemy
-        if(change.some(x=>x.kind==='生命'&&x.change<0)){sound?.(type==='poison'?'magic':'hit');await animate(target,motions.impact,165)}
+        if(change.some(x=>x.kind==='生命'&&x.change<0)){sound?.(type==='poison'?'magic':'hit');await animate(target,target===hero?motions.heroImpact:motions.foeImpact,165)}
         break
       }
       case 'roll':{
@@ -360,7 +363,7 @@ export function playBattlePresentation(stage,run,tape,action,source,{speed=1,sig
         }else{
           ticker.textContent=type==='summon'?`召唤 · ${label}`:`${label}${detail.kind===2?'护卫': '出手'}`
           showDelta(state)
-          if(type==='follower'&&detail.kind!==2)void animate(enemy,motions.impact,218)
+          if(type==='follower'&&detail.kind!==2)void animate(enemy,motions.foeImpact,218)
           sound?.(type==='summon'?'magic':detail.kind===2?'armor':'swing')
           if(type==='summon'){
             void careerCue('soul',label+'登场')

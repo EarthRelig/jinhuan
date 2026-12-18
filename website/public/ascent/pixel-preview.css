@@ -26,6 +26,7 @@
 .pixel-preview .battle-canvas .battle-gauge i{background:#789281}
 .pixel-preview .battle-canvas .battle-readout.enemy .battle-gauge i{background:#ad7774}
 .pixel-preview .battle-canvas .arena-unit .arena-portrait{image-rendering:pixelated;filter:none;animation:none}
+.pixel-preview .battle-canvas .arena-portrait[data-mirror-portrait]{scale:-1 1}
 .pixel-preview .battle-canvas .arena-unit::before{width:42%;height:4px;filter:none;background:#29363c;opacity:.64}
 .pixel-preview .battle-canvas .arena-unit.aimed-at .arena-portrait{filter:none}
 .pixel-preview .battle-canvas .battle-follower img{image-rendering:pixelated;filter:none}

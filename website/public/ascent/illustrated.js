@@ -7,6 +7,7 @@ import {generatedArtIds,artRevision} from './generated-art.js'
 import {currentEdition,isRoses,isPixel,pixelCard,pixelWorld,rosesCard,rosesWorld} from './art-edition.js'
 
 import {worldArt,arenaArt,combatArt} from './world-art.js'
+import {mirrorPixelOpponent} from './pixel-facing.js'
 export function heroArt(role,artPreview){
   return artPreview?worldArt(role):new URL(`./illustrations/hero-${role}.svg`,import.meta.url).href
 }
@@ -171,8 +172,10 @@ function enemyFigure(run,artPreview){
   if(artPreview){
     const figure=[12,13].includes(fight.id)?'dealer':room.kind==='boss'?'enemy-keeper':room.kind==='elite'?'enemy-elite':'enemy-street'
     const special=isRoses()&&(fight.id===13?rosesWorld('dealer-final'):keeper&&rosesWorld('keeper-'+keeper.id))
-    const pixel=isPixel()&&keeper&&pixelWorld('keeper-'+keeper.id)
-    return `<img class="arena-portrait opponent" src="${special||pixel||worldArt(figure)}" alt="" width="512" height="576" draggable="false">`
+    const specific=keeper&&'keeper-'+keeper.id
+    const pixel=isPixel()&&specific&&pixelWorld(specific)
+    const mirror=isPixel()&&mirrorPixelOpponent(pixel?specific:figure)
+    return `<img class="arena-portrait opponent" src="${special||pixel||worldArt(figure)}"${mirror?' data-mirror-portrait':''} alt="" width="512" height="576" draggable="false">`
   }
   if(fight.id===12||fight.id===13)return `<img class="arena-portrait dealer" src="${dealerArt}" alt="" width="320" height="330" draggable="false">`
   const seed=keeper?.id??fight.id

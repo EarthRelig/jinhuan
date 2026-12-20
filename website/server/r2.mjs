@@ -72,6 +72,23 @@ class R2ObjectBody extends R2Object {
 export class R2Bucket {
   constructor(root) { this.root = path.resolve(root); this.metaRoot = this.root + '-meta'; fs.mkdirSync(this.root, { recursive: true }); fs.mkdirSync(this.metaRoot, { recursive: true }) }
   _paths(key) { const k = safeKey(key); return { file: path.join(this.root, k), meta: path.join(this.metaRoot, k + '.json') } }
+  // 生图专用只读探测；旧 head/get 的容错语义保持不变。
+  async checkImageSpaceReadiness() {
+    for (const root of [this.root, this.metaRoot]) {
+      for (const [index, directory] of [root, path.join(root, 'd'), path.join(root, 'd', 'image-space')].entries()) {
+        let handle
+        try {
+          await fsp.access(directory, fs.constants.R_OK | fs.constants.X_OK)
+          handle = await fsp.opendir(directory)
+        } catch (error) {
+          // 空存储还没有对象子目录，但两个存储根目录必须可读。
+          if (index > 0 && error.code === 'ENOENT') break
+          throw error
+        }
+        try { await handle.read() } finally { await handle.close() }
+      }
+    }
+  }
   async _meta(key) {
     const { file, meta } = this._paths(key)
     try { return JSON.parse(await fsp.readFile(meta, 'utf8')) } catch {}

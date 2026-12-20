@@ -3,7 +3,7 @@ export interface Env {
   BOTTLE_APP_ID?: string
   DB: D1Database
   CHAT_BOT_WEBHOOK_KEY?: string
-  PUBLIC_BOT_CALLBACK?: (url: string, opts: {method: string; signal: AbortSignal; headers: Record<string,string>; body: string}) => Promise<Response>
+  PUBLIC_BOT_CALLBACK?: (url: string, opts: {method: string; signal: AbortSignal; headers: Record<string,string>; body: string | Uint8Array}) => Promise<Response>
   CHAT_REALTIME?: {
     /** CHAT_REALTIME_GROUPS 解析结果：不填 = 所有群（size 为 Infinity），off = 关闭（size 0） */
     groups: { has(id: number): boolean; readonly size: number }
@@ -52,6 +52,7 @@ export interface Env {
   AI_FALLBACK_BASE_URL?: string
   AI_FALLBACK_MODEL?: string
   AI_FALLBACK_API_KEY?: string
+  IMAGE_SPACE_USER_CONCURRENCY?: string // 仅 '2' 开启同一账号双并发
   LDC_ENCRYPTION_KEY?: string // 独立32字节Base64 AES-GCM主密钥；仅Worker secret
   MIN_POST_TRUST_LEVEL?: string
   EXT_HOSTS?: string

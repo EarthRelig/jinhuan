@@ -80,6 +80,9 @@ test('专用形象图替换头像；不支持图片编辑的服务只收到文�
   assert.ok(f.objects.has(key))
   assert.equal((await f.visit(604,`${base}/601/image`)).status,200)
   assert.equal((await f.visit(606,`${base}/601/image`)).status,404)
+  db.exec('UPDATE users SET disabled=1 WHERE id=601')
+  assert.equal((await f.visit(604,`${base}/601/image`)).status,404)
+  db.exec('UPDATE users SET disabled=0 WHERE id=601')
   await submit('小满在跑步')
   const call=calls.at(-1)
   assert.ok(call.url.endsWith('/images/generations'))
@@ -93,6 +96,17 @@ test('专用形象图替换头像；不支持图片编辑的服务只收到文�
   // 删除编辑后的画像，成员回到默认画像。
   const back=(await (await f.visit(604,base)).json()).personas.find(p=>p.user_id===601)
   assert.deepEqual([back.is_default,back.look],[true,''])
+})
+
+test('非群员提交前被拦截，不会请求成员头像或派单',async t=>{
+  const {f,db,calls}=await setup(t)
+  db.prepare("UPDATE users SET avatar='https://cdn.linux.do/avatar.png' WHERE id=605").run()
+  let pulls=0
+  f.env.PUBLIC_LINK_FETCH=async()=>{pulls++;return new Response(PNG,{headers:{'content-type':'image/png'}})}
+  const r=await f.visit(606,'/chat/groups/101/image-jobs','POST',{prompt:'晚风',idempotency_key:crypto.randomUUID()})
+  assert.equal(r.status,404)
+  assert.equal(pulls,0)
+  assert.equal(calls.length,0)
 })
 
 test('默认画像：没人编辑的成员也能用名字和头像识别；外链头像经受控抓取作为参考图；匿名群不提供默认画像',async t=>{

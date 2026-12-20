@@ -4,7 +4,7 @@ import { boundedJson, fail, sameOrigin } from '../lib/http.ts'
 import { checkImageSpaceReadiness } from '../services/image-space-readiness.ts'
 import { imageSpaceCapabilities } from '../services/image-space.ts'
 import { imageReader } from './image-works.ts'
-import { deletePersona, listPersonas, matchPersonas, publicPersona, savePersona, setPersonaImage } from '../services/image-space-personas.ts'
+import { deletePersona, listPersonas, matchPersonas, personaReference, publicPersona, savePersona, setPersonaImage } from '../services/image-space-personas.ts'
 
 const base = '/api/chat/groups/:id/image-personas'
 export const imagePersonaRoutes = new Hono<Ctx>()
@@ -68,8 +68,7 @@ imagePersonaRoutes.delete(base + '/:user', async c => {
 // 形象图：读取限本群成员；上传 multipart 的 image 字段；DELETE 清除后回退头像。
 imagePersonaRoutes.get(base + '/:user/image', async c => {
   const { id } = await member(c)
-  const row = await c.env.DB.prepare('SELECT reference_key,reference_mime FROM image_member_personas WHERE group_id=? AND user_id=?')
-    .bind(id, target(c)).first<{ reference_key: string | null; reference_mime: string | null }>()
+  const row = await personaReference(c.env.DB, id, target(c))
   if (!row?.reference_key || !/^d\/image-space\/[a-f0-9-]{36}$/.test(row.reference_key)) return fail(404, '没有专用形象图')
   const object = await c.env.BUCKET.get(row.reference_key)
   if (!object || !row.reference_mime) return fail(404, '没有专用形象图')

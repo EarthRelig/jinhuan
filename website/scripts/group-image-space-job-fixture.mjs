@@ -1,3 +1,4 @@
+import {fileURLToPath} from 'node:url'
 import { readFileSync } from 'node:fs'
 import { initializeChatRealtimeTestDb } from './chat-realtime-test-db.mjs'
 import { build } from 'esbuild'
@@ -6,12 +7,12 @@ import { D1Database } from '../server/d1.mjs'
 import { PNG } from './group-image-space-image-fixtures.mjs'
 
 const compiled=await build({
-  stdin:{contents:`export {imageSpaceRoutes} from './src/routes/image-space.ts'; export {siteAccess} from './src/services/site-access.ts'; export * from './src/routes/image-providers.ts'; export * from './src/services/image-space-providers.ts'; export {dispatchImageJobs,claimImageJob} from './src/services/image-space-scheduler.ts'; export * from './src/routes/image-bots.ts'; export {listPersonas} from './src/services/image-space-personas.ts'`,resolveDir:new URL('../',import.meta.url).pathname},
+  stdin:{contents:`export {imageSpaceRoutes} from './src/routes/image-space.ts'; export {siteAccess} from './src/services/site-access.ts'; export * from './src/routes/image-providers.ts'; export * from './src/services/image-space-providers.ts'; export {dispatchImageJobs,claimImageJob} from './src/services/image-space-scheduler.ts'; export * from './src/routes/image-bots.ts'; export {listPersonas} from './src/services/image-space-personas.ts'`,resolveDir:fileURLToPath(new URL('../',import.meta.url))},
   bundle:true,write:false,platform:'node',format:'esm',logLevel:'silent',
   plugins:[{name:'boundary',setup(b){
     b.onLoad({filter:/image-space-image\.ts$/},args=>({contents:readFileSync(args.path,'utf8').replace("const SHARP_MODULE_NAME = 'sharp'",`const SHARP_MODULE_NAME = ${JSON.stringify(import.meta.resolve('sharp'))}`),loader:'ts'}))
     b.onResolve({filter:/^sharp$/},()=>({path:import.meta.resolve('sharp'),external:true}))
-    b.onLoad({filter:/\/legacy\/live-app\.js$/},()=>({contents:`export async function b33Internal(){return false}`,loader:'js'}))
+    b.onLoad({filter:/[\\/]legacy[\\/]live-app\.js$/},()=>({contents:`export async function b33Internal(){return false}`,loader:'js'}))
   }}]
 })
 const api=await import('data:text/javascript;base64,'+Buffer.from(compiled.outputFiles[0].text).toString('base64'))

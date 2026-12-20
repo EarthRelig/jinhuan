@@ -4,7 +4,7 @@ import { boundedJson, fail, sameOrigin } from '../lib/http.ts'
 import { now } from '../lib/time.ts'
 import { needUser } from '../services/auth.ts'
 import { checkImageSpaceReadiness } from '../services/image-space-readiness.ts'
-import { canManageImageSpace, canReadImageWorkMedia, findImageSpace, imageSpaceCapabilities, type ImageSpacePolicy } from '../services/image-space.ts'
+import { canManageImageSpace, canReadImageWorkMedia, findImageSpace, imageSpaceCapabilities, imageSpaceSetupIsComplete, type ImageSpacePolicy } from '../services/image-space.ts'
 import { describeImageSize } from '../services/image-space-sizes.ts'
 import { imageChannelName } from '../services/image-space-providers.ts'
 
@@ -135,6 +135,7 @@ for (const kind of ['favorite','like'] as const) {
 // 退群、被封、入群前发布、作品下架或群空间关闭后自动不出现。
 imageWorkRoutes.get(favorites,async c=>{
   const user=needUser(c), db=c.env.DB
+  if (!await imageSpaceSetupIsComplete(db)) return unavailable()
   const cursor=c.req.query('before')
   const match=cursor?.match(/^(\d{1,12})\.([a-f0-9-]{36})$/)
   if (cursor && !match) fail(400,'分页参数无效')

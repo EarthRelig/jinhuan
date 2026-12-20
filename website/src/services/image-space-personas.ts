@@ -58,6 +58,12 @@ export function publicPersona(row: PersonaRow, viewer?: number): PublicPersona {
   }
 }
 
+export async function personaReference(db: D1Database, groupId: number, userId: number) {
+  return db.prepare(`SELECT pe.reference_key,pe.reference_mime FROM image_member_personas pe ${activeMember}
+    WHERE pe.group_id=? AND pe.user_id=? AND ${notBanned}`)
+    .bind(groupId,userId).first<{reference_key: string | null; reference_mime: string | null}>()
+}
+
 export async function listPersonas(db: D1Database, groupId: number, { defaults = true }: { defaults?: boolean } = {}) {
   const { results } = await db.prepare(`SELECT ${columns},0 AS is_default FROM image_member_personas pe ${activeMember}
     WHERE pe.group_id=? AND ${notBanned} ORDER BY pe.updated_at DESC,pe.user_id`).bind(groupId).all<PersonaRow>()

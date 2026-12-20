@@ -1,3 +1,4 @@
+import {fileURLToPath} from 'node:url'
 import assert from 'node:assert/strict'
 import { initializeChatRealtimeTestDb } from './chat-realtime-test-db.mjs'
 import { readFileSync } from 'node:fs'
@@ -10,7 +11,7 @@ import sharp from 'sharp'
 
 // 保留真实权限、D1和加密代码；隔离 legacy 整站入口，测试不会启动旧站或后台任务。
 const compiled = await build({
-  stdin: { contents: `export * from './src/routes/image-providers.ts'; export * from './src/services/image-space-providers.ts'; export {dispatchImageJobs} from './src/services/image-space-scheduler.ts'; export {seal,unseal} from './src/ldc/core.ts'`, resolveDir: new URL('../', import.meta.url).pathname },
+  stdin: { contents: `export * from './src/routes/image-providers.ts'; export * from './src/services/image-space-providers.ts'; export {dispatchImageJobs} from './src/services/image-space-scheduler.ts'; export {seal,unseal} from './src/ldc/core.ts'`, resolveDir: fileURLToPath(new URL('../',import.meta.url)) },
   bundle: true, write: false, platform: 'node', format: 'esm', logLevel: 'silent',
   plugins: [{ name: 'legacy-boundary', setup(b) {
     b.onLoad({ filter: /image-space-image\.ts$/ }, args => ({
@@ -19,7 +20,7 @@ const compiled = await build({
     }))
     // data: 测试模块没有包解析基准，使用当前测试文件解析到的真实解码器。
     b.onResolve({ filter: /^sharp$/ }, () => ({ path: import.meta.resolve('sharp'), external: true }))
-    b.onLoad({ filter: /\/legacy\/live-app\.js$/ }, () => ({ contents: `export async function b33Internal(db,id){return !!await db.prepare('SELECT 1 FROM chat_group_policy WHERE group_id=?').bind(id).first()}`, loader: 'js' }))
+    b.onLoad({ filter: /[\\/]legacy[\\/]live-app\.js$/ }, () => ({ contents: `export async function b33Internal(db,id){return !!await db.prepare('SELECT 1 FROM chat_group_policy WHERE group_id=?').bind(id).first()}`, loader: 'js' }))
   } }],
 })
 const api = await import('data:text/javascript;base64,' + Buffer.from(compiled.outputFiles[0].text).toString('base64'))

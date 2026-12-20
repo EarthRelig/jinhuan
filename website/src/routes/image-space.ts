@@ -4,6 +4,7 @@ import type { C, Ctx, User } from '../types.ts'
 import { boundedJson, fail, sameOrigin } from '../lib/http.ts'
 import { now } from '../lib/time.ts'
 import { isOwner, needUser } from '../services/auth.ts'
+import { requireGroupSpeaking } from '../services/chat-exile.ts'
 import { imageReader, imageWorkRoutes } from './image-works.ts'
 import { imagePersonaRoutes } from './image-personas.ts'
 import { listPersonas, matchPersonas, personaContext, personaImages } from '../services/image-space-personas.ts'
@@ -100,7 +101,12 @@ imageSpaceRoutes.get('/api/chat/groups/:id/image-space', async c => {
 imageSpaceRoutes.post('/api/chat/groups/:id/image-jobs', async c => {
   sameOrigin(c)
   const id = groupId(c)
-  needUser(c)
+  // 在解析参考图或请求外部头像前拦截无权提交的请求，派单时再复核。
+  const { user } = await imageReader(c, id)
+  if (user.silenced) fail(403, '禁言期间无法提交生图')
+  const caps = await imageSpaceCapabilities(c,user,id)
+  if (!caps.can_create) fail(403, '该群暂未开放生图')
+  await requireGroupSpeaking(c,id,user.id)
   const contentType=c.req.header('content-type')??''
   let body:Record<string,unknown>, references:CleanImageReference[]=[], referenceFiles:File[]=[]
   if(/^multipart\/form-data(?:;|$)/i.test(contentType)) {
@@ -127,7 +133,7 @@ imageSpaceRoutes.post('/api/chat/groups/:id/image-jobs', async c => {
   // 人物画像：服务端重新识别，不信任前端结果。人物参考图只在本群有支持图片编辑的服务时附带，
   // 且与手动参考图合计不超过上限；手动参考图优先占位。
   const matches=matchPersonas(await listPersonas(c.env.DB,id),body.prompt as string,new Set(exclude as number[]))
-  const editors=matches.length ? (await imageSpaceCapabilities(c,needUser(c),id)).can_reference : false
+  const editors=matches.length > 0 && caps.can_reference
   const persona=editors ? await personaImages(c,matches,IMAGE_REFERENCE_MAX_COUNT-references.length,references.length) : {images:[],imageAt:new Map<number,number>()}
   references=[...references,...persona.images]
   const personaContextText=personaContext(matches,persona.imageAt)

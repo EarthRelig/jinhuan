@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { createHash, createHmac } from 'node:crypto'
+import { api, fixture, PNG } from './group-image-space-job-fixture.mjs'
+
+const hash = token => createHash('sha256').update(token).digest('hex')
+const hmac = (key,body) => createHmac('sha256',key).update(body).digest('hex')
+const job = (f,id) => f.DB.sqlite.prepare('SELECT * FROM image_jobs WHERE id=?').get(id)
+function register(f, {owner=604, group=101, botId=615}={}) {
+  const id=crypto.randomUUID(), token='jhb_'+botId.toString(16).padStart(64,'0'), keyVersion=crypto.randomUUID()
+  f.DB.sqlite.prepare(`INSERT INTO users(id,username,name,kind,created_at,updated_at) VALUES(?,?,?,'bot',1,1)`).run(botId,'bot_'+botId,'画师 '+botId)
+  f.DB.sqlite.prepare(`INSERT OR IGNORE INTO chat_members(group_id,user_id,joined_at) VALUES(?,?,10)`).run(group,owner)
+  f.DB.sqlite.prepare(`INSERT INTO chat_bot_installations(id,group_id,bot_id,created_by,token_hash,key_version,callback_url,created_at)
+    VALUES(?,?,?,?,?,?,?,1)`).run(id,group,botId,owner,hash(token),keyVersion,'https://bot.example/inbox')
+  return {id,token,keyVersion}
+}
+function setup(t) {
+  const f=fixture(t), install=register(f), events=[]
+  f.env.CHAT_BOT_WEBHOOK_KEY='offline-callback-key'
+  f.env.PUBLIC_BOT_CALLBACK=async (url,opts)=>{
+    assert.equal(url,'https://bot.example/inbox')
+    const event=JSON.parse(opts.body)
+    const secret=hmac(f.env.CHAT_BOT_WEBHOOK_KEY,'jinhuan-chat-bot:'+install.id+':'+install.keyVersion)
+    assert.equal(opts.headers['x-jinhuan-event'],event.event_id)
+    assert.equal(opts.headers['x-jinhuan-signature'],'sha256='+hmac(secret,opts.headers['x-jinhuan-timestamp']+'.'+opts.body))
+    events.push(event)
+    return new Response(null,{status:202})
+  }
+  const createBody={kind:'bot',bot_installation_id:install.id,sizes:['1024x1024'],acknowledgements:{self_paid:true,prompt_to_provider:true}}
+  return {f,install,events,createBody}
+}
+async function botProvider(f,body){
+  const created=await f.request('','POST',body)
+  assert.equal(created.status,201,await created.clone().text())
+  const data=await created.json()
+  assert.deepEqual(Object.keys(data),['provider'])
+  assert.equal(data.provider.kind,'bot')
+  const {id}=data.provider
+  assert.equal((await f.request(`/${id}/groups/101`,'PUT',{shared:true})).status,200)
+  assert.equal((await f.request(`/${id}`,'PATCH',{paused:false})).status,200)
+  return data.provider
+}
+async function queue(f,provider){
+  const input={prompt:'line one\nline two',size:'1024x1024'}
+  const res=provider ? await f.request(`/${provider.id}/test`,'POST',{...input,confirm_cost:true})
+    : await f.visit(604,'/chat/groups/101/image-jobs','POST',{...input,idempotency_key:crypto.randomUUID()})
+  assert.equal(res.status,202,await res.clone().text())
+  await Promise.all(f.tasks)
+  return (await res.json()).job.id
+}
+const png={body:PNG,type:'image/png'}
+
+test('仅可绑定本人已启用的回调，凭证不返回且不能跨群授权',async t=>{
+  const {f,install,createBody}=setup(t)
+  const foreign=register(f,{owner:601,botId:616})
+  f.DB.sqlite.exec('INSERT INTO chat_members(group_id,user_id,joined_at) VALUES(102,604,10)')
+  assert.deepEqual(await (await f.request('/bot-installations')).json(),{bots:[{id:install.id,group_id:101,name:'画师 615'}]})
+  assert.equal((await f.request('','POST',{...createBody,bot_installation_id:foreign.id})).status,403)
+  const provider=await botProvider(f,createBody)
+  assert.equal((await f.request(`/${provider.id}/groups/102`,'PUT',{shared:true})).status,403)
+  assert.equal((await f.request('','POST',createBody)).status,403)
+  assert.equal((await f.request(`/${provider.id}`,'DELETE')).status,200)
+  assert.equal(f.DB.sqlite.prepare('SELECT token_hash FROM chat_bot_installations WHERE id=?').get(install.id).token_hash,hash(install.token))
+  f.DB.sqlite.prepare('UPDATE chat_bot_installations SET enabled=0 WHERE id=?').run(install.id)
+  assert.deepEqual(await (await f.request('/bot-installations')).json(),{bots:[]})
+})
+
+test('回调沿用签名、不泄露用户身份，回图经过安装及事件鉴权',async t=>{
+  const {f,install,events,createBody}=setup(t)
+  const other=register(f,{botId:616}), provider=await botProvider(f,createBody)
+  const id=await queue(f)
+  assert.equal(events.length,1)
+  const ev=events[0], event=ev.event_id
+  assert.deepEqual(ev,{type:'image.generate',event_id:job(f,id).event_id,job_id:id,prompt:'line one\nline two',size:'1024x1024'})
+  assert.equal(job(f,id).provider_id,provider.id)
+  assert.ok(job(f,id).sent_at)
+  assert.equal((await f.botReply(install.id,other.token,id,'result',{event,...png})).status,401)
+  assert.equal((await f.botReply(other.id,other.token,id,'result',{event,...png})).status,409)
+  assert.equal((await f.botReply(install.id,install.token,id,'heartbeat')).status,400)
+  assert.equal((await f.botReply(install.id,install.token,id,'heartbeat',{event:crypto.randomUUID()})).status,409)
+  assert.equal((await f.botReply(install.id,install.token,id,'heartbeat',{event})).status,200)
+  assert.equal((await f.botReply(install.id,install.token,id,'result',{event,type:'text/plain',body:'x'})).status,415)
+  const done=await f.botReply(install.id,install.token,id,'result',{event,...png})
+  assert.equal(done.status,200,await done.clone().text())
+  assert.equal((await done.json()).status,'succeeded')
+  assert.ok(job(f,id).work_id)
+  assert.ok(f.objects.has(job(f,id).thumb_key))
+  assert.equal((await f.botReply(install.id,install.token,id,'result',{event,...png})).status,409)
+  assert.equal(f.objects.size,2)
+})
+
+test('凭证轮换、撤回授权、无效图片及测试不上墙',async t=>{
+  const {f,install,events,createBody}=setup(t)
+  const provider=await botProvider(f,createBody)
+  const invalid=await queue(f)
+  const event=events.at(-1).event_id
+  const garbage=await f.botReply(install.id,install.token,invalid,'result',{event,type:'image/png',body:new Uint8Array([1,2,3])})
+  assert.equal((await garbage.json()).status,'failed')
+  const testId=await queue(f,provider)
+  const event2=events.at(-1).event_id, nextToken='jhb_'+'a'.repeat(64)
+  f.DB.sqlite.prepare('UPDATE chat_bot_installations SET token_hash=?,key_version=? WHERE id=?').run(hash(nextToken),crypto.randomUUID(),install.id)
+  assert.equal((await f.botReply(install.id,install.token,testId,'result',{event:event2,...png})).status,401)
+  assert.equal((await f.botReply(install.id,nextToken,testId,'result',{event:event2,...png})).status,200)
+  assert.equal(job(f,testId).status,'succeeded')
+  assert.equal(job(f,testId).work_id,null)
+  assert.equal(f.objects.size,0)
+  // 重新读取签名版本后，新任务继续正常发到同一回调。
+  install.keyVersion=f.DB.sqlite.prepare('SELECT key_version FROM chat_bot_installations WHERE id=?').get(install.id).key_version
+  const id=await queue(f)
+  const event3=events.at(-1).event_id
+  const put=f.env.BUCKET.put
+  f.env.BUCKET.put=async (...args)=>{
+    f.DB.sqlite.prepare('UPDATE chat_bot_installations SET enabled=0 WHERE id=?').run(install.id)
+    return put(...args)
+  }
+  assert.equal((await f.botReply(install.id,nextToken,id,'result',{event:event3,...png})).status,409)
+  assert.equal(job(f,id).work_id,null)
+  assert.equal(f.objects.size,0)
+})
+
+test('回调失败不重发，失联占用并发位直到维护者确认停止',async t=>{
+  const {f,install,createBody}=setup(t)
+  const provider=await botProvider(f,createBody)
+  let calls=0
+  f.env.PUBLIC_BOT_CALLBACK=async ()=>{calls++; return new Response(null,{status:500})}
+  const failed=await queue(f)
+  assert.equal(job(f,failed).status,'failed')
+  assert.equal(job(f,failed).holds_provider_slot,1)
+  const next=await queue(f)
+  assert.equal(calls,1)
+  assert.equal(job(f,next).status,'queued')
+  assert.equal((await f.request(`/${provider.id}/jobs/${failed}/release`,'POST',{confirmed_stopped:false})).status,400)
+  assert.equal((await f.request(`/${provider.id}/jobs/${failed}/release`,'POST',{confirmed_stopped:true})).status,200)
+  f.env.PUBLIC_BOT_CALLBACK=async ()=>{calls++; return new Response(null,{status:202})}
+  await Promise.all([api.dispatchImageJobs(f.context),api.dispatchImageJobs(f.context)])
+  assert.equal(calls,2)
+  assert.equal(job(f,next).status,'running')
+  f.DB.sqlite.prepare('UPDATE image_jobs SET lease_until=unixepoch()-1 WHERE id=?').run(next)
+  await api.dispatchImageJobs(f.context)
+  assert.equal(job(f,next).holds_provider_slot,1)
+  assert.equal((await f.botReply(install.id,install.token,next,'result',{event:job(f,next).event_id,...png})).status,409)
+  assert.equal(calls,2)
+})

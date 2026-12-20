@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer as createHttpServer } from 'node:http'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -31,7 +32,7 @@ const freePort = async () => {
 const port = await freePort()
 const origin = `http://127.0.0.1:${port}`
 // 机器人回调地址：只需要能收到请求，回复不经过回调
-const hook = createServer((req, res) => { req.resume(); req.on('end', () => { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{}') }) })
+const hook = createHttpServer((req, res) => { req.resume(); req.on('end', () => { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{}') }) })
 hook.on('connection', socket => socket.on('error', () => {}))
 hook.listen(0, '127.0.0.1')
 await once(hook, 'listening')

@@ -5,7 +5,12 @@ import { sha256 } from '../lib/crypto'
 import { now } from '../lib/time'
 import { findSessionUser } from './auth'
 import { isChatBotProtocol } from './chat-bot-protocol'
+import { isImageBotProtocol } from '../routes/image-bots.ts'
 
+// 只让精确的图片地址进入媒体处理器，是否公开仍由作品及当前群策略决定。
+export function isImageWorkMediaRead(method:string,path:string) {
+  return (method==='GET'||method==='HEAD') && /^\/api\/image-works\/[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\/media$/.test(path)
+}
 const publicAssets=/^\/(?:assets\/app-[\w-]+\.(?:js|css)|logo\.svg|favicon\.svg|sw\.js)$/
 const authPages=new Set(['/login','/register','/reset','/i','/auth/email/verify','/account-password.html'])
 const authApi=new Set([
@@ -65,7 +70,7 @@ export const siteAccess:MiddlewareHandler<Ctx>=async(c,next)=>{
   if(path==='/api/me'&&read) return c.json({user:null},200,noCache)
   if(path==='/api/me/login-password'&&read) return c.json({error:'请先登录'},401,noCache)
   if(authApi.has(path)||read&&(authPages.has(path)||invitePage.test(path)||inviteCheck.test(path))||
-    externalMiniApp.test(path)||isChatBotProtocol(c.req.method,path)){
+    externalMiniApp.test(path)||isChatBotProtocol(c.req.method,path)||isImageBotProtocol(c.req.method,path)||isImageWorkMediaRead(c.req.method,path)){
     await next()
     keepPrivate(c)
     return

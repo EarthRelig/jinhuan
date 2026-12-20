@@ -9606,7 +9606,22 @@ function chatPane(g, { onHead, onDestroy, targetDocument = document, topBarsTogg
     }).catch(error => { botLoading = null; throw error })
     return botLoading
   }
+  let imagePanel
+  async function openImageSpace() {
+    sideMode = 'images'
+    botPanel?.close(); activityPanel?.close(); huancaiPanel?.close(); gamePanel?.close()
+    try {
+      const [{ createImageSpace }, caps] = await Promise.all([
+        import('/chat-image-space.js'), api(`/chat/groups/${g.id}/image-space`)
+      ])
+      if (!active() || sideMode !== 'images') return
+      if (!caps.enabled || !caps.can_read_details) { imagePanel?.close(); imageOpen.hidden = true; return }
+      imagePanel ||= createImageSpace({ pane: el, chat: chatColumn, scroller, opener: imageOpen, group: g, groupName: id => findGroup(id)?.name, h, api, active, toast, confirm: window.siteConfirm })
+      imagePanel.open(caps)
+    } catch (error) { if (active()) { imagePanel?.close(); toast(error.message, 'err') } }
+  }
   async function openBotSpace({ ensureOpen = false } = {}) {
+    imagePanel?.close()
     activityPanel?.close();sideMode='bot';huancaiPanel?.close();gamePanel?.close()
     try {
       await loadBotSpace()
@@ -9622,6 +9637,7 @@ function chatPane(g, { onHead, onDestroy, targetDocument = document, topBarsTogg
     updateFields: () => space.refresh(), actionTicket: () => null, jumpTo: id => space.jumpTo(id), gallery: (m, i) => galleryOf(space.items(), m, i), openActivity })
   async function openActivity(kind,mid=0) {
     if(!S.me)return
+    imagePanel?.close()
     if(sideMode==='bot')botPanel?.close()
     sideMode=kind;huancaiPanel?.close();gamePanel?.close()
     try {
@@ -11545,7 +11561,7 @@ function chatPane(g, { onHead, onDestroy, targetDocument = document, topBarsTogg
     bubbleMotion.destroy()
     histMotion?.destroy()
     histMotion = null
-    for (const panel of [botPanel, aiPanel, guessPanel, activityPanel, huancaiPanel, gamePanel, vipPanel]) panel?.destroy()
+    for (const panel of [botPanel, imagePanel, aiPanel, guessPanel, activityPanel, huancaiPanel, gamePanel, vipPanel]) panel?.destroy()
     CHAT.panes.delete(api_)
     clearTimeout(positionTimer)
     clearTimeout(tipTimer)
@@ -11617,6 +11633,10 @@ function chatPane(g, { onHead, onDestroy, targetDocument = document, topBarsTogg
   }
 
   pendingSlot()
+  const imageOpen = h('button', { type:'button', class:'cm-guess-open cm-image-open', hidden:true, 'aria-expanded':'false', onclick:openImageSpace }, '生图空间')
+  if (userId && !g.abyss) api(`/chat/groups/${g.id}/image-space`).then(caps => {
+    if (active() && caps.enabled && caps.can_read_details) imageOpen.hidden = false
+  }).catch(() => { imageOpen.hidden = true })
   const botOpen = h('button', { type:'button', class:'cm-guess-open cm-bot-open', title:'人生得意需尽欢 / 分屏', 'aria-label':'人生得意需尽欢 / 分屏', 'aria-expanded':'false', onclick:()=>openBotSpace() }, icon('bot','i tiny'), h('span',{class:'cm-guess-label'},'人生得意需尽欢'), h('span',{'aria-hidden':'true'},'↗'))
   const activityButton=(kind,label,ic)=>h('button',{type:'button',class:'cm-bag-open cm-activity-open',title:label,'aria-label':label,'aria-expanded':'false',onclick:()=>openActivity(kind)},icon(ic,'i tiny'),h('span',null,label))
   const rollcallsOpen=activityButton('rollcalls','接龙','list'),pollsOpen=activityButton('polls','投票','vote')
@@ -11662,7 +11682,7 @@ function chatPane(g, { onHead, onDestroy, targetDocument = document, topBarsTogg
   const pinballOpen=S.me&&h('button',{type:'button',class:'cm-bag-open',title:'SHIP IT! 弹球',onclick:()=>{
     if(active())openShipIt(targetDocument,gameReporter(api,g.id,userId,()=>S.me?.id===userId,targetDocument.defaultView,'ship-it'))
   }},h('b',{'aria-hidden':'true'},'●'),h('span',null,'SHIP IT! 弹球'))
-  const toolItems = (g.abyss ? [rouletteOpen,ascentOpen,dodgeOpen,pinballOpen] : [bagOpen, botOpen, S.me && rollcallsOpen, S.me && pollsOpen, rouletteOpen, ascentOpen,dodgeOpen,pinballOpen]).filter(Boolean)
+  const toolItems = (g.abyss ? [rouletteOpen,ascentOpen,dodgeOpen,pinballOpen] : [bagOpen, botOpen, imageOpen, S.me && rollcallsOpen, S.me && pollsOpen, rouletteOpen, ascentOpen,dodgeOpen,pinballOpen]).filter(Boolean)
   const toolsBtn = h('button', { type: 'button', class: 'cm-tools-btn', title: '工具', 'aria-label': '工具', 'aria-expanded': 'false', onclick: () => setToolsOpen(!toolsOpen) },
     icon('apps', 'i tiny'), h('span', null, '工具'), icon('chevD', 'i tiny cm-tools-chev'))
   const toolsMenu = h('div', { class: 'cm-tools-menu', role: 'group', 'aria-label': '群工具' })

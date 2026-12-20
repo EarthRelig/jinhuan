@@ -100,6 +100,8 @@ import { chatExileViews, exileMutedText, requireGroupSpeaking } from '../service
 import { rouletteProbation, settleRouletteProbation } from '../services/abyss-roulette-probation'
 import { botSpaceIds, mainStreamSql } from '../services/chat-bot-space'
 import { chatBotSpace } from '../routes/chat-bot-space'
+import { imageSpaceRoutes } from '../routes/image-space'
+import { runImageSpaceCron } from '../services/image-space-scheduler'
 import { chatRollcalls } from '../routes/chat-rollcalls'
 import { AUTUMN_REVIEW_ROOM, allowAutumnAsset, autumnInlineRequest, autumnMediaHeaders, autumnVisibleSql, hidesAutumnPost, privateAutumnResponse, seesAutumn, setPrivateAutumnResponse } from '../services/autumn-access'
 import { autumnTagListSql, hasAutumnParent, settleAutumnTags, validateAutumnTags } from '../services/autumn-tags'
@@ -109,6 +111,7 @@ import { heroesRoom } from '../routes/hero-room'
 import { heroStories } from '../routes/hero-stories'
 import { botCommandInsert, deliverBotEvent, pruneBotEvents, runBotDeliveries } from '../services/chat-bots'
 import { isChatBotProtocol } from '../services/chat-bot-protocol'
+import { isImageBotProtocol } from '../routes/image-bots.ts'
 import { claimNative, handleNativeGameMessage, nativeLdc, settleCompensationAwards, settlePacketDraws, settlePendingEscalationAwards } from '../routes/native-ldc'
 import { novels } from '../routes/novels'
 import { OAUTH_CORS_PATHS, oauth } from '../routes/oauth'
@@ -122,7 +125,7 @@ import { isRetiredAccountError } from '../services/account-ids'
 import { MERGE_RELATION_POLICY, assetsTables } from '../services/account-merge-eligibility'
 import { completeSignup } from '../services/accounts'
 import { communityPromos } from '../routes/community-promos'
-import { siteAccess, siteUnavailable } from '../services/site-access'
+import { isImageWorkMediaRead, siteAccess, siteUnavailable } from '../services/site-access'
 import { postLoginNext } from '../shared/navigation'
 import { chatOneReason, reviewChatOneRequest, submitChatOneRequest } from '../services/chat-one-review'
 import { authConfiguration, authRateLimit, authRequestGuard, requireAuthOpen } from '../services/auth-gate'
@@ -490,7 +493,12 @@ var farewellRelease = (() => {
       return;
     }
     if (path === "/api/me") return c.json({ user: null, main_activation_required: true });
-    if (isChatBotProtocol(c.req.method,path)) {
+    if (isImageWorkMediaRead(c.req.method,path)) {
+      // 未激活会话只按匿名访客读图，不能凭成员身份获取私图。
+      c.set("user",null);
+      return next();
+    }
+    if (isChatBotProtocol(c.req.method,path) || isImageBotProtocol(c.req.method,path)) {
       await next();
       return;
     }
@@ -14896,6 +14904,7 @@ app.route("/", aiChat);
 app.route("/", nativeLdc);
 app.route("/", chatBots);
 app.route("/", chatBotSpace);
+app.route("/", imageSpaceRoutes);
 app.route("/", chatGroupPin);
 app.route("/", chatMentions);
 app.route("/", fishFunding);
@@ -38881,6 +38890,7 @@ var worker_entry_default = {
           {name:"b12_treasury_sandbox",run:()=>env.MINIAPP_SANDBOX_DB&&env.MINIAPP_SANDBOX_DB!==env.DB?sitePetRelease.valley.taxTick(env.MINIAPP_SANDBOX_DB,t):Promise.resolve()},
           {name:"manor_farewell",run:()=>b10ManorFarewell.run(env.DB,Math.max(t,Math.floor(Date.now()/1000)))},
           {name:"chat_media_audit",run:()=>chatMediaAuditRelease.run(env.DB,100)},
+          {name:"image_space_scheduler",run:()=>runImageSpaceCron(env)},
           {name:"autumn_tag_reviews",run:()=>settleAutumnTags(env.DB)},
           {name:"visit_metrics_cleanup",every:60,offset:7,run:()=>b9MetricsCleanup(env,t)},
           {name:"chat_inactive_members",every:15,run:()=>b9ChatRetention(env,t)},

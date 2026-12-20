@@ -53,6 +53,11 @@ CREATE TABLE image_provider_groups (
   revoked_at INTEGER,
   disabled_at INTEGER,
   disabled_by INTEGER,
+  -- 群管理员维护：渠道备注名与派单优先级（2 优先、1 普通、0 备用）。改这两项不升 version，不影响在途任务。
+  label TEXT CHECK (label IS NULL OR length(label) BETWEEN 1 AND 40),
+  priority INTEGER NOT NULL DEFAULT 1 CHECK (priority IN (0,1,2)),
+  managed_by INTEGER,
+  managed_at INTEGER,
   PRIMARY KEY (provider_id,group_id),
   CHECK ((disabled_at IS NULL) = (disabled_by IS NULL))
 ) WITHOUT ROWID;
@@ -141,6 +146,27 @@ CREATE TABLE image_job_references (
   PRIMARY KEY (job_id,position)
 ) WITHOUT ROWID;
 CREATE INDEX image_job_references_job ON image_job_references(job_id,position);
+
+-- 每次实际派给渠道的尝试各记一条，含改派和测试，用于判断哪个渠道出问题。
+-- 只记结果分类、HTTP 状态与安全错误码，不记提示词、密钥或上游原文。保留 90 天。
+CREATE TABLE image_job_attempts (
+  id INTEGER PRIMARY KEY,
+  job_id TEXT NOT NULL,
+  group_id INTEGER NOT NULL,
+  provider_id TEXT NOT NULL,
+  provider_version INTEGER,
+  provider_kind TEXT CHECK (provider_kind IS NULL OR provider_kind IN ('direct','bot')),
+  model TEXT CHECK (model IS NULL OR length(model) <= 100),
+  purpose TEXT NOT NULL CHECK (purpose IN ('creation','test')),
+  sent_at INTEGER,
+  finished_at INTEGER NOT NULL,
+  outcome TEXT NOT NULL CHECK (outcome IN ('succeeded','refused','uncertain','not_sent','lost')),
+  reason TEXT CHECK (reason IS NULL OR length(reason) <= 40),
+  detail TEXT CHECK (detail IS NULL OR length(detail) <= 120)
+);
+CREATE INDEX image_job_attempts_provider ON image_job_attempts(provider_id,finished_at DESC,id DESC);
+CREATE INDEX image_job_attempts_group ON image_job_attempts(group_id,finished_at DESC,id DESC);
+CREATE INDEX image_job_attempts_job ON image_job_attempts(job_id,id);
 
 -- 作品的收藏与爱心。收藏进个人收藏室，爱心只计数；每人每作品每种最多一次。
 CREATE TABLE image_work_reactions (

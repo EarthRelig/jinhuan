@@ -161,7 +161,7 @@ test('V2：快照与本地旧库升级的结构一致，无预开通数据，已
   assert.deepEqual(oldRows(), before)
   for (const DB of [fresh, upgraded]) {
     const tables = DB.sqlite.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name GLOB 'image_*' ORDER BY name").all()
-    assert.deepEqual(tables.map(row => row.name), ['image_job_references', 'image_jobs', 'image_member_personas', 'image_provider_groups', 'image_providers', 'image_spaces', 'image_work_reactions'])
+    assert.deepEqual(tables.map(row => row.name), ['image_job_attempts', 'image_job_references', 'image_jobs', 'image_member_personas', 'image_provider_groups', 'image_providers', 'image_spaces', 'image_work_reactions'])
     for (const { name } of tables) assert.equal(DB.sqlite.prepare(`SELECT count(*) AS n FROM ${name}`).get().n, 0)
     assert.deepEqual(DB.sqlite.prepare('PRAGMA foreign_key_check').all(), [])
     assert.deepEqual(await checkImageSpaceReadiness({ DB, BUCKET: fakeBucket() }), { ready: true })
@@ -190,6 +190,14 @@ test('关键约束：按策略绑定、逐群授权、跨群运行位唯一、�
   grant.run(102)
   db.exec("UPDATE image_provider_groups SET disabled_by=602,disabled_at=2 WHERE group_id=101; UPDATE image_provider_groups SET consented_at=3,revoked_at=NULL WHERE provider_id='direct-1'")
   assert.deepEqual(db.prepare('SELECT disabled_at FROM image_provider_groups ORDER BY group_id').all().map(row => row.disabled_at), [2, null])
+  // 渠道备注与优先级：默认普通；只允许 0/1/2；备注长度受限。
+  assert.deepEqual({ ...db.prepare('SELECT priority,label FROM image_provider_groups WHERE group_id=101').get() }, { priority: 1, label: null })
+  assert.throws(() => db.exec("UPDATE image_provider_groups SET priority=3 WHERE group_id=101"), /CHECK constraint failed/)
+  assert.throws(() => db.exec("UPDATE image_provider_groups SET label='' WHERE group_id=101"), /CHECK constraint failed/)
+  // 渠道尝试记录：结果分类受限。
+  const attempt = db.prepare(`INSERT INTO image_job_attempts(job_id,group_id,provider_id,purpose,finished_at,outcome) VALUES ('job1',101,'direct-1','creation',5,?)`)
+  attempt.run('lost')
+  assert.throws(() => attempt.run('exploded'), /CHECK constraint failed/)
 
   const addJob = db.prepare(`INSERT INTO image_jobs(id,group_id,requester_id,requester_joined_at,idempotency_key,request_hash,prompt,size,space_version,policy_snapshot,created_at,expires_at)
     SELECT ?,group_id,?,1,?,'hash','prompt','size',version,policy,3,603 FROM image_spaces WHERE group_id=?`)

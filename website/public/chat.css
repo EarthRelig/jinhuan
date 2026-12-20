@@ -2879,6 +2879,13 @@ body:has(.roulette-mini:not([hidden])) .game-window-dock{bottom:calc(240px + env
 .image-persona-mine { border-color:var(--primary) }
 .image-persona-badge { flex:none; padding:2px 8px; border-radius:99px; background:var(--primary-soft); color:var(--primary); font-weight:600 }
 .image-persona-defaults { display:grid; gap:8px }
+.image-space .image-channel.is-off { opacity:.78 }
+.image-space .image-channel .input { flex:1 1 160px; min-width:0 }
+.image-space .image-channel select.input { flex:0 0 auto; width:auto }
+.image-attempts { display:grid; gap:6px; margin:0; padding:0; list-style:none }
+.image-attempt { padding:8px 10px; border:1px solid var(--line); border-radius:10px; overflow-wrap:anywhere }
+.image-attempt.is-succeeded > strong { color:var(--ok, #2f8f5b) }
+.image-attempt:is(.is-uncertain,.is-lost,.is-refused) > strong { color:var(--danger, #c0392b) }
 .image-persona-defaults > summary { cursor:pointer; font-weight:600; color:var(--text-2); padding:4px 0 }
 .image-persona.is-default { background:transparent }
 .image-checkbox-line { display:flex; gap:8px; align-items:flex-start; min-width:0; overflow-wrap:anywhere }

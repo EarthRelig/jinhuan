@@ -24,7 +24,8 @@ export type ImageDirectReason = (typeof IMAGE_DIRECT_REASONS)[number]
 export type ImageDirectMime = 'image/png' | 'image/jpeg' | 'image/webp'
 export type ImageDirectResult =
   | { status: 'succeeded'; bytes: Uint8Array; mime: ImageDirectMime }
-  | { status: 'refused' | 'not_sent' | 'uncertain'; reason: ImageDirectReason }
+  // detail 只含 HTTP 状态和符合安全格式的错误码，用于渠道排障；不含上游原文。
+  | { status: 'refused' | 'not_sent' | 'uncertain'; reason: ImageDirectReason; detail?: string }
 export type ImageDirectInput = { endpoint: string; model?: string | null; key: string; jobId: string; prompt: string; size: string; references?: StoredImageReference[] }
 export type ImageDirectOptions = {
   fetch?: typeof fetch
@@ -238,8 +239,9 @@ function refusalResult(status: number, body: unknown): ImageDirectResult {
   const code = typeof raw === 'string' && SAFE_CODE.test(raw) ? raw : null
   // 只记状态码和错误码，不记上游原文、提示词或密钥。
   console.warn('image_direct_upstream_rejected', status, code ?? '-')
-  if (code && REFUSAL_CODES.has(code)) return { status: 'refused', reason: 'content_policy' }
-  return { status: 'refused', reason: 'upstream_rejected' }
+  const detail = `HTTP ${status}${code ? ' · ' + code : ''}`
+  if (code && REFUSAL_CODES.has(code)) return { status: 'refused', reason: 'content_policy', detail }
+  return { status: 'refused', reason: 'upstream_rejected', detail }
 }
 
 // ---------- 主流程 ----------
@@ -348,7 +350,7 @@ export async function generateDirectImage(input: ImageDirectInput, options: Imag
       return refusalResult(res.status, bytes ? parseJson(bytes) : undefined)
     }
     cancelBody(res)
-    return uncertain('upstream_error')
+    return { status: 'uncertain', reason: 'upstream_error', detail: `HTTP ${res.status}` }
   } catch {
     if (!sent) return notSent('before_send_failed')
     return uncertain(guard.expired() ? 'timeout' : 'network_error')

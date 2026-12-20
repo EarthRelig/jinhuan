@@ -19,6 +19,21 @@ export const imageUserLimit = (env: C['env']) => env.IMAGE_SPACE_USER_CONCURRENC
 const LEASE_SECONDS = 180
 const MAX_REASSIGNS = 2
 const changeCount = (result: D1Result) => Number(result.meta.changes ?? 0)
+const ATTEMPT_RETENTION_SECONDS = 90 * 86400
+
+/**
+ * 记一条渠道尝试。须放在同一批次里、清掉租约之前，guard 与任务终态写入相同，保证只有当前租约持有者记账。
+ * 渠道类型和模型取派单时的快照，之后主人改配置也能看出当时用的是什么。
+ */
+function recordAttempt(db:D1Database, outcome:'succeeded'|'refused'|'uncertain'|'not_sent'|'lost', reason:string|null, detail:string|null,
+  at:number, guard:string, args:(string|number)[]) {
+  return db.prepare(`INSERT INTO image_job_attempts(job_id,group_id,provider_id,provider_version,provider_kind,model,purpose,sent_at,finished_at,outcome,reason,detail)
+    SELECT id,group_id,provider_id,provider_version,
+      (SELECT kind FROM image_providers WHERE image_providers.id=image_jobs.provider_id),
+      (SELECT model FROM image_providers WHERE image_providers.id=image_jobs.provider_id),
+      purpose,sent_at,?,?,?,? FROM image_jobs WHERE ${guard}`)
+    .bind(at,outcome,reason?.slice(0,40) ?? null,detail?.slice(0,120) ?? null,...args)
+}
 const dayInShanghai = (at: number) => new Date((at + 8 * 3600) * 1000).toISOString().slice(0, 10)
 const digest = async (value: string) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))), b => b.toString(16).padStart(2, '0')).join('')
 const digestBytes = async (value:Uint8Array) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',value)),b=>b.toString(16).padStart(2,'0')).join('')
@@ -121,7 +136,7 @@ async function nextJob(db: D1Database, at: number, userLimit: number, callbacksR
       AND (SELECT COUNT(*) FROM image_jobs x WHERE x.group_id=j.group_id AND x.status='running')<4
       AND (SELECT COUNT(*) FROM image_jobs WHERE status='running')<8
       AND ${providerEligible}
-    ORDER BY j.created_at,j.id,CASE WHEN p.dispatch_day=? THEN p.dispatch_count ELSE 0 END,
+    ORDER BY j.created_at,j.id,g.priority DESC,CASE WHEN p.dispatch_day=? THEN p.dispatch_count ELSE 0 END,
       COALESCE(p.last_dispatched_at,0),p.id LIMIT 1`).bind(Number(callbacksReady),at,userLimit,at,dayInShanghai(at))
     .first<Job & {candidate:string;candidate_version:number;probe_token:string|null;candidate_kind:string}>()
 }
@@ -238,6 +253,10 @@ async function finish(c: C, job: Job, p: Provider, token: string, result: ImageD
       WHERE id=? AND EXISTS(SELECT 1 FROM image_jobs WHERE ${live} AND sent_at IS NOT NULL
         AND date(sent_at+28800,'unixepoch')=image_providers.dispatch_day)`).bind(p.id,...args))
   }
+  // 创作任务出图了但没能发布（存储失败、授权已变），按不确定记。
+  const outcome = result.status==='succeeded' ? (job.purpose==='test' ? 'succeeded' : 'uncertain') : result.status
+  const reason = result.status==='succeeded' ? (job.purpose==='test' ? null : 'publish_failed') : result.reason
+  batch.push(recordAttempt(db,outcome,reason,result.status==='succeeded' ? null : result.detail ?? null,at,live,args))
   const fault = result.status==='uncertain' || (unsent && (!!p.probe_token || ['connection_refused','dns_failed','dns_timeout'].includes(result.reason)))
   if (fault) {
     batch.push(recordFault(db,p.id,p.version,at,live,args,!!p.probe_token))
@@ -307,7 +326,8 @@ async function receiveImageResult(c:C,jobId:string,token:string,result:Extract<I
       throw new Error('图片存储失败')
     }
     const at = now(), args = [jobId,token,at,...botReplyArgs(reply)]
-    const [,published] = await db.batch([
+    const [,,published] = await db.batch([
+      recordAttempt(db,'succeeded',null,null,at,guard,args),
       resetFailures(db,current.provider_id,current.provider_version,guard,args),
       db.prepare(`UPDATE image_jobs SET status='succeeded',finished_at=?,lease_token=NULL,lease_until=NULL,
         work_id=?,published_at=?,image_key=?,thumb_key=?,image_width=?,image_height=?,moderation_state='visible' WHERE ${guard}`)
@@ -337,6 +357,9 @@ export async function dispatchImageJobs(c:C, limit=BATCH_SIZE) {
     )`).bind(at).run()
   await c.env.DB.prepare("UPDATE image_jobs SET status='expired',failure_code='expired',finished_at=? WHERE status='queued' AND expires_at<=? AND id IN (SELECT id FROM image_jobs WHERE status='queued' AND expires_at<=? ORDER BY expires_at,id LIMIT 40)").bind(at,at,at).run()
   await cleanupFinishedImageReferences(c.env.DB,c.env.BUCKET)
+  // 失败与测试记录保留 90 天；已发布作品的成功记录一直保留，用于回看作品来自哪个渠道。
+  await c.env.DB.prepare(`DELETE FROM image_job_attempts WHERE id IN (SELECT id FROM image_job_attempts
+    WHERE finished_at<? AND NOT (outcome='succeeded' AND purpose='creation') ORDER BY id LIMIT 200)`).bind(at-ATTEMPT_RETENTION_SECONDS).run()
   const leases=await c.env.DB.prepare("SELECT id,provider_id,provider_version,lease_token,sent_at FROM image_jobs WHERE status='running' AND lease_until<=? ORDER BY lease_until,id LIMIT 40").bind(at).all<{id:string;provider_id:string;provider_version:number;lease_token:string;sent_at:number|null}>()
   for(const row of leases.results??[]) if(row.sent_at===null) {
     const recovered=await c.env.DB.prepare("UPDATE image_jobs SET status='queued',provider_id=NULL,provider_version=NULL,grant_version=NULL,lease_token=NULL,lease_until=NULL,event_id=NULL,holds_provider_slot=0 WHERE id=? AND status='running' AND lease_token=? AND lease_until<=? AND sent_at IS NULL AND NOT EXISTS(SELECT 1 FROM image_jobs queued WHERE queued.requester_id=image_jobs.requester_id AND queued.status='queued' AND queued.id<>image_jobs.id)").bind(row.id,row.lease_token,at).run()
@@ -345,6 +368,7 @@ export async function dispatchImageJobs(c:C, limit=BATCH_SIZE) {
     const guard = `id=? AND status='running' AND lease_token=? AND lease_until<=? AND sent_at IS NOT NULL`
     const args = [row.id,row.lease_token,at]
     await c.env.DB.batch([
+      recordAttempt(c.env.DB,'lost','lease_expired',null,at,guard,args),
       recordFault(c.env.DB,row.provider_id,row.provider_version,at,guard,args,true),
       c.env.DB.prepare(`UPDATE image_jobs SET status='failed',failure_code=?,finished_at=?,lease_token=NULL,lease_until=NULL,holds_provider_slot=1 WHERE ${guard}`)
         .bind(FIXED_FAILURE,at,...args),

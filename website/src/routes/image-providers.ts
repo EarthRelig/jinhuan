@@ -5,8 +5,8 @@ import { boundedJson, fail, sameOrigin } from '../lib/http.ts'
 import { needUser } from '../services/auth.ts'
 import {
   createBotImageProvider, createDirectImageProvider, deleteDirectImageProvider, eligibleImageBots, eligibleImageProviderGroups, getDirectImageProvider,
-  listDirectImageProviders, releaseImageSlot, requireImageProvidersReady, setImageProviderGroupDisabled, setImageProviderSharing,
-  updateDirectImageProvider, validateQueuedImageProviderTest,
+  listDirectImageProviders, listGroupImageAttempts, listGroupImageChannels, releaseImageSlot, requireImageProvidersReady, setImageProviderGroupDisabled,
+  setImageProviderSharing, updateDirectImageProvider, updateGroupImageChannel, validateQueuedImageProviderTest,
 } from '../services/image-space-providers.ts'
 import { createProviderTestJob } from '../services/image-space-scheduler.ts'
 import type { generateDirectImage } from '../services/image-space-direct.ts'
@@ -61,6 +61,16 @@ export function createImageProviderRoutes(transport: Parameters<typeof generateD
     await setImageProviderSharing(c, c.req.param('providerId'), groupId(c), booleanField(await boundedJson(c, 1024), 'shared'))
     return c.json({ ok: true })
   })
+  // 群管理员的渠道面板：本群所有共享渠道的状态、近 7 天统计和最近一次失败原因。
+  routes.get('/api/chat/groups/:groupId/image-providers', async c => c.json({ channels: await listGroupImageChannels(c, groupId(c)) }))
+  routes.get('/api/chat/groups/:groupId/image-providers/attempts', async c => {
+    const provider = c.req.query('provider') ?? null, before = c.req.query('before')
+    if (provider !== null && !/^[0-9a-f-]{36}$/.test(provider)) fail(400, '渠道编号无效')
+    if (before !== undefined && !/^[1-9]\d{0,15}$/.test(before)) fail(400, '分页参数无效')
+    return c.json(await listGroupImageAttempts(c, groupId(c), provider, before === undefined ? null : Number(before)))
+  })
+  routes.patch('/api/chat/groups/:groupId/image-providers/:providerId', async c =>
+    c.json({ channel: await updateGroupImageChannel(c, c.req.param('providerId'), groupId(c), await boundedJson(c, 1024)) }))
   routes.put('/api/chat/groups/:groupId/image-providers/:providerId/disabled', async c => {
     await setImageProviderGroupDisabled(c, c.req.param('providerId'), groupId(c), booleanField(await boundedJson(c, 1024), 'disabled'))
     return c.json({ ok: true })

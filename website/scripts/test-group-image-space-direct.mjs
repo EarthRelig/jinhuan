@@ -100,15 +100,15 @@ test('无受控通道且无测试替身时不发', async () => {
 test('明确拒绝码为 refused，且不含上游原文；其他 4xx/5xx 不确定', async () => {
   const secret = 'UPSTREAM-SECRET-TEXT'
   const refused = await run(spy(() => json({ error: { code: 'content_policy_violation', message: secret } }, 400)))
-  assert.deepEqual(refused, { status: 'refused', reason: 'content_policy' })
+  assert.deepEqual(refused, { status: 'refused', reason: 'content_policy', detail: 'HTTP 400 · content_policy_violation' })
   assert.ok(!JSON.stringify(refused).includes(secret))
   const other = await run(spy(() => json({ error: { code: 'invalid_api_key', message: secret } }, 401)))
-  assert.deepEqual(other, { status: 'refused', reason: 'upstream_rejected' })
+  assert.deepEqual(other, { status: 'refused', reason: 'upstream_rejected', detail: 'HTTP 401 · invalid_api_key' })
   const bad = await run(spy(() => json({ error: { message: secret, type: 'invalid_request_error' } }, 400)))
-  assert.deepEqual(bad, { status: 'refused', reason: 'upstream_rejected' })
+  assert.deepEqual(bad, { status: 'refused', reason: 'upstream_rejected', detail: 'HTTP 400 · invalid_request_error' })
   assert.ok(!JSON.stringify(other).includes(secret) && !JSON.stringify(bad).includes(secret))
   const s5 = spy(() => json({ error: { message: secret } }, 503))
-  assert.deepEqual(await run(s5), { status: 'uncertain', reason: 'upstream_error' })
+  assert.deepEqual(await run(s5), { status: 'uncertain', reason: 'upstream_error', detail: 'HTTP 503' })
   assert.equal(s5.calls.length, 1)
 })
 

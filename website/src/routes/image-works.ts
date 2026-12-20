@@ -6,6 +6,7 @@ import { needUser } from '../services/auth.ts'
 import { checkImageSpaceReadiness } from '../services/image-space-readiness.ts'
 import { canManageImageSpace, canReadImageWorkMedia, findImageSpace, imageSpaceCapabilities, type ImageSpacePolicy } from '../services/image-space.ts'
 import { describeImageSize } from '../services/image-space-sizes.ts'
+import { imageChannelName } from '../services/image-space-providers.ts'
 
 const works = '/api/chat/groups/:id/image-works'
 const media = '/api/image-works/:work/media'
@@ -13,9 +14,14 @@ const favorites = '/api/image-favorites'
 const unavailable = () => fail(404, '作品不可用')
 const visible = `j.status='succeeded' AND j.work_id IS NOT NULL AND j.deleted_at IS NULL AND j.moderation_state<>'removed'`
 const fields = `j.work_id,j.published_at,j.size,j.image_width,j.image_height,j.moderation_state,
-  COALESCE(a.nick,a.name,a.username,'已注销') AS author,COALESCE(o.nick,o.name,o.username,'已注销') AS provider`
+  COALESCE(a.nick,a.name,a.username,'已注销') AS author,COALESCE(o.nick,o.name,o.username,'已注销') AS provider,
+  pg.label AS channel_label,p.kind AS channel_kind,
+  COALESCE((SELECT x.model FROM image_job_attempts x WHERE x.job_id=j.id AND x.outcome='succeeded' ORDER BY x.id DESC LIMIT 1),p.model) AS channel_model,
+  bu.name AS channel_bot,j.provider_id AS channel_id`
+// 渠道：成员看到群管理员起的备注名，没有备注时为「主人 + 模型/机器人」。模型取生成当时的记录。
 const authors = `LEFT JOIN users a ON a.id=j.requester_id LEFT JOIN image_providers p ON p.id=j.provider_id
-  LEFT JOIN users o ON o.id=p.owner_id`
+  LEFT JOIN users o ON o.id=p.owner_id LEFT JOIN image_provider_groups pg ON pg.provider_id=j.provider_id AND pg.group_id=j.group_id
+  LEFT JOIN chat_bot_installations bi ON bi.id=p.bot_installation_id LEFT JOIN users bu ON bu.id=bi.bot_id`
 
 // 仅接受真实群成员。尚未安装 0248 的快照按普通入群时间限制历史。
 export async function imageReader(c:C, groupId:number) {
@@ -58,7 +64,14 @@ type Sort = keyof typeof sorts
 const reacted = (kind:'favorite'|'like') =>
   `EXISTS(SELECT 1 FROM image_work_reactions r WHERE r.work_id=j.work_id AND r.user_id=? AND r.kind='${kind}')`
 type WorkRow = { work_id:string; published_at:number; mine:number; favorited:number; liked:number; favorite_count:number; like_count:number }
-const shape = (row:WorkRow) => ({...row, mine:row.mine===1, favorited:row.favorited===1, liked:row.liked===1})
+type ChannelFields = { provider:string; channel_label:string|null; channel_kind:string|null; channel_model:string|null; channel_bot:string|null; channel_id:string|null }
+/** 成员只看到渠道简称；能管理本群的人在详情里另外看到渠道编号和当时的模型。 */
+function shape(row:WorkRow & ChannelFields, manager=false) {
+  const {channel_label,channel_kind,channel_model,channel_bot,channel_id,...rest}=row
+  const channel=channel_kind ? imageChannelName({label:channel_label,owner_name:row.provider,kind:channel_kind,model:channel_model,bot_name:channel_bot}) : row.provider
+  return {...rest, mine:row.mine===1, favorited:row.favorited===1, liked:row.liked===1, channel,
+    ...(manager && channel_id ? {channel_detail:{id:channel_id,kind:channel_kind,model:channel_kind==='bot'?null:channel_model,bot_name:channel_bot}} : {})}
+}
 
 // 列表只附带本人提示词；详情附带完整提示词（仍需阅读权）。mine=1 只看自己的作品（「我的创作」）。
 async function readWorks(c:C, work?:string) {
@@ -81,8 +94,8 @@ async function readWorks(c:C, work?:string) {
       CASE WHEN ? AND (j.requester_id=? OR ?) THEN j.prompt END AS prompt
     FROM image_jobs j ${authors} WHERE j.group_id=? AND j.policy_snapshot=? AND ${visible}
       AND j.published_at>? ${filter} ORDER BY ${order} LIMIT 21`)
-    .bind(uid,uid,uid,Number(caps.can_read_prompt),uid,Number(!!work),id,policy,since,...args,...(own?[uid]:[])).all<WorkRow>()
-  const page=rows.results.slice(0,20).map(shape)
+    .bind(uid,uid,uid,Number(caps.can_read_prompt),uid,Number(!!work),id,policy,since,...args,...(own?[uid]:[])).all<WorkRow & ChannelFields>()
+  const page=rows.results.slice(0,20).map(row=>shape(row, !!work && caps.can_manage))
   if (work && !page.length) return unavailable()
   const last=page.at(-1)
   const next=rows.results.length>20 && last
@@ -139,8 +152,8 @@ imageWorkRoutes.get(favorites,async c=>{
       AND NOT EXISTS(SELECT 1 FROM chat_bans b WHERE b.group_id=j.group_id AND b.user_id=?1)
       ${match?'AND (r.created_at,r.work_id)<(?2,?3)':''}
     ORDER BY r.created_at DESC,r.work_id DESC LIMIT 21`)
-    .bind(user.id,...(match?[Number(match[1]),match[2]]:[])).all<WorkRow & {favorited_at:number}>()
-  const page=rows.results.slice(0,20).map(shape)
+    .bind(user.id,...(match?[Number(match[1]),match[2]]:[])).all<WorkRow & ChannelFields & {favorited_at:number}>()
+  const page=rows.results.slice(0,20).map(row=>shape(row))
   const last=rows.results.length>20 ? rows.results[19] : null
   return c.json({works:page,next:last?`${last.favorited_at}.${last.work_id}`:null})
 })

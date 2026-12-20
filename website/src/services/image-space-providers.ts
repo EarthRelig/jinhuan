@@ -285,10 +285,107 @@ export async function validateQueuedImageProviderTest(c:C,id:string,body:Record<
 }
 
 export async function setImageProviderGroupDisabled(c: C, id: string, groupId: number, disabled: boolean) {
+  await updateGroupImageChannel(c, id, groupId, { disabled })
+}
+
+// ---------- 群管理员的渠道面板 ----------
+// 群管理员只能控制渠道在本群的开关、备注名和派单优先级；地址、密钥、并发、尺寸仍归渠道主人。
+const STATS_WINDOW_SECONDS = 7 * 86400
+// 授权变化等站内原因导致的放弃派发不算渠道故障；内容审核拒绝单独计数，通常是提示词问题。
+const channelFault = `(outcome IN ('uncertain','lost') OR outcome='refused' AND reason<>'content_policy'
+  OR outcome='not_sent' AND reason NOT IN ('before_send_declined','before_send_failed'))`
+export const IMAGE_ATTEMPT_REASONS: Record<string, string> = {
+  publish_failed: '出图后发布失败', lease_expired: '派出后失联', content_policy: '内容被拒绝', upstream_rejected: '上游拒绝请求',
+  timeout: '超时', network_error: '网络中断', redirect: '上游重定向', upstream_error: '上游服务出错', response_too_large: '响应过大',
+  image_too_large: '图片过大', invalid_response: '响应格式不对', url_response: '只返回了链接', not_image: '返回的不是图片',
+  connection_refused: '连接被拒绝', dns_failed: '域名解析失败', dns_timeout: '域名解析超时', dns_private: '地址指向内网',
+  transport_unavailable: '出站通道未就绪', before_send_declined: '派发前条件已变化', before_send_failed: '派发前检查失败',
+  missing_credentials: '缺少凭据', invalid_endpoint: '地址无效', invalid_input: '请求无效',
+}
+async function managedSpace(c: C, groupId: number) {
   const user = needUser(c), space = await findImageSpace(c.env.DB, groupId)
   if (!space || !await canManageImageSpace(c, user, groupId, space.policy)) fail(403, '无权管理该群生图服务')
-  changed(await c.env.DB.prepare(`UPDATE image_provider_groups SET disabled_at=?,disabled_by=?,version=version+1
-    WHERE provider_id=? AND group_id=?`).bind(disabled ? now() : null, disabled ? user.id : null, id, groupId).run())
+  return user
+}
+type ChannelRow = {
+  id: string; kind: string; model: string | null; paused: number; deleted_at: number | null; cooldown_until: number | null; max_concurrency: number
+  owner_name: string; bot_name: string | null; label: string | null; priority: number; revoked_at: number | null; disabled_at: number | null
+  disabled_name: string | null; ok: number | null; faults: number | null; refused: number | null; last_ok: number | null
+  last_fault_at: number | null; last_fault_reason: string | null; last_fault_detail: string | null; running: number
+}
+export const imageChannelName = (row: { label: string | null; owner_name: string; kind: string; model: string | null; bot_name?: string | null }) =>
+  row.label ?? `${row.owner_name} 的${row.kind === 'bot' ? `机器人${row.bot_name ? ' ' + row.bot_name : ''}` : row.model ? ' ' + row.model : ' API'}`
+
+export async function listGroupImageChannels(c: C, groupId: number) {
+  await managedSpace(c, groupId)
+  const since = now() - STATS_WINDOW_SECONDS
+  const { results } = await c.env.DB.prepare(`SELECT p.id,p.kind,p.model,p.paused,p.deleted_at,p.cooldown_until,p.max_concurrency,
+      COALESCE(o.nick,o.name,o.username,'已注销') AS owner_name,b.name AS bot_name,
+      g.label,g.priority,g.revoked_at,g.disabled_at,COALESCE(d.nick,d.name,d.username) AS disabled_name,
+      a.ok,a.faults,a.refused,a.last_ok,
+      (SELECT finished_at FROM image_job_attempts x WHERE x.provider_id=p.id AND x.group_id=g.group_id AND ${channelFault} ORDER BY finished_at DESC,id DESC LIMIT 1) AS last_fault_at,
+      (SELECT reason FROM image_job_attempts x WHERE x.provider_id=p.id AND x.group_id=g.group_id AND ${channelFault} ORDER BY finished_at DESC,id DESC LIMIT 1) AS last_fault_reason,
+      (SELECT detail FROM image_job_attempts x WHERE x.provider_id=p.id AND x.group_id=g.group_id AND ${channelFault} ORDER BY finished_at DESC,id DESC LIMIT 1) AS last_fault_detail,
+      (SELECT COUNT(*) FROM image_jobs j WHERE j.provider_id=p.id AND j.status='running') AS running
+    FROM image_provider_groups g JOIN image_providers p ON p.id=g.provider_id
+    LEFT JOIN users o ON o.id=p.owner_id LEFT JOIN users d ON d.id=g.disabled_by
+    LEFT JOIN chat_bot_installations i ON i.id=p.bot_installation_id LEFT JOIN users b ON b.id=i.bot_id
+    LEFT JOIN (SELECT provider_id,SUM(outcome='succeeded') AS ok,SUM(${channelFault}) AS faults,
+        SUM(outcome='refused' AND reason='content_policy') AS refused,MAX(CASE WHEN outcome='succeeded' THEN finished_at END) AS last_ok
+      FROM image_job_attempts WHERE group_id=? AND finished_at>? GROUP BY provider_id) a ON a.provider_id=p.id
+    WHERE g.group_id=? AND (p.deleted_at IS NULL AND g.revoked_at IS NULL OR g.disabled_at IS NOT NULL OR a.provider_id IS NOT NULL)
+    ORDER BY p.deleted_at IS NOT NULL,g.revoked_at IS NOT NULL,g.priority DESC,p.created_at,p.id`)
+    .bind(groupId, since, groupId).all<ChannelRow>()
+  const at = now()
+  return results.map(row => ({
+    id: row.id, name: imageChannelName(row), label: row.label, owner: row.owner_name, kind: row.kind as 'direct' | 'bot',
+    model: row.kind === 'bot' ? null : row.model, bot_name: row.bot_name, priority: row.priority, max_concurrency: row.max_concurrency,
+    // 状态优先级：主人已删除/撤销共享 > 群里停用 > 主人暂停 > 自动冷却 > 可用。
+    state: row.deleted_at !== null ? 'deleted' : row.revoked_at !== null ? 'unshared' : row.disabled_at !== null ? 'disabled'
+      : row.paused ? 'paused' : row.cooldown_until !== null && row.cooldown_until > at ? 'cooling' : 'active',
+    disabled: row.disabled_at !== null, disabled_by: row.disabled_name, disabled_at: row.disabled_at,
+    cooldown_until: row.cooldown_until !== null && row.cooldown_until > at ? row.cooldown_until : null, running: row.running,
+    stats: { days: 7, succeeded: row.ok ?? 0, faults: row.faults ?? 0, content_refused: row.refused ?? 0, last_succeeded_at: row.last_ok,
+      last_fault: row.last_fault_at === null ? null : { at: row.last_fault_at, reason: row.last_fault_reason,
+        text: IMAGE_ATTEMPT_REASONS[row.last_fault_reason ?? ''] ?? '失败', detail: row.last_fault_detail } },
+  }))
+}
+
+export async function updateGroupImageChannel(c: C, id: string, groupId: number, body: Record<string, unknown>) {
+  const user = await managedSpace(c, groupId)
+  assertFields(body, ['disabled', 'label', 'priority'])
+  if (!Object.keys(body).length) fail(400, '没有要修改的内容')
+  const sets: string[] = [], args: (string | number | null)[] = []
+  if (body.disabled !== undefined) {
+    if (typeof body.disabled !== 'boolean') fail(400, '开关格式无效')
+    // 开关会升授权版本：已领取但尚未发出的任务不再派给这个渠道。
+    sets.push('disabled_at=?', 'disabled_by=?', 'version=version+1')
+    args.push(body.disabled ? now() : null, body.disabled ? user.id : null)
+  }
+  if (body.label !== undefined) {
+    const label = typeof body.label === 'string' ? body.label.trim() : body.label
+    if (label !== null && (typeof label !== 'string' || Array.from(label).length > 20 || /[\x00-\x1f\x7f]/.test(label))) return fail(400, '备注名最多 20 个字')
+    sets.push('label=?'); args.push((label as string | null) || null)
+  }
+  if (body.priority !== undefined) {
+    if (![0, 1, 2].includes(body.priority as number)) fail(400, '优先级无效')
+    sets.push('priority=?'); args.push(body.priority as number)
+  }
+  sets.push('managed_by=?', 'managed_at=?'); args.push(user.id, now())
+  changed(await c.env.DB.prepare(`UPDATE image_provider_groups SET ${sets.join(',')} WHERE provider_id=? AND group_id=?`)
+    .bind(...args, id, groupId).run())
+  return (await listGroupImageChannels(c, groupId)).find(row => row.id === id) ?? null
+}
+
+export async function listGroupImageAttempts(c: C, groupId: number, providerId: string | null, before: number | null) {
+  await managedSpace(c, groupId)
+  const { results } = await c.env.DB.prepare(`SELECT x.id,x.job_id,x.provider_id,x.provider_kind,x.model,x.purpose,x.sent_at,x.finished_at,x.outcome,x.reason,x.detail,
+      j.work_id,j.size,CASE WHEN j.id IS NULL THEN NULL ELSE COALESCE(r.nick,r.name,r.username,'已注销') END AS requester
+    FROM image_job_attempts x LEFT JOIN image_jobs j ON j.id=x.job_id LEFT JOIN users r ON r.id=j.requester_id
+    WHERE x.group_id=? AND (? IS NULL OR x.provider_id=?) AND (? IS NULL OR x.id<?)
+    ORDER BY x.id DESC LIMIT 51`).bind(groupId, providerId, providerId, before, before).all<{ id: number; reason: string | null } & Record<string, unknown>>()
+  const page = results.slice(0, 50).map(row => ({ ...row, reason_text: row.reason ? IMAGE_ATTEMPT_REASONS[row.reason] ?? row.reason : null }))
+  return { attempts: page, next: results.length > 50 ? page.at(-1)!.id : null }
 }
 
 async function runProvider(c: C, p: Provider, task: DirectTask, options: TransportOptions, test: boolean): Promise<ImageDirectResult> {

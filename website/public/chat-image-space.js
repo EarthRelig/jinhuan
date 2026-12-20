@@ -142,7 +142,9 @@ export function createImageSpace({ pane, chat, scroller, opener, group, groupNam
     favorites: button('收藏室', () => load({ tab: 'favorites' })),
     personas: button('人物画像', personas),
     services: button('我的服务', services),
+    channels: button('渠道管理', channels),
   }
+  tabs.channels.hidden = true
   const SORTS = [['latest', '最新'], ['favorites', '收藏最多'], ['likes', '爱心最多']]
   let sort = 'latest'
   const sortBar = h('div', { class: 'image-sort', role: 'radiogroup', 'aria-label': '作品排序' },
@@ -259,7 +261,7 @@ export function createImageSpace({ pane, chat, scroller, opener, group, groupNam
   const panel = h('section', { class: 'gr-panel image-space', hidden: true, 'aria-label': '群生图空间',
     onkeydown: e => { if (e.key === 'Escape' && !lightbox.open) { e.preventDefault(); close(true) } } },
     h('header', { class: 'gr-head' }, h('strong', null, '群生图空间'), h('span', { class: 'grow' }),
-      button('刷新', () => tab === 'services' ? services() : load({ tab })), button('收起', () => close(true))),
+      button('刷新', () => tab === 'services' ? services() : tab === 'channels' ? channels() : tab === 'personas' ? personas() : load({ tab })), button('收起', () => close(true))),
     h('div', { class: 'gr-current bs-body' },
       h('div', { class: 'image-tabs' }, ...Object.values(tabs), h('span', { class: 'grow' }), capacity),
       sortBar, feed, settings, status, form), lightbox)
@@ -317,7 +319,7 @@ export function createImageSpace({ pane, chat, scroller, opener, group, groupNam
     tab = next
     detailId = id
     for (const [key, el] of Object.entries(tabs)) el.setAttribute('aria-pressed', String(key === next))
-    const config = next === 'services' || next === 'personas'
+    const config = next === 'services' || next === 'personas' || next === 'channels'
     settings.hidden = !config
     feed.hidden = config
     form.hidden = next !== 'mine' || !canCreate || !!id
@@ -424,6 +426,16 @@ export function createImageSpace({ pane, chat, scroller, opener, group, groupNam
         track: job => { if (current(s)) track(job) }, alive: () => current(s) && version === page })
     }).catch(() => { if (current(s)) settings.textContent = '配置页暂不可用' })
   }
+  /** 渠道管理：只有能管理本群的人看得到这个页签，服务端同样校验。 */
+  function channels() {
+    const s = session, version = ++page
+    view('channels')
+    settings.textContent = '正在加载…'
+    import('/chat-image-providers.js').then(({ showGroupChannels }) => {
+      if (current(s) && version === page) showGroupChannels({ root: settings, h, button, request, confirm, toast, groupId: group.id,
+        alive: () => current(s) && version === page })
+    }).catch(() => { if (current(s)) settings.textContent = '渠道管理暂不可用' })
+  }
   /** 作品卡片。收藏室里的作品可能来自其他群，路径按作品所属群拼。 */
   function card(work, caps, detail) {
     const home = work.group_id ?? group.id
@@ -495,9 +507,10 @@ export function createImageSpace({ pane, chat, scroller, opener, group, groupNam
     const promptText = detail && typeof work.prompt === 'string'
       ? h('div', { class: 'image-prompt-full' }, h('strong', null, '提示词'), h('div', { class: 'image-prompt-text', dir: 'auto' }, work.prompt)) : null
     return h('article', null, preview,
-      h('div', { class: 'image-credit' }, h('strong', { title: work.author }, work.mine ? '我的作品' : work.author), detail ? h('small', { class: 'muted' }, `${work.provider} 提供服务`) : actions),
+      h('div', { class: 'image-credit' }, h('strong', { title: work.author }, work.mine ? '我的作品' : work.author), detail ? h('small', { class: 'muted', title: work.channel_detail ? `渠道 ${work.channel_detail.id}` : '' }, `渠道：${work.channel ?? work.provider}`) : actions),
       where,
       detail && h('small', { class: 'muted image-work-meta' }, sizeText(work), ' · ', new Date(work.published_at * 1000).toLocaleString()),
+      detail && work.channel_detail && h('small', { class: 'muted image-work-meta' }, `管理员可见：${work.channel_detail.kind === 'bot' ? `机器人 ${work.channel_detail.bot_name ?? ''}` : `API 直连 · ${work.channel_detail.model || '默认模型'}`} · 渠道 ${work.channel_detail.id.slice(0, 8)}`),
       promptText,
       h('div', { class: 'image-card-tools' }, like, favorite, h('span', { class: 'grow' }), copy),
       detail && actions)
@@ -625,6 +638,7 @@ export function createImageSpace({ pane, chat, scroller, opener, group, groupNam
     session = new AbortController()
     session.revision = 0
     canCreate = caps.can_create
+    tabs.channels.hidden = !caps.can_manage
     referenceButton.hidden = !caps.can_reference
     input.placeholder = caps.can_reference ? promptHint : '输入提示词，最多 2000 字'
     // null 表示有服务不限尺寸。

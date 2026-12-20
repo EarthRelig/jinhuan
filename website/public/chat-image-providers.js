@@ -189,3 +189,74 @@ export function showImageProviders({ root, h, button, request, confirm, toast, g
   }
   list()
 }
+
+const CHANNEL_STATES = { active: '可用', cooling: '自动冷却中', paused: '主人已暂停', disabled: '本群已停用', unshared: '已撤销共享', deleted: '主人已删除' }
+const PRIORITIES = [[2, '优先'], [1, '普通'], [0, '备用']]
+const OUTCOMES = { succeeded: '成功', refused: '被拒绝', uncertain: '失败', not_sent: '未发出', lost: '失联' }
+const when = at => at ? new Date(at * 1000).toLocaleString() : '—'
+
+/**
+ * 群管理员的渠道面板：停用/启用本群渠道、起备注名、设派单优先级，查看近 7 天统计和每次派单记录。
+ * 地址、密钥、并发和尺寸仍由渠道主人在「我的服务」里管理。
+ */
+export function showGroupChannels({ root, h, button, request, confirm, toast, groupId, alive }) {
+  const base = `/chat/groups/${groupId}/image-providers`
+  const hint = text => h('small', { class: 'muted' }, text)
+  const row = (...nodes) => h('div', { class: 'image-actions' }, ...nodes)
+  let busy = false
+  async function run(action) {
+    if (!alive() || busy) return
+    busy = root.inert = true
+    try { await action() } catch (error) { if (alive()) toast(error.message, 'err') }
+    finally { busy = false; if (alive()) root.inert = false }
+  }
+  const patch = (id, body) => run(async () => { await request(`${base}/${id}`, { method: 'PATCH', body }); if (alive()) await list() })
+  function channelBox(ch) {
+    const s = ch.stats, total = s.succeeded + s.faults
+    const rate = total ? `成功率 ${Math.round(s.succeeded / total * 100)}%` : '近 7 天没有派单'
+    const label = h('input', { class: 'input', maxlength: 20, value: ch.label ?? '', placeholder: '备注名（成员可见）', 'aria-label': `${ch.name} 的备注名` })
+    const priority = h('select', { class: 'input', 'aria-label': `${ch.name} 的派单优先级` },
+      ...PRIORITIES.map(([value, text]) => { const o = h('option', { value: String(value) }, text); o.selected = value === ch.priority; return o }))
+    priority.addEventListener('change', () => patch(ch.id, { priority: Number(priority.value) }))
+    const editable = !['deleted', 'unshared'].includes(ch.state)
+    const fault = s.last_fault
+    return h('section', { class: 'image-box image-channel' + (ch.state === 'active' ? '' : ' is-off') },
+      row(h('strong', { class: 'grow' }, ch.name), hint(CHANNEL_STATES[ch.state] ?? ch.state)),
+      hint(`${ch.kind === 'bot' ? `群机器人${ch.bot_name ? ' · ' + ch.bot_name : ''}` : `API 直连 · ${ch.model || '默认模型'}`} · 主人 ${ch.owner} · 并发 ${ch.max_concurrency}${ch.running ? ` · 生成中 ${ch.running}` : ''}`),
+      hint(`近 7 天：成功 ${s.succeeded} · 渠道故障 ${s.faults}${s.content_refused ? ` · 内容被拒 ${s.content_refused}` : ''} · ${rate}`),
+      fault ? hint(`最近故障：${when(fault.at)} · ${fault.text}${fault.detail ? `（${fault.detail}）` : ''}`) : null,
+      ch.cooldown_until ? hint(`连续失败，自动冷却到 ${when(ch.cooldown_until)}`) : null,
+      ch.disabled ? hint(`由 ${ch.disabled_by || '管理员'} 于 ${when(ch.disabled_at)} 停用`) : null,
+      editable ? row(label, button('保存备注', () => patch(ch.id, { label: label.value.trim() || null })), priority) : null,
+      row(editable ? button(ch.disabled ? '在本群启用' : '在本群停用', () => run(async () => {
+        if (!ch.disabled && !await confirm(`在本群停用「${ch.name}」？排队任务会改派给其他渠道，已发出的任务不受影响。`)) return
+        await request(`${base}/${ch.id}`, { method: 'PATCH', body: { disabled: !ch.disabled } })
+        if (alive()) await list()
+      })) : null, button('派单记录', () => run(() => attempts(ch)))))
+  }
+  async function list() {
+    const { channels } = await request(base)
+    if (!alive()) return
+    root.replaceChildren(row(h('strong', { class: 'grow' }, '渠道管理'), button('全部派单记录', () => run(() => attempts(null)))),
+      hint('群友共享到本群的生图渠道。新任务先派给「优先」渠道，忙或不可用时再派「普通」，最后才用「备用」。停用只影响本群。'),
+      ...(channels.length ? channels.map(channelBox) : [h('p', { class: 'muted' }, '本群还没有共享进来的渠道。')]))
+    root.scrollTop = 0
+  }
+  async function attempts(ch, before, rows = []) {
+    const query = new URLSearchParams({ ...(ch ? { provider: ch.id } : {}), ...(before ? { before: String(before) } : {}) })
+    const data = await request(`${base}/attempts?${query}`)
+    if (!alive()) return
+    const all = [...rows, ...data.attempts]
+    const item = a => h('li', { class: 'image-attempt is-' + a.outcome },
+      h('strong', null, OUTCOMES[a.outcome] ?? a.outcome), ' ',
+      hint(`${when(a.finished_at)} · ${a.purpose === 'test' ? '测试' : a.requester ?? '任务已清理'}${a.reason_text ? ' · ' + a.reason_text : ''}${a.detail ? `（${a.detail}）` : ''}`),
+      !ch ? hint(` · 渠道 ${a.provider_id.slice(0, 6)}`) : null,
+      // 单个渠道的记录只在模型与当前配置不同时标出。
+      a.provider_kind === 'direct' && a.model && (!ch || a.model !== ch.model) ? hint(` · ${a.model}`) : null)
+    root.replaceChildren(row(h('strong', { class: 'grow' }, ch ? `派单记录 · ${ch.name}` : '本群派单记录'), button('返回渠道', () => run(list))),
+      hint('每次实际派给渠道的尝试各一条，含改派与测试。失败记录保留 90 天，不记录提示词。'),
+      all.length ? h('ul', { class: 'image-attempts' }, ...all.map(item)) : h('p', { class: 'muted' }, '还没有记录。'),
+      ...(data.next ? [button('加载更多', () => run(() => attempts(ch, data.next, all)))] : []))
+  }
+  run(list)
+}

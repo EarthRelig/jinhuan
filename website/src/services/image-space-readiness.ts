@@ -3,9 +3,10 @@ import type { Env } from '../env'
 const tables = [
   ['image_spaces', 'group_id', 'policy enabled version updated_by created_at updated_at'],
   ['image_providers', 'id', 'owner_id kind sizes max_concurrency version endpoint model credential_box bot_installation_id supports_image_edits paused deleted_at consecutive_failures cooldown_until cooldown_seconds probe_token dispatch_day dispatch_count last_dispatched_at created_at updated_at'],
-  ['image_provider_groups', 'provider_id group_id', 'consented_at member_joined_at member_epoch version revoked_at disabled_at disabled_by'],
+  ['image_provider_groups', 'provider_id group_id', 'consented_at member_joined_at member_epoch version revoked_at disabled_at disabled_by label priority managed_by managed_at'],
   ['image_jobs', 'id', 'group_id requester_id requester_joined_at requester_epoch running_slot references_ready idempotency_key request_hash prompt persona_context size purpose requested_provider_id space_version policy_snapshot status provider_id provider_version grant_version lease_token lease_until event_id sent_at reassign_count holds_provider_slot failure_code created_at expires_at finished_at work_id published_at image_key thumb_key image_width image_height favorite_count like_count moderation_state moderated_by moderated_at deleted_at'],
   ['image_job_references', 'job_id position', 'object_key mime_type'],
+  ['image_job_attempts', 'id', 'job_id group_id provider_id provider_version provider_kind model purpose sent_at finished_at outcome reason detail'],
   ['image_work_reactions', 'work_id user_id kind', 'created_at'],
   ['image_member_personas', 'group_id user_id', 'aliases look memory reference_key reference_mime created_at updated_at'],
 ] as const
@@ -32,6 +33,9 @@ const indexes = [
   "CREATE INDEX image_jobs_wall_favorites ON image_jobs(group_id,favorite_count DESC,published_at DESC,work_id DESC) WHERE status='succeeded' AND work_id IS NOT NULL AND deleted_at IS NULL AND moderation_state<>'removed'",
   "CREATE INDEX image_jobs_wall_likes ON image_jobs(group_id,like_count DESC,published_at DESC,work_id DESC) WHERE status='succeeded' AND work_id IS NOT NULL AND deleted_at IS NULL AND moderation_state<>'removed'",
   'CREATE INDEX image_job_references_job ON image_job_references(job_id,position)',
+  'CREATE INDEX image_job_attempts_provider ON image_job_attempts(provider_id,finished_at DESC,id DESC)',
+  'CREATE INDEX image_job_attempts_group ON image_job_attempts(group_id,finished_at DESC,id DESC)',
+  'CREATE INDEX image_job_attempts_job ON image_job_attempts(job_id,id)',
   'CREATE INDEX image_work_reactions_user ON image_work_reactions(user_id,kind,created_at DESC,work_id)',
 ]
 

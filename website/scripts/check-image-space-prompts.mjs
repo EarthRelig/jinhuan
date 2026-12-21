@@ -255,7 +255,8 @@ async function exercise() {
   await tick()
   check(!error && created?.kind === 'bot' && created.bot_installation_id === bot.id && !('api_key' in created), '绑定原有回调')
   check(JSON.stringify(created.sizes) === '[]', '不勾选即保存为不限尺寸：' + JSON.stringify(created.sizes))
-  check(root.textContent.includes('测试群 101') && !root.textContent.includes('测试群 102') && !root.querySelector('input[readonly]'), '只共享到登记所在群，不发新令牌')
+  check(root.textContent.includes('测试群 101') && root.textContent.includes('测试群 102') && !root.querySelector('input[readonly]'), '可共享到登记群以外的本人所在群，不发新令牌')
+  check(root.textContent.includes('回调登记在「测试群 101」'), '说明回调登记在哪个群')
   check(root.scrollWidth <= root.clientWidth, '管理页不横向溢出')
 
 }

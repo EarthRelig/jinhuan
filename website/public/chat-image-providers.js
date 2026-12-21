@@ -108,7 +108,7 @@ export function showImageProviders({ root, h, button, request, confirm, toast, g
         await manage(result.provider.id)
       })
     } }, p ? paragraph(label(p)) : field('机器人回调', bot),
-    !p && paragraph('机器人需支持 image.generate 事件，生成结果会发布到作品墙，而不是发一条聊天消息。保存后请授权本群、启用并测试。'),
+    !p && paragraph('机器人需支持 image.generate 事件，生成结果会发布到作品墙，而不是发一条聊天消息。保存后请共享到要使用的群（可以不止登记群）、启用并测试。'),
     h('div', { class: 'image-field' }, '支持的比例和清晰度', sizes.root), hint('全部不勾表示不限尺寸：任务原样转给机器人，未指定尺寸时由机器人自己决定。勾选后只派匹配的任务。点比例或清晰度可整行、整列切换。'),
     field('同时处理的任务数（1–4）', limit), !p && checksFor(terms),
     h('button', { type: 'submit', class: 'btn btn-primary sm' }, p ? '保存修改' : '保存为暂停状态'))
@@ -157,7 +157,7 @@ export function showImageProviders({ root, h, button, request, confirm, toast, g
       if (method === 'DELETE') await providers()
       else await manage(id)
     })
-    const groupIds = new Set([...groups.filter(g => p.kind !== 'bot' || g.group_id === p.bot_group_id), ...p.groups.filter(g => g.shared)].map(g => g.group_id))
+    const groupIds = new Set([...groups, ...p.groups.filter(g => g.shared)].map(g => g.group_id))
     const sharing = Array.from(groupIds, gid => {
       const grant = p.groups.find(g => g.group_id === gid)
       const name = groupName(gid) || `群 ${gid}`
@@ -183,7 +183,7 @@ export function showImageProviders({ root, h, button, request, confirm, toast, g
       ...(p.held ?? []).map(job => h('section', { class: 'image-box' }, title('任务失联，已保留一个并发位'),
         hint(`${new Date(job.sent_at * 1000).toLocaleString()} · ${job.id}`),
         button('确认已停止并释放', () => change(`/jobs/${job.id}/release`, 'POST', { confirmed_stopped: true }, '请先核实该任务已经停止。释放后可领取新任务，原任务不会重试。继续？')))),
-      h('section', { class: 'image-box' }, title('群共享'), p.kind === 'bot' && hint('群机器人只可为登记它的群提供生图。'), ...sharing),
+      h('section', { class: 'image-box' }, title('群共享'), p.kind === 'bot' && hint(`回调登记在「${groupName(p.bot_group_id) || `群 ${p.bot_group_id}`}」。也可以共享到你所在的其他已开通群，各群管理员可在「渠道管理」里停用。`), ...sharing),
       h('section', { class: 'image-box' }, title('连接测试'), hint(test.disabled ? '请先共享到至少一个群并启用服务。' : '测试占用生成名额，仅显示结果状态。'),
         field('测试提示词', prompt), field('测试尺寸', size), test))
   }

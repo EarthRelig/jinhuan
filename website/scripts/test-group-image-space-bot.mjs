@@ -50,14 +50,19 @@ async function queue(f,provider){
 }
 const png={body:PNG,type:'image/png'}
 
-test('仅可绑定本人已启用的回调，凭证不返回且不能跨群授权',async t=>{
+test('仅可绑定本人已启用的回调，凭证不返回；只能共享到本人所在且已开通的群',async t=>{
   const {f,install,createBody}=setup(t)
   const foreign=register(f,{owner:601,botId:616})
   f.DB.sqlite.exec('INSERT INTO chat_members(group_id,user_id,joined_at) VALUES(102,604,10)')
   assert.deepEqual(await (await f.request('/bot-installations')).json(),{bots:[{id:install.id,group_id:101,name:'画师 615'}]})
   assert.equal((await f.request('','POST',{...createBody,bot_installation_id:foreign.id})).status,403)
   const provider=await botProvider(f,createBody)
-  assert.equal((await f.request(`/${provider.id}/groups/102`,'PUT',{shared:true})).status,403)
+  // 主人在 102 群：可以把登记在 101 群的机器人共享过去。
+  assert.equal((await f.request(`/${provider.id}/groups/102`,'PUT',{shared:true})).status,200)
+  assert.equal(await api.imageProviderGrantIsActive(f.context,provider.id,102),true)
+  // 主人不在的群、未开通的群不行。
+  f.DB.sqlite.exec("INSERT INTO chat_groups(id,name,created_at) VALUES(103,'other',1)")
+  assert.equal((await f.request(`/${provider.id}/groups/103`,'PUT',{shared:true})).status,403)
   assert.equal((await f.request('','POST',createBody)).status,403)
   assert.equal((await f.request(`/${provider.id}`,'DELETE')).status,200)
   assert.equal(f.DB.sqlite.prepare('SELECT token_hash FROM chat_bot_installations WHERE id=?').get(install.id).token_hash,hash(install.token))
@@ -87,6 +92,31 @@ test('回调沿用签名、不泄露用户身份，回图经过安装及事件�
   assert.ok(f.objects.has(job(f,id).thumb_key))
   assert.equal((await f.botReply(install.id,install.token,id,'result',{event,...png})).status,409)
   assert.equal(f.objects.size,2)
+})
+
+test('登记在 101 群的机器人共享到 102 群后，102 群成员生图由它出图并发布到 102 群；主人退出登记群后停用',async t=>{
+  const {f,install,events,createBody}=setup(t)
+  f.DB.sqlite.exec('INSERT INTO chat_members(group_id,user_id,joined_at) VALUES(102,604,10)')
+  const provider=await botProvider(f,createBody)
+  assert.equal((await f.request(`/${provider.id}/groups/102`,'PUT',{shared:true})).status,200)
+  const res=await f.visit(604,'/chat/groups/102/image-jobs','POST',{prompt:'跨群',size:'1024x1024',idempotency_key:crypto.randomUUID()})
+  assert.equal(res.status,202,await res.clone().text())
+  await Promise.all(f.tasks)
+  const id=(await res.json()).job.id
+  assert.equal(events.length,1)
+  assert.equal(job(f,id).group_id,102)
+  assert.equal(job(f,id).provider_id,provider.id)
+  const done=await f.botReply(install.id,install.token,id,'result',{event:events[0].event_id,...png})
+  assert.equal(done.status,200,await done.clone().text())
+  assert.ok(job(f,id).work_id)
+  // 主人退出登记群：安装失效，102 群也不再派单。
+  f.DB.sqlite.exec('DELETE FROM chat_members WHERE group_id=101 AND user_id=604')
+  assert.equal(await api.imageProviderGrantIsActive(f.context,provider.id,102),false)
+  const again=await f.visit(604,'/chat/groups/102/image-jobs','POST',{prompt:'跨群2',size:'1024x1024',idempotency_key:crypto.randomUUID()})
+  assert.equal(again.status,202)
+  await Promise.all(f.tasks)
+  assert.equal(events.length,1)
+  assert.equal(job(f,(await again.json()).job.id).status,'queued')
 })
 
 test('凭证轮换、撤回授权、无效图片及测试不上墙',async t=>{

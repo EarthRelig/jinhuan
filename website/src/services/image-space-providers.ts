@@ -193,8 +193,8 @@ export async function updateDirectImageProvider(c: C, id: string, body: Record<s
   if (p.kind === 'bot') {
     assertFields(body, ['sizes', 'max_concurrency', 'paused'])
     if (body.paused !== undefined && typeof body.paused !== 'boolean') fail(400, '请检查服务配置')
-    if (body.paused === false && (!imageBotTransportReady(c.env) || !await directImageDecoderAvailable() || !p.bot_group_id || !await imageProviderGrantIsActive(c,id,p.bot_group_id)))
-      fail(409, '请确认群机器人回调已启用，并先在这里授权本群使用')
+    if (body.paused === false && (!imageBotTransportReady(c.env) || !await directImageDecoderAvailable() || !await anyImageProviderGrantIsActive(c,id)))
+      fail(409, '请确认群机器人回调已启用，并先共享到至少一个群')
     const { sizes, max } = capabilities(body, p)
     const paused = body.paused === undefined ? p.paused : body.paused ? 1 : 0
     changed(await c.env.DB.prepare(`UPDATE image_providers SET sizes=?,max_concurrency=?,paused=?,version=version+1,updated_at=?
@@ -256,7 +256,7 @@ export async function setImageProviderSharing(c: C, id: string, groupId: number,
     WHERE p.id=?1 AND p.owner_id=?4 AND p.deleted_at IS NULL
       AND ${currentImageMember('m')}
       AND (p.kind='direct' OR EXISTS(SELECT 1 FROM chat_bot_installations i WHERE i.id=p.bot_installation_id
-        AND i.group_id=s.group_id AND i.created_by=p.owner_id AND ${imageBotIsActive}))
+        AND i.created_by=p.owner_id AND ${imageBotIsActive}))
       AND NOT EXISTS(SELECT 1 FROM chat_bans b WHERE b.group_id=m.group_id AND b.user_id=m.user_id)
     ON CONFLICT(provider_id,group_id) DO UPDATE SET consented_at=excluded.consented_at,
       member_joined_at=excluded.member_joined_at,member_epoch=excluded.member_epoch,revoked_at=NULL,version=image_provider_groups.version+1`)
@@ -277,13 +277,20 @@ export async function imageProviderGrantIsActive(c: C, id: string, groupId: numb
   try { await assertCurrentAccess(c, row.owner_id, groupId); return true }
   catch (error) { if (error instanceof Error && 'status' in error && error.status === 403) return false; throw error }
 }
+/** 至少一个群的共享仍然有效。机器人可共享到登记群以外的群，启用和测试只要求有一个可用的群。 */
+async function anyImageProviderGrantIsActive(c: C, id: string) {
+  const { results } = await c.env.DB.prepare('SELECT group_id FROM image_provider_groups WHERE provider_id=? AND revoked_at IS NULL AND disabled_at IS NULL ORDER BY group_id')
+    .bind(id).all<{ group_id: number }>()
+  for (const row of results ?? []) if (await imageProviderGrantIsActive(c, id, row.group_id)) return true
+  return false
+}
 export async function validateQueuedImageProviderTest(c:C,id:string,body:Record<string,unknown>) {
   const p=await ownedProvider(c,id)
   assertFields(body,['confirm_cost','prompt','size'])
   if(body.confirm_cost!==true)fail(400,'测试会产生上游费用，请本人主动确认')
   if(!validateImageDirectInput(body.prompt,body.size)||!(body.size===''||!(JSON.parse(p.sizes) as unknown[]).length||(JSON.parse(p.sizes) as unknown[]).includes(body.size)))fail(400,'提示词或尺寸无效')
   if(p.kind==='direct') await credential(c,p)
-  else if (!imageBotTransportReady(c.env) || !await directImageDecoderAvailable() || !p.bot_group_id || !await imageProviderGrantIsActive(c,id,p.bot_group_id))
+  else if (!imageBotTransportReady(c.env) || !await directImageDecoderAvailable() || !await anyImageProviderGrantIsActive(c,id))
     fail(409, '机器人回调不可用')
   return p
 }

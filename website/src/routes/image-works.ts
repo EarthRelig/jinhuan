@@ -4,7 +4,7 @@ import { boundedJson, fail, sameOrigin } from '../lib/http.ts'
 import { now } from '../lib/time.ts'
 import { needUser } from '../services/auth.ts'
 import { checkImageSpaceReadiness } from '../services/image-space-readiness.ts'
-import { canManageImageSpace, canReadImageWorkMedia, findImageSpace, imageSpaceCapabilities, imageSpaceSetupIsComplete, type ImageSpacePolicy } from '../services/image-space.ts'
+import { canManageImageSpace, canReadImageWorkMedia, findImageSpace, imageSpaceCapabilities, imageSpaceEnabled, imageSpaceSetupIsComplete, type ImageSpacePolicy } from '../services/image-space.ts'
 import { describeImageSize } from '../services/image-space-sizes.ts'
 import { imageChannelName } from '../services/image-space-providers.ts'
 import { isAnonGroup } from '../services/anon-identity.ts'
@@ -62,7 +62,7 @@ for (const path of [works,works+'/*',media,favorites]) {
     c.header('Cross-Origin-Resource-Policy','same-origin')
     c.header('X-Content-Type-Options','nosniff')
     if (!['GET','HEAD'].includes(c.req.method)) sameOrigin(c)
-    if (!(await checkImageSpaceReadiness(c.env)).ready) return unavailable()
+    if (!imageSpaceEnabled(c.env) || !(await checkImageSpaceReadiness(c.env)).ready) return unavailable()
     await next()
   })
 }

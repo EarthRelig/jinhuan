@@ -49,7 +49,7 @@ function fixture(t, transport = {}) {
     CREATE TABLE IF NOT EXISTS abyss_roulette_probation_due(match_id TEXT,group_id INTEGER,user_id INTEGER,label TEXT,penalty_seconds INTEGER,due_at INTEGER);
     CREATE TABLE IF NOT EXISTS chat_exile_mutes(group_id INTEGER,user_id INTEGER,until_at INTEGER,PRIMARY KEY(group_id,user_id));
   `)
-  const env = { DB, BUCKET: { async head(){return null},async get(){},async put(){},async delete(){} }, ADMIN_USER_IDS: '601', LDC_ENCRYPTION_KEY: master }
+  const env = { IMAGE_SPACE_ENABLED: '1', DB, BUCKET: { async head(){return null},async get(){},async put(){},async delete(){} }, ADMIN_USER_IDS: '601', LDC_ENCRYPTION_KEY: master }
   const sent = []
   const options = { lookup: async () => [{ address: '93.184.216.34' }], fetch: async (url, options) => { sent.push({ url, options }); return successful() }, ...transport }
   const app = new Hono()

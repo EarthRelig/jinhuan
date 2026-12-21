@@ -1,6 +1,9 @@
 import type { C, User } from '../types.ts'
 import { checkImageSpaceReadiness } from './image-space-readiness.ts'
 
+// 独立于存储就绪检查：下架期间，已派发任务仍需通过原鉴权续租、回传。
+export const imageSpaceEnabled = (env: C['env']) => env.IMAGE_SPACE_ENABLED === '1'
+
 const isOwner = (c: C, user: Pick<User, 'id'>) => (c.env.ADMIN_USER_IDS ?? '').split(',').some(raw => /^-?\d+$/.test(raw.trim()) && Number(raw.trim()) === user.id)
 const isChatAdmin = (user: User) => !!user.is_admin || user.role === 'gadmin'
 
@@ -61,6 +64,7 @@ type ImageWorkReadInput = { groupId: number; snapshot: ImageSpacePolicy; publish
 type ImageWorkMemberHistory = { joinedAt: number; fullHistoryRead?: boolean }
 
 async function readableImageWorkPolicy(c: C, work: ImageWorkReadInput): Promise<ImageSpacePolicy | null> {
+  if (!imageSpaceEnabled(c.env)) return null
   const ready = await checkImageSpaceReadiness(c.env)
   if (!ready.ready) return null
   const current = await findImageSpace(c.env.DB, work.groupId)
@@ -98,6 +102,7 @@ export async function imageSpaceCapabilities(c: C, user: User, groupId: number):
     enabled: false, policy: null, can_create: false, can_reference: false, sizes: [], reference_sizes: [], can_read_details: false,
     can_read_prompt: false, can_read_media: false, media_public: false, can_manage: false,
   }
+  if (!imageSpaceEnabled(c.env)) return noAccess
   const ready = await checkImageSpaceReadiness(c.env)
   if (!ready.ready) return noAccess
   const space = await findImageSpace(c.env.DB, groupId)

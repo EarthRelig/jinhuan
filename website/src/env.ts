@@ -52,6 +52,7 @@ export interface Env {
   AI_FALLBACK_BASE_URL?: string
   AI_FALLBACK_MODEL?: string
   AI_FALLBACK_API_KEY?: string
+  IMAGE_SPACE_ENABLED?: string // 仅 '1' 恢复生图空间，仍须逐群开通
   IMAGE_SPACE_USER_CONCURRENCY?: string // 仅 '2' 开启同一账号双并发
   LDC_ENCRYPTION_KEY?: string // 独立32字节Base64 AES-GCM主密钥；仅Worker secret
   MIN_POST_TRUST_LEVEL?: string

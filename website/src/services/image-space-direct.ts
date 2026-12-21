@@ -15,7 +15,7 @@ export const IMAGE_DIRECT_REASONS = [
   'invalid_input', 'missing_credentials', 'invalid_endpoint', 'dns_private', 'dns_failed', 'dns_timeout',
   'before_send_declined', 'before_send_failed', 'connection_refused', 'transport_unavailable',
   // refused：上游明确拒绝，已确定不会出图
-  'content_policy', 'upstream_rejected',
+  'content_policy', 'upstream_rejected', 'bot_unsupported',
   // uncertain
   'timeout', 'network_error', 'redirect', 'upstream_error', 'response_too_large', 'image_too_large',
   'invalid_response', 'url_response', 'not_image',

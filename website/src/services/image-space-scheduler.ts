@@ -103,10 +103,18 @@ export async function createImageJob(c: C, input: { groupId: number; prompt: str
       throw new Error('参考图保存失败，请重新提交')
     }
   }
+  kickImageDispatch(c)
+  return { id, status: 'queued', purpose }
+}
+
+/**
+ * 立即派一轮单，不等每分钟的定时调度。新任务入队和释放并发位之后调用；
+ * 否则排队任务要等下一次定时调度，界面会一直显示「排队中」。
+ */
+export function kickImageDispatch(c: C) {
   const task = dispatchImageJobs(c, 2).catch(error => console.warn('image_space_dispatch_failed',error instanceof Error?error.message:'unknown'))
   // Hono 的本地测试上下文没有 executionCtx，Node 仍会运行已启动的 Promise。
   try { c.executionCtx.waitUntil(task) } catch { void task }
-  return { id, status: 'queued', purpose }
 }
 
 export async function getMyImageJob(c: C, id: string) {
@@ -248,7 +256,10 @@ async function sendBotClaim(c:C, job:Job, p:Provider, token:string, started:()=>
     if (sent) started()
     return sent
   })
-  return result === 'accepted' ? null : result === 'not_sent' ? {status:'not_sent',reason:'before_send_declined'} : {status:'uncertain',reason:'network_error'}
+  if (result === 'accepted') return null
+  if (result === 'not_sent') return {status:'not_sent',reason:'before_send_declined'}
+  if (result === 'unsupported') return {status:'refused',reason:'bot_unsupported',detail:'回调未返回 202'}
+  return {status:'uncertain',reason:'network_error'}
 }
 
 type BotReply = { installationId:string; tokenHash:string; eventId:string }

@@ -50,14 +50,19 @@ async function queue(f,provider){
 }
 const png={body:PNG,type:'image/png'}
 
-test('仅可绑定本人已启用的回调，凭证不返回且不能跨群授权',async t=>{
+test('仅可绑定本人已启用的回调，凭证不返回；只能共享到本人所在且已开通的群',async t=>{
   const {f,install,createBody}=setup(t)
   const foreign=register(f,{owner:601,botId:616})
   f.DB.sqlite.exec('INSERT INTO chat_members(group_id,user_id,joined_at) VALUES(102,604,10)')
   assert.deepEqual(await (await f.request('/bot-installations')).json(),{bots:[{id:install.id,group_id:101,name:'画师 615'}]})
   assert.equal((await f.request('','POST',{...createBody,bot_installation_id:foreign.id})).status,403)
   const provider=await botProvider(f,createBody)
-  assert.equal((await f.request(`/${provider.id}/groups/102`,'PUT',{shared:true})).status,403)
+  // 主人在 102 群：可以把登记在 101 群的机器人共享过去。
+  assert.equal((await f.request(`/${provider.id}/groups/102`,'PUT',{shared:true})).status,200)
+  assert.equal(await api.imageProviderGrantIsActive(f.context,provider.id,102),true)
+  // 主人不在的群、未开通的群不行。
+  f.DB.sqlite.exec("INSERT INTO chat_groups(id,name,created_at) VALUES(103,'other',1)")
+  assert.equal((await f.request(`/${provider.id}/groups/103`,'PUT',{shared:true})).status,403)
   assert.equal((await f.request('','POST',createBody)).status,403)
   assert.equal((await f.request(`/${provider.id}`,'DELETE')).status,200)
   assert.equal(f.DB.sqlite.prepare('SELECT token_hash FROM chat_bot_installations WHERE id=?').get(install.id).token_hash,hash(install.token))
@@ -89,6 +94,31 @@ test('回调沿用签名、不泄露用户身份，回图经过安装及事件�
   assert.equal(f.objects.size,2)
 })
 
+test('登记在 101 群的机器人共享到 102 群后，102 群成员生图由它出图并发布到 102 群；主人退出登记群后停用',async t=>{
+  const {f,install,events,createBody}=setup(t)
+  f.DB.sqlite.exec('INSERT INTO chat_members(group_id,user_id,joined_at) VALUES(102,604,10)')
+  const provider=await botProvider(f,createBody)
+  assert.equal((await f.request(`/${provider.id}/groups/102`,'PUT',{shared:true})).status,200)
+  const res=await f.visit(604,'/chat/groups/102/image-jobs','POST',{prompt:'跨群',size:'1024x1024',idempotency_key:crypto.randomUUID()})
+  assert.equal(res.status,202,await res.clone().text())
+  await Promise.all(f.tasks)
+  const id=(await res.json()).job.id
+  assert.equal(events.length,1)
+  assert.equal(job(f,id).group_id,102)
+  assert.equal(job(f,id).provider_id,provider.id)
+  const done=await f.botReply(install.id,install.token,id,'result',{event:events[0].event_id,...png})
+  assert.equal(done.status,200,await done.clone().text())
+  assert.ok(job(f,id).work_id)
+  // 主人退出登记群：安装失效，102 群也不再派单。
+  f.DB.sqlite.exec('DELETE FROM chat_members WHERE group_id=101 AND user_id=604')
+  assert.equal(await api.imageProviderGrantIsActive(f.context,provider.id,102),false)
+  const again=await f.visit(604,'/chat/groups/102/image-jobs','POST',{prompt:'跨群2',size:'1024x1024',idempotency_key:crypto.randomUUID()})
+  assert.equal(again.status,202)
+  await Promise.all(f.tasks)
+  assert.equal(events.length,1)
+  assert.equal(job(f,(await again.json()).job.id).status,'queued')
+})
+
 test('凭证轮换、撤回授权、无效图片及测试不上墙',async t=>{
   const {f,install,events,createBody}=setup(t)
   const provider=await botProvider(f,createBody)
@@ -118,6 +148,24 @@ test('凭证轮换、撤回授权、无效图片及测试不上墙',async t=>{
   assert.equal(f.objects.size,0)
 })
 
+test('回调只回 200 的旧版机器人：立即失败、释放并发位，记为不支持生图',async t=>{
+  const {f,createBody}=setup(t)
+  const provider=await botProvider(f,createBody)
+  let calls=0
+  f.env.PUBLIC_BOT_CALLBACK=async ()=>{calls++; return Response.json({ok:true})}
+  const first=await queue(f)
+  assert.equal(calls,1)
+  assert.equal(job(f,first).status,'failed')
+  assert.equal(job(f,first).holds_provider_slot,0)
+  const attempt=f.DB.sqlite.prepare('SELECT outcome,reason,detail FROM image_job_attempts WHERE job_id=?').get(first)
+  assert.deepEqual({...attempt},{outcome:'refused',reason:'bot_unsupported',detail:'回调未返回 202'})
+  // 并发位已释放：下一单能马上派出。
+  const second=await queue(f)
+  assert.equal(calls,2)
+  assert.equal(job(f,second).status,'failed')
+  assert.equal(f.DB.sqlite.prepare("SELECT COUNT(*) n FROM image_jobs WHERE provider_id=? AND (status='running' OR holds_provider_slot=1)").get(provider.id).n,0)
+})
+
 test('回调失败不重发，失联占用并发位直到维护者确认停止',async t=>{
   const {f,install,createBody}=setup(t)
   const provider=await botProvider(f,createBody)
@@ -130,11 +178,17 @@ test('回调失败不重发，失联占用并发位直到维护者确认停止',
   assert.equal(calls,1)
   assert.equal(job(f,next).status,'queued')
   assert.equal((await f.request(`/${provider.id}/jobs/${failed}/release`,'POST',{confirmed_stopped:false})).status,400)
-  assert.equal((await f.request(`/${provider.id}/jobs/${failed}/release`,'POST',{confirmed_stopped:true})).status,200)
   f.env.PUBLIC_BOT_CALLBACK=async ()=>{calls++; return new Response(null,{status:202})}
-  await Promise.all([api.dispatchImageJobs(f.context),api.dispatchImageJobs(f.context)])
+  // 释放后立即派单，不等每分钟的定时调度。
+  const before=f.tasks.length
+  assert.equal((await f.request(`/${provider.id}/jobs/${failed}/release`,'POST',{confirmed_stopped:true})).status,200)
+  assert.ok(f.tasks.length>before || calls===2, '释放后应当触发一次派单')
+  await Promise.all(f.tasks)
+  await new Promise(resolve=>setTimeout(resolve,50))
   assert.equal(calls,2)
   assert.equal(job(f,next).status,'running')
+  await Promise.all([api.dispatchImageJobs(f.context),api.dispatchImageJobs(f.context)])
+  assert.equal(calls,2)
   f.DB.sqlite.prepare('UPDATE image_jobs SET lease_until=unixepoch()-1 WHERE id=?').run(next)
   await api.dispatchImageJobs(f.context)
   assert.equal(job(f,next).holds_provider_slot,1)

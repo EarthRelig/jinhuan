@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import type { C, Ctx } from '../types.ts'
 import { boundedJson, fail, sameOrigin } from '../lib/http.ts'
 import { checkImageSpaceReadiness } from '../services/image-space-readiness.ts'
-import { imageSpaceCapabilities } from '../services/image-space.ts'
+import { imageSpaceCapabilities, imageSpaceEnabled } from '../services/image-space.ts'
 import { imageReader } from './image-works.ts'
 import { isAnonGroup } from '../services/anon-identity.ts'
 import { deletePersona, listPersonas, matchPersonas, personaReference, publicPersona, savePersona, setPersonaImage } from '../services/image-space-personas.ts'
@@ -17,7 +17,7 @@ async function guard(c: C, next: () => Promise<void>) {
   c.header('Vary', 'Cookie')
   c.header('X-Content-Type-Options', 'nosniff')
   if (!['GET', 'HEAD'].includes(c.req.method)) sameOrigin(c)
-  if (!(await checkImageSpaceReadiness(c.env)).ready) return fail(404, '人物画像暂不可用')
+  if (!imageSpaceEnabled(c.env) || !(await checkImageSpaceReadiness(c.env)).ready) return fail(404, '人物画像暂不可用')
   await next()
 }
 

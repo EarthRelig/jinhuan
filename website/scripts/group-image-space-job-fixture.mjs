@@ -7,7 +7,7 @@ import { D1Database } from '../server/d1.mjs'
 import { PNG } from './group-image-space-image-fixtures.mjs'
 
 const compiled=await build({
-  stdin:{contents:`export {imageSpaceRoutes} from './src/routes/image-space.ts'; export {siteAccess} from './src/services/site-access.ts'; export * from './src/routes/image-providers.ts'; export * from './src/services/image-space-providers.ts'; export {dispatchImageJobs,claimImageJob} from './src/services/image-space-scheduler.ts'; export * from './src/routes/image-bots.ts'; export {listPersonas} from './src/services/image-space-personas.ts'`,resolveDir:fileURLToPath(new URL('../',import.meta.url))},
+  stdin:{contents:`export {imageSpaceRoutes} from './src/routes/image-space.ts'; export {siteAccess} from './src/services/site-access.ts'; export * from './src/routes/image-providers.ts'; export * from './src/services/image-space-providers.ts'; export {dispatchImageJobs,claimImageJob,runImageSpaceCron} from './src/services/image-space-scheduler.ts'; export * from './src/routes/image-bots.ts'; export {listPersonas} from './src/services/image-space-personas.ts'`,resolveDir:fileURLToPath(new URL('../',import.meta.url))},
   bundle:true,write:false,platform:'node',format:'esm',logLevel:'silent',
   plugins:[{name:'boundary',setup(b){
     b.onLoad({filter:/image-space-image\.ts$/},args=>({contents:readFileSync(args.path,'utf8').replace("const SHARP_MODULE_NAME = 'sharp'",`const SHARP_MODULE_NAME = ${JSON.stringify(import.meta.resolve('sharp'))}`),loader:'ts'}))
@@ -42,7 +42,7 @@ function fixture(t){
     async put(key,bytes,options){const obj={bytes,...options};objects.set(key,obj);return obj},
     async delete(key){objects.delete(key)},
   }
-  const env={DB,BUCKET,ADMIN_USER_IDS:'601',LDC_ENCRYPTION_KEY:master}
+  const env={IMAGE_SPACE_ENABLED:'1',DB,BUCKET,ADMIN_USER_IDS:'601',LDC_ENCRYPTION_KEY:master}
   const tasks=[]
   const app=new Hono();app.use('*',async(c,next)=>{c.set('user',DB.sqlite.prepare('SELECT * FROM users WHERE id=604').get());await next()});app.route('/',api.createImageProviderRoutes())
   const request=(path,method='GET',body)=>app.request('https://site.example/api/image-providers'+path,{method,headers:{origin:'https://site.example','content-type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)},env,{waitUntil:task=>tasks.push(task)})

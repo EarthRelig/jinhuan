@@ -19,7 +19,7 @@ function fixture(t) {
   `)
   const BUCKET = { async head(){return null}, async get(){}, async put(){}, async delete(){} }
   const user = id => DB.sqlite.prepare('SELECT * FROM users WHERE id=?').get(id)
-  const context = (id, ownerIds = '601') => ({ env: { DB, BUCKET, ADMIN_USER_IDS: ownerIds }, get: key => key === 'user' ? user(id) : undefined })
+  const context = (id, ownerIds = '601') => ({ env: { IMAGE_SPACE_ENABLED: '1', DB, BUCKET, ADMIN_USER_IDS: ownerIds }, get: key => key === 'user' ? user(id) : undefined })
   return { DB, BUCKET, user, context }
 }
 

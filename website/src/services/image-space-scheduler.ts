@@ -2,7 +2,7 @@ import type { C } from '../types.ts'
 import { now } from '../lib/time.ts'
 import { fail } from '../lib/http.ts'
 import { checkImageSpaceReadiness } from './image-space-readiness.ts'
-import { imageSpaceSetupIsComplete } from './image-space.ts'
+import { imageSpaceEnabled, imageSpaceSetupIsComplete } from './image-space.ts'
 import { cleanupAbyssImageSpace, currentImageDay, currentImageMember } from './image-space-daily.ts'
 import { imageProviderGrantIsActive, generateWithImageProvider } from './image-space-providers.ts'
 import { requireGroupSpeaking } from './chat-exile.ts'
@@ -46,6 +46,7 @@ export async function createImageJob(c: C, input: { groupId: number; prompt: str
   const user = c.get('user')
   if (!user || user.kind === 'bot' || user.disabled) throw new Error('请先登录')
   if (user.silenced) fail(403, '禁言期间无法提交生图')
+  if (!imageSpaceEnabled(c.env)) fail(503, '生图空间已暂停开放')
   const ready = await checkImageSpaceReadiness(c.env)
   if (!ready.ready || !await imageSpaceSetupIsComplete(c.env.DB)) throw new Error('生图空间暂不可用')
   const space = await c.env.DB.prepare('SELECT group_id,policy,enabled,version FROM image_spaces WHERE group_id=?').bind(input.groupId).first<{group_id:number;policy:string;enabled:number;version:number}>()
@@ -391,8 +392,15 @@ async function receiveImageResult(c:C,jobId:string,token:string,result:Extract<I
 
 export async function dispatchImageJobs(c:C, limit=BATCH_SIZE) {
   const ready=await checkImageSpaceReadiness(c.env)
-  if(!ready.ready || !await imageSpaceSetupIsComplete(c.env.DB))return {skipped:true,processed:0}
+  const enabled = imageSpaceEnabled(c.env)
+  if (!ready.ready || (enabled && !await imageSpaceSetupIsComplete(c.env.DB))) return {skipped:true,processed:0}
   const at=now()
+  if (!enabled) {
+    // 未发送的任务不留到恢复时补派；已发送的保留原租约，照常接受结果或判定失联。
+    await c.env.DB.prepare(`UPDATE image_jobs SET status='cancelled',failure_code='cancelled',finished_at=?,
+      lease_token=NULL,lease_until=NULL,event_id=NULL,holds_provider_slot=0
+      WHERE status='queued' OR (status='running' AND sent_at IS NULL)`).bind(at).run()
+  }
   await c.env.DB.prepare(`UPDATE image_jobs SET status='cancelled',failure_code='cancelled',finished_at=?
     WHERE status='queued' AND (
       NOT ${currentImageDay('image_jobs')}
@@ -423,6 +431,7 @@ export async function dispatchImageJobs(c:C, limit=BATCH_SIZE) {
     ])
   }
   await c.env.DB.prepare("UPDATE image_jobs SET status='expired',failure_code='expired',finished_at=? WHERE status='queued' AND expires_at<=? AND id IN (SELECT id FROM image_jobs WHERE status='queued' AND expires_at<=? ORDER BY expires_at,id LIMIT 40)").bind(at,at,at).run()
+  if (!enabled) return {skipped:true,processed:0}
   const callbacksReady = imageBotTransportReady(c.env) && await directImageDecoderAvailable()
   let processed=0
   const pending = new Set<Promise<void>>()

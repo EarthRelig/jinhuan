@@ -8,6 +8,7 @@ import {
   listDirectImageProviders, listGroupImageAttempts, listGroupImageChannels, releaseImageSlot, requireImageProvidersReady, setImageProviderGroupDisabled,
   setImageProviderSharing, updateDirectImageProvider, updateGroupImageChannel, validateQueuedImageProviderTest,
 } from '../services/image-space-providers.ts'
+import { imageSpaceEnabled } from '../services/image-space.ts'
 import { createProviderTestJob, kickImageDispatch } from '../services/image-space-scheduler.ts'
 import type { generateDirectImage } from '../services/image-space-direct.ts'
 
@@ -36,6 +37,7 @@ export function createImageProviderRoutes(transport: Parameters<typeof generateD
     c.header('Cross-Origin-Resource-Policy', 'same-origin')
     needUser(c)
     if (!['GET', 'HEAD'].includes(c.req.method)) sameOrigin(c)
+    if (!imageSpaceEnabled(c.env)) fail(503, '生图空间已暂停开放')
     await requireImageProvidersReady(c)
     await next()
   })

@@ -195,3 +195,77 @@ test('回调失败不重发，失联占用并发位直到维护者确认停止',
   assert.equal((await f.botReply(install.id,install.token,next,'result',{event:job(f,next).event_id,...png})).status,409)
   assert.equal(calls,2)
 })
+
+test('生图总开关默认关闭，旧页面、渠道测试和作品入口都不可用',async t=>{
+  const {f,events,createBody}=setup(t)
+  const provider=await botProvider(f,createBody)
+  const base='/chat/groups/101'
+  const caps=async()=> (await f.visit(604,base+'/image-space')).json()
+  assert.equal((await caps()).enabled,true)
+  delete f.env.IMAGE_SPACE_ENABLED
+  const disabled=await caps()
+  assert.equal(disabled.enabled,false)
+  assert.equal(disabled.can_create,false)
+  assert.equal(disabled.can_read_details,false)
+  assert.equal((await f.visit(604,base+'/image-jobs','POST',{prompt:'test',idempotency_key:crypto.randomUUID()})).status,503)
+  assert.equal((await f.request(`/${provider.id}/test`,'POST',{prompt:'test',confirm_cost:true})).status,503)
+  assert.equal((await f.request('')).status,503)
+  assert.equal((await f.visit(601,'/admin/image-spaces/101','PUT',{policy:'members_only',enabled:false})).status,503)
+  for(const path of [base+'/image-works',base+'/image-personas','/image-favorites']) {
+    assert.equal((await f.visit(604,path)).status,404,path)
+  }
+  assert.equal(f.DB.sqlite.prepare('SELECT count(*) n FROM image_jobs').get().n,0)
+  assert.equal(events.length,0)
+  f.env.IMAGE_SPACE_ENABLED='true'
+  assert.equal((await caps()).enabled,false)
+  f.env.IMAGE_SPACE_ENABLED='1'
+  assert.equal((await caps()).enabled,true)
+})
+
+test('下架后只收尾已发出的机器人任务，取消排队任务，原图恢复开放后才可读',async t=>{
+  const {f,install,events,createBody}=setup(t)
+  const provider=await botProvider(f,createBody)
+  f.DB.sqlite.exec('INSERT INTO chat_members(group_id,user_id,joined_at) VALUES(102,604,10)')
+  assert.equal((await f.request(`/${provider.id}/groups/102`,'PUT',{shared:true})).status,200)
+  const res=await f.visit(604,'/chat/groups/102/image-jobs','POST',{prompt:'public',size:'1024x1024',idempotency_key:crypto.randomUUID()})
+  assert.equal(res.status,202)
+  await Promise.all(f.tasks)
+  const id=(await res.json()).job.id, event=events[0].event_id
+  const pending=await queue(f,provider)
+  assert.equal(job(f,pending).status,'queued')
+  f.env.IMAGE_SPACE_ENABLED='0'
+  assert.equal((await f.botReply(install.id,install.token,id,'heartbeat',{event})).status,200)
+  assert.equal((await f.botReply(install.id,install.token,id,'result',{event,...png})).status,200)
+  assert.equal(job(f,id).status,'succeeded')
+  const media='/image-works/'+job(f,id).work_id+'/media'
+  assert.equal((await f.visit(null,media)).status,404)
+  assert.equal((await api.dispatchImageJobs(f.context)).processed,0)
+  assert.equal(job(f,pending).status,'cancelled')
+  f.env.IMAGE_SPACE_ENABLED='1'
+  assert.equal((await f.visit(null,media)).status,200)
+  assert.equal((await api.dispatchImageJobs(f.context)).processed,0)
+  assert.equal(events.length,1)
+})
+
+test('关闭期间定时调度取消已领未发的任务，已发送后失联的任务仍保护并发位',async t=>{
+  const {f,createBody,events}=setup(t)
+  const provider=await botProvider(f,createBody)
+  const unsent=await queue(f)
+  // 模拟领取成功、尚未写入发送标记的瞬间。
+  f.DB.sqlite.prepare('UPDATE image_jobs SET sent_at=NULL WHERE id=?').run(unsent)
+  f.env.IMAGE_SPACE_ENABLED='0'
+  await api.runImageSpaceCron(f.env)
+  assert.equal(job(f,unsent).status,'cancelled')
+  assert.equal(job(f,unsent).lease_token,null)
+  assert.equal(job(f,unsent).holds_provider_slot,0)
+  f.env.IMAGE_SPACE_ENABLED='1'
+  const sent=await queue(f,provider)
+  f.env.IMAGE_SPACE_ENABLED='0'
+  await api.runImageSpaceCron(f.env)
+  assert.equal(job(f,sent).status,'running')
+  f.DB.sqlite.prepare('UPDATE image_jobs SET lease_until=unixepoch()-1 WHERE id=?').run(sent)
+  await api.runImageSpaceCron(f.env)
+  assert.equal(job(f,sent).status,'failed')
+  assert.equal(job(f,sent).holds_provider_slot,1)
+  assert.equal(events.length,2)
+})

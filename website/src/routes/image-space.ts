@@ -9,7 +9,7 @@ import { imageReader, imageWorkRoutes } from './image-works.ts'
 import { imagePersonaRoutes } from './image-personas.ts'
 import { listPersonas, matchPersonas, personaContext, personaImages } from '../services/image-space-personas.ts'
 import { checkImageSpaceReadiness } from '../services/image-space-readiness.ts'
-import { findImageSpace, imageSpaceCapabilities, imageSpaceSetupIsComplete, validateImageSpaceGroup, type ImageSpacePolicy } from '../services/image-space.ts'
+import { findImageSpace, imageSpaceCapabilities, imageSpaceEnabled, imageSpaceSetupIsComplete, validateImageSpaceGroup, type ImageSpacePolicy } from '../services/image-space.ts'
 import { validateImageDirectInput } from '../services/image-space-direct.ts'
 import { cleanImageReferences, IMAGE_REFERENCE_MAX_BYTES, IMAGE_REFERENCE_MAX_COUNT, type CleanImageReference } from '../services/image-space-references.ts'
 import { createImageJob, getMyImageJob, imageUserLimit } from '../services/image-space-scheduler.ts'
@@ -29,6 +29,7 @@ function groupId(c: C) {
 function owner(c: C): User {
   const user = needUser(c)
   if (!isOwner(c, user)) fail(403, '只有站长可以管理生图空间')
+  if (!imageSpaceEnabled(c.env)) fail(503, '生图空间已暂停开放')
   return user
 }
 
@@ -94,6 +95,7 @@ imageSpaceRoutes.get('/api/chat/groups/:id/image-space', async c => {
 imageSpaceRoutes.post('/api/chat/groups/:id/image-jobs', async c => {
   sameOrigin(c)
   const id = groupId(c)
+  if (!imageSpaceEnabled(c.env)) fail(503, '生图空间已暂停开放')
   // 在解析参考图或请求外部头像前拦截无权提交的请求，派单时再复核。
   const { user } = await imageReader(c, id)
   if (user.silenced) fail(403, '禁言期间无法提交生图')

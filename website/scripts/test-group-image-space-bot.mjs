@@ -118,6 +118,24 @@ test('凭证轮换、撤回授权、无效图片及测试不上墙',async t=>{
   assert.equal(f.objects.size,0)
 })
 
+test('回调只回 200 的旧版机器人：立即失败、释放并发位，记为不支持生图',async t=>{
+  const {f,createBody}=setup(t)
+  const provider=await botProvider(f,createBody)
+  let calls=0
+  f.env.PUBLIC_BOT_CALLBACK=async ()=>{calls++; return Response.json({ok:true})}
+  const first=await queue(f)
+  assert.equal(calls,1)
+  assert.equal(job(f,first).status,'failed')
+  assert.equal(job(f,first).holds_provider_slot,0)
+  const attempt=f.DB.sqlite.prepare('SELECT outcome,reason,detail FROM image_job_attempts WHERE job_id=?').get(first)
+  assert.deepEqual({...attempt},{outcome:'refused',reason:'bot_unsupported',detail:'回调未返回 202'})
+  // 并发位已释放：下一单能马上派出。
+  const second=await queue(f)
+  assert.equal(calls,2)
+  assert.equal(job(f,second).status,'failed')
+  assert.equal(f.DB.sqlite.prepare("SELECT COUNT(*) n FROM image_jobs WHERE provider_id=? AND (status='running' OR holds_provider_slot=1)").get(provider.id).n,0)
+})
+
 test('回调失败不重发，失联占用并发位直到维护者确认停止',async t=>{
   const {f,install,createBody}=setup(t)
   const provider=await botProvider(f,createBody)

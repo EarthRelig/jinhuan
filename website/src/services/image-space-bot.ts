@@ -27,6 +27,10 @@ export async function dispatchImageBot(env: Env, bot: ImageBotReceiver, event: {
         'x-jinhuan-timestamp': timestamp, 'x-jinhuan-signature': 'sha256=' + signature },
     })
     await response.body?.cancel().catch(() => {})
-    return response.ok ? 'accepted' : 'uncertain'
+    // 只有 202 表示机器人接了生图任务。其他 2xx 多半是不认识 image.generate 的旧版机器人：
+    // 它只确认收到、不会出图，按拒绝处理，立即释放并发位，渠道面板显示「机器人不支持生图」。
+    if (response.status === 202) return 'accepted'
+    if (response.ok) return 'unsupported'
+    return 'uncertain'
   } catch { return 'uncertain' } // 不重发：回调可能已开始生图，只是没能确认收到。
 }

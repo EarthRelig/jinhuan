@@ -299,7 +299,7 @@ const STATS_WINDOW_SECONDS = 7 * 86400
 const channelFault = `(outcome IN ('uncertain','lost') OR outcome='refused' AND reason<>'content_policy'
   OR outcome='not_sent' AND reason NOT IN ('before_send_declined','before_send_failed'))`
 export const IMAGE_ATTEMPT_REASONS: Record<string, string> = {
-  publish_failed: '出图后发布失败', lease_expired: '派出后失联', content_policy: '内容被拒绝', upstream_rejected: '上游拒绝请求',
+  publish_failed: '出图后发布失败', bot_unsupported: '机器人不支持生图', lease_expired: '派出后失联', content_policy: '内容被拒绝', upstream_rejected: '上游拒绝请求',
   timeout: '超时', network_error: '网络中断', redirect: '上游重定向', upstream_error: '上游服务出错', response_too_large: '响应过大',
   image_too_large: '图片过大', invalid_response: '响应格式不对', url_response: '只返回了链接', not_image: '返回的不是图片',
   connection_refused: '连接被拒绝', dns_failed: '域名解析失败', dns_timeout: '域名解析超时', dns_private: '地址指向内网',

@@ -248,7 +248,10 @@ async function sendBotClaim(c:C, job:Job, p:Provider, token:string, started:()=>
     if (sent) started()
     return sent
   })
-  return result === 'accepted' ? null : result === 'not_sent' ? {status:'not_sent',reason:'before_send_declined'} : {status:'uncertain',reason:'network_error'}
+  if (result === 'accepted') return null
+  if (result === 'not_sent') return {status:'not_sent',reason:'before_send_declined'}
+  if (result === 'unsupported') return {status:'refused',reason:'bot_unsupported',detail:'回调未返回 202'}
+  return {status:'uncertain',reason:'network_error'}
 }
 
 type BotReply = { installationId:string; tokenHash:string; eventId:string }

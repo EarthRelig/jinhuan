@@ -2983,13 +2983,13 @@ const skinStatusAlerts=createSkinStatusAlerts()
 const skinReadBody = ids => ({ item: { kind: 'skin_alert', ids } })
 let notifSequence = 0, notifWrites = 0, notifReload = false
 const NOTIF_VERB = { packet:'红包提醒', like: '喜欢了', emoji: '回应了表情', reply: '回应了', comment: '评论了', creply: '回复了你在这帖的评论', post: '发了新帖',
-  mention: '在评论里 @ 了你', chat_at: '在群聊里 @ 了你', chat_reply: '在群聊里回复了你', post_at: '在帖子里 @ 了你', join_req: '申请加入群聊', bottle_like: '喜欢了', bottle_reply: '回信了', bottle_re: '回复了你的回信', anon_seized: '侵占了你的 1 群匿名角色', badge: '你获得了徽章', featured: '把你的帖子加为精华' }
+  mention: '在评论里 @ 了你', chat_at: '在群聊里 @ 了你', chat_reply: '在群聊里回复了你', chat_rx: '回应了你的消息', post_at: '在帖子里 @ 了你', join_req: '申请加入群聊', bottle_like: '喜欢了', bottle_reply: '回信了', bottle_re: '回复了你的回信', anon_seized: '侵占了你的 1 群匿名角色', badge: '你获得了徽章', featured: '把你的帖子加为精华' }
 // 提醒分类
-const NOTIF_TABS = [['all', '全部', null], ['like', '喜欢', ['like', 'featured']], ['rx', '回应', ['emoji', 'reply']], ['cmt', '评论', ['comment', 'creply']],
-  ['at', '@我', ['mention', 'chat_at', 'post_at']], ['chat', '群聊', ['chat_at', 'chat_reply', 'join_req','packet','chat_idle']], ['post', '新帖', ['post']]]
+const NOTIF_TABS = [['all', '全部', null], ['like', '喜欢', ['like', 'featured']], ['rx', '回应', ['emoji', 'reply', 'chat_rx']], ['cmt', '评论', ['comment', 'creply']],
+  ['at', '@我', ['mention', 'chat_at', 'post_at']], ['chat', '群聊', ['chat_at', 'chat_reply', 'chat_rx', 'join_req','packet','chat_idle']], ['post', '新帖', ['post']]]
 const isChatNotif = (n) => n.kind === 'chat_at' || n.kind === 'chat_reply' || n.kind === 'packet'
 // 提醒设置：后端存，登录时随 /me 带回来
-const NOTIF_PREFS = [['packet','红包参与与开奖结果'],['like', '有人喜欢我的图'], ['emoji', '有人给我的图回应表情'], ['reply', '有人给我的图一句回应'], ['comment', '有人评论我的图'], ['featured', '我的帖子被加为精华'], ['creply', '有人回复我的评论'], ['post', '有人发了新帖'], ['mention', '有人在评论里 @ 我'], ['chat_at', '有人在群聊里 @ 我'], ['chat_reply', '有人在群聊里回复我'],
+const NOTIF_PREFS = [['packet','红包参与与开奖结果'],['like', '有人喜欢我的图'], ['emoji', '有人给我的图回应表情'], ['reply', '有人给我的图一句回应'], ['comment', '有人评论我的图'], ['featured', '我的帖子被加为精华'], ['creply', '有人回复我的评论'], ['post', '有人发了新帖'], ['mention', '有人在评论里 @ 我'], ['chat_at', '有人在群聊里 @ 我'], ['chat_reply', '有人在群聊里回复我'], ['chat_rx', '有人回应我的群消息'],
   ['post_at', '有人在帖子里 @ 我'], ['ai_comment', 'AI 评论、回复和提及提醒'], ['badge', '我拿到了新徽章'], ['join_req', '有人申请加入群聊（群管理才有）']]
 const notifOn = (k) => S.me?.notif_prefs?.[k] !== false
 NOTIF_PREFS.push(['bottle_like', '有人喜欢我的漂流瓶'], ['bottle_reply', '我的漂流瓶收到回信'], ['bottle_re', '漂流瓶里有人回复我'])
@@ -3050,6 +3050,17 @@ function chatNotifSeen(gid, ids) {
   syncNotifBadge()
   // 打开着的提醒面板也跟着变
   document.querySelectorAll('.notif-row.unread').forEach((r) => { if (r.dataset.gid == gid && seen.has(Number(r.dataset.mid))) r.classList.remove('unread') })
+  if (POP?.key === 'notif') NOTIF.draw?.()
+}
+// 进群看过：铃铛里这个群的回应本地标已读
+function chatRxSeen(gid) {
+  let n = 0
+  NOTIF.items?.forEach((x) => { if (x.unread && x.kind === 'chat_rx' && x.gid === gid) { x.unread = false; n++ } })
+  if (!n) return
+  ++notifSequence
+  NOTIF.unread = Math.max(0, NOTIF.unread - n)
+  syncNotifBadge()
+  document.querySelectorAll('.notif-row.unread').forEach((r) => { if (r.dataset.gid == gid && NOTIF.items?.some((x) => x.kind === 'chat_rx' && x.meme_id === Number(r.dataset.mid))) r.classList.remove('unread') })
   if (POP?.key === 'notif') NOTIF.draw?.()
 }
 // 群聊提醒：打开那个群并跳到那条消息（已经开着就直接跳）
@@ -3125,6 +3136,20 @@ function notifRow(n) {
     h('i', { class: 'notif-dot', title: n.unread ? '未读' : '已读', 'aria-hidden': 'true' }), avatar(null, '鱼', 32),
     h('div', { class: 'notif-main' }, h('div', { class: 'notif-line' }, h('strong', null, '有群友'), ' ', NOTIF_VERB.anon_seized, ' ', h('strong', null, '「' + (n.val || '角色') + '」')),
       h('div', { class: 'notif-val muted' }, '已送你一次免费抽取，去群设置重新抽一个'), h('time', { class: 'muted' }, fmtTime(n.at))))
+  // 群聊回应：一条消息一行，「某某等 N 人回应了你的消息」加表情，下面是短语和被回应的那条消息的开头
+  if (n.kind === 'chat_rx') {
+    const rx = n.rx || {}, people = rx.people || 1
+    return h('a', { class: 'notif-row' + (n.unread ? ' unread' : ''), href: `/chat/${n.gid}`, 'aria-label': n.unread ? '未读' : null, 'data-gid': n.gid, 'data-mid': n.meme_id,
+      onclick: (e) => { e.preventDefault(); readNotif(n); closePop(); openChatMsg(n.gid, n.meme_id) } },
+      h('i', { class: 'notif-dot', title: n.unread ? '未读' : '已读', 'aria-hidden': 'true' }),
+      avatar(n.avatar, who, 32),
+      h('div', { class: 'notif-main' },
+        h('div', { class: 'notif-line' }, h('strong', null, who), people > 1 ? ` 等 ${people} 人` : '', ' ', NOTIF_VERB.chat_rx, ' ',
+          (rx.emojis || []).map((k) => [emo(k), ' ']), h('span', { class: 'muted' }, '「' + (n.group_name || '群聊') + '」')),
+        rx.boosts?.length ? h('div', { class: 'notif-val clip' }, rx.boosts.flatMap((t, i) => i ? ['　', boostText(t)] : [boostText(t)])) : null,
+        n.val && h('div', { class: 'notif-val clip muted' }, '你的消息：' + n.val),
+        h('time', { class: 'muted' }, fmtTime(n.at))))
+  }
   const chat = isChatNotif(n)
   const href = chat ? `/chat/${n.gid}` : `/m/${n.meme_id}` + (n.kind === 'comment' || n.kind === 'creply' || n.kind === 'mention' ? '#comments' : n.kind === 'reply' ? '#replies' : '')
   const showVal = ['reply', 'comment', 'creply', 'mention', 'post_at', 'featured'].includes(n.kind) || chat
@@ -8210,6 +8235,21 @@ async function flushChatSeen() {
   }
 }
 
+// 正在看这个群：群里给我的回应都算看过，报告给服务端，同一个群同时只发一个
+const chatRxSending = new Set()
+async function markChatRxSeen(gid) {
+  if (!S.me || chatRxSending.has(gid)) return
+  chatRxSending.add(gid)
+  const owner = S.me.id
+  try {
+    await api(`/chat/groups/${gid}/seen`, { method: 'POST', body: { ids: [], rx: true } })
+    if (owner !== S.me?.id) return
+    const g = findGroup(gid)
+    if (g?.rx_me) { g.rx_me = 0; trackGroupDelivery(g); CHAT.subs.forEach(fn => fn()) }
+    chatRxSeen(gid)
+  } catch {} finally { chatRxSending.delete(gid) }
+}
+
 // 群列表快照到了：和我有关变了就刷新铃铛；有新的 @我 / 回复我、新私信，而人在站内别的地方，弹一条横幅。
 let inboxNotedUser = null, notifRefreshTimer = 0
 function noteInbox(d, userId) {
@@ -8244,14 +8284,14 @@ function chatBanner({ title, text, open }) {
   bannerTimer = setTimeout(close, 6000)
 }
 
-// 主屏幕 / 已安装应用的图标角标：没看过的 @我 / 回复我（完全静音的群除外）+ 没静音的私信未读。
+// 主屏幕 / 已安装应用的图标角标：没看过的 @我 / 回复我和回应（完全静音的群除外）+ 没静音的私信未读。
 // 只在这台设备开着后台通知时设置（关掉后台通知、退出登录都会清掉），关着页面时由推送带来的数更新。
 const PUSH_OWNER_KEY = 'jh-push-owner'
 const pushOwnedByMe = () => { try { return !!S.me && localStorage.getItem(PUSH_OWNER_KEY) === String(S.me.id) } catch { return false } }
 let appBadgeValue = -1
 function syncAppBadge() {
   if (typeof navigator.setAppBadge !== 'function') return
-  const n = pushOwnedByMe() ? CHAT.groups.reduce((a, g) => a + (groupLevel(g) < 2 ? g.at_me || 0 : 0), 0) + CHAT.dmUnread : 0
+  const n = pushOwnedByMe() ? CHAT.groups.reduce((a, g) => a + (groupLevel(g) < 2 ? (g.at_me || 0) + (g.rx_me || 0) : 0), 0) + CHAT.dmUnread : 0
   if (n === appBadgeValue) return
   appBadgeValue = n
   ;(n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {})
@@ -8320,22 +8360,25 @@ function chatCommandId() {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
 }
-// 群角标：「@N」（还没看过的 @我 / 回复我）和未读数并排，都显示真实数字，不计入总数的显示为灰色。原站、飞书、Linux.do 伪装共用。
-// 通知等级 0 所有消息：@N + 红色未读数；1 仅和我有关：@N + 灰色未读数；2 完全静音：两个都是灰色。
-// 总数只算计入的部分：等级 0 是未读数加上已读游标跳过、还没看过的 @（at_past），等级 1 是 @ 数，等级 2 不算。
+// 群角标：「@N」（还没看过的 @我 / 回复我）、「回应N」（别人给我的消息点表情、挂短语，进群看过就清掉）和未读数并排，
+// 都显示真实数字，不计入总数的显示为灰色。原站、飞书、Linux.do 伪装共用。
+// 通知等级 0 所有消息：@N + 回应N + 红色未读数；1 仅和我有关：@N + 回应N + 灰色未读数；2 完全静音：都是灰色。
+// 总数只算计入的部分：等级 0 是未读数加上已读游标跳过、还没看过的 @（at_past）和回应，等级 1 是 @ 数和回应，等级 2 不算。
 const groupLevel = (g) => Number.isInteger(g?.notify_level) ? g.notify_level : g?.muted ? 1 : 0
 function groupBadges(g) {
   const level = groupLevel(g), unread = g.unread || 0, rel = g.at_me || 0, list = []
   if (rel) list.push({ text: '@' + rel, at: true, red: level < 2 })
+  if (g.rx_me) list.push({ text: '回应' + g.rx_me, at: true, red: level < 2 })
   if (unread) list.push({ text: String(unread), red: level === 0 })
   return list
 }
-const groupCount = (g) => { const level = groupLevel(g); return level === 0 ? (g.unread || 0) + (g.at_past || 0) : level === 1 ? g.at_me || 0 : 0 }
+const groupCount = (g) => { const level = groupLevel(g); return level === 0 ? (g.unread || 0) + (g.at_past || 0) + (g.rx_me || 0) : level === 1 ? (g.at_me || 0) + (g.rx_me || 0) : 0 }
 const badgeClass = (b, base = 'chat-badge') => base + (b.at ? ' at' : '') + (b.red ? '' : ' grey')
 const badgesEl = (list, base) => list?.length ? h('em', { class: 'chat-badges' }, list.map((b) => h('i', { class: badgeClass(b, base) }, b.text))) : null
 const groupBadgeEl = (g, base) => badgesEl(groupBadges(g), base)
-// 列表预览前的「[有人@我]」：还没看过的和我有关里最新的一条
-const relTag = (g) => g.rel && h('span', { class: 'chat-rel-tag' }, g.rel.kind === 'reply' ? '[有人回复我]' : '[有人@我]')
+// 列表预览前的「[有人@我]」：还没看过的和我有关里最新的一条；没有的话，有没看过的回应时显示「[有人回应我]」
+const relTag = (g) => g.rel ? h('span', { class: 'chat-rel-tag' }, g.rel.kind === 'reply' ? '[有人回复我]' : '[有人@我]')
+  : g.rx_me ? h('span', { class: 'chat-rel-tag' }, '[有人回应我]') : null
 const groupUnread = () => CHAT.groups.reduce((a, g) => a + groupCount(g), 0)
 const chatUnread = () => groupUnread() + CHAT.dmUnread
 const findGroup = (id) => CHAT.groups.find((g) => g.id === id)
@@ -9877,6 +9920,7 @@ function chatPane(g, { onHead, onDestroy, targetDocument = document, topBarsTogg
       if (rows.has(m.id) && !st.seenRel.has(m.id) && (mentionsMe(m) || st.mentions.some((x) => x.id === m.id))) { st.seenRel.add(m.id); seen.push(m.id) }
     }
     if (seen.length) queueChatSeen(g.id, seen)
+    if (findGroup(g.id)?.rx_me) markChatRxSeen(g.id)
     if (st.mentions.length) {
       const left = st.mentions.filter((x) => !(rows.has(x.id) && x.id >= first && x.id <= last))
       if (left.length !== st.mentions.length) { st.mentions = left; drawAt() }

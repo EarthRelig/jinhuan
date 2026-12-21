@@ -191,10 +191,32 @@ export async function identityMaskMiddleware(c: Ctx, next: () => Promise<void>) 
 
 // 通知里来自匿名群的回复 / @：发起人换成对外身份；红包结果正文里有领取人的名字，换成通用说法
 async function maskNotifs(c: Ctx, items: any[]) {
+  // 有人撤掉回应时，提醒的时间不变，代表人却可能换成更早的回应者。
+  // 按代表人实际回应时的匿名状态展示，避免用后来关闭匿名的时间反查身份。
+  const maskedRx = new Map<number, any>()
+  for (const gid of ANON_GROUP_IDS) {
+    const rows = items.filter(n => n?.gid === gid && n.kind === 'chat_rx')
+    if (!rows.length) continue
+    const { results } = await c.env.DB.prepare(`SELECT q.message_id, q.actor_id, MAX(a.created_at) AS at
+      FROM chat_rx q JOIN (
+        SELECT message_id, user_id, created_at FROM chat_reactions WHERE message_id IN (SELECT value FROM json_each(?1))
+        UNION ALL SELECT message_id, user_id, created_at FROM chat_boosts WHERE message_id IN (SELECT value FROM json_each(?1))
+      ) a ON a.message_id=q.message_id AND a.user_id=q.actor_id
+      WHERE q.group_id=?2 GROUP BY q.message_id, q.actor_id`).bind(JSON.stringify(rows.map(n=>n.meme_id)),gid).all()
+    const times = new Map<string,number>(results.map((r:any)=>[r.message_id+':'+r.actor_id,r.at]))
+    const actors = rows.map(n => {
+      const at = times.get(n.meme_id+':'+n.user_id)
+      // 两次查询之间回应可能又被撤掉，找不到时不返回真实身份。
+      return at ? { ...n, at } : { ...n, user_id: OLD_ALIAS.id, username: OLD_ALIAS.name, name: OLD_ALIAS.name, avatar: null }
+    })
+    const masked = await maskAnonJson(c as any, gid, actors) as any[]
+    rows.forEach((n,i) => maskedRx.set(n.meme_id, { ...masked[i], at: n.at }))
+  }
   const mine = items.filter((n) => isAnonGroup(n?.gid) && ['chat_at', 'chat_reply'].includes(n.kind))
   const people = mine.length ? await messagePeople(c as any, mine.map((n) => ({ id: Number(n.meme_id), user_id: Number(n.user_id), created_at: Number(n.at), person: { id: n.user_id, username: n.username, name: n.name, avatar: n.avatar } }))) : null
   return Promise.all(items.map(async (n) => {
     if (!isAnonGroup(n?.gid)) return n
+    if (n.kind === 'chat_rx') return maskedRx.get(n.meme_id)
     const p = mine.includes(n) ? people?.get(Number(n.meme_id)) : null
     if (p) return { ...n, user_id: p.id, username: p.username, name: p.name, avatar: p.avatar, anon: p.anon ?? null }
     if (n.kind === 'join_req') return maskJsonPeople(c.env, c.get('user'), n)

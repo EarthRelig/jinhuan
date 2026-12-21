@@ -6,6 +6,7 @@ import {CHAT_HISTORY_FLOOR} from './chat-access'
 import {ANON_GROUP_IDS,ANON_HISTORY_SECONDS,seesAnonGroup} from './identity-mask'
 import {mainStreamSql} from './chat-bot-space'
 import {kindsSql, relevanceKinds, type RelevanceKind} from './chat-relevance'
+import {RX_JOIN,rxPrefSql,rxUnseenCount,rxVisible} from './chat-rx'
 
 export function pushConfigured(env:Env){return !!(env.PUSH_VAPID_PUBLIC_KEY&&env.PUSH_VAPID_PRIVATE_KEY)}
 // 站长另外信任的推送中继（自建的 UnifiedPush / ntfy 之类）：PUSH_EXTRA_ENDPOINT_HOSTS 里逗号分隔的完整主机名，只做精确匹配。
@@ -32,6 +33,7 @@ export function validPushKey(value:unknown,bytes:number):value is string{
 // 「和我有关」（@我、回复我）和私信：正在看那个会话的什么都不做；在站内其他页面的由页面弹应用内横幅；
 // 没有正在使用的页面就立即推到设备，同一会话 10 秒内合并成一条。离开页面时补推还没看到、也没推过的。
 // 普通群消息（通知等级为「所有消息」的群、设备选了「全部」）：首条立即推，之后每台设备 5 分钟最多一条。
+// 回应（别人给我的群消息点表情、挂短语）：同「和我有关」，但等 10 秒再推，把连着点的合成一条。
 // 推送内容不含消息正文和发送者；每分钟的定时任务只做兜底：进程重启丢掉的合并、离开后的补推、5 分钟冷却后的普通消息。
 const RECENT=6*3600 // 补推范围
 const SETTLE=15 // 实时路径来不及处理的，定时任务 15 秒后兜底
@@ -105,7 +107,7 @@ async function deliverAll(env:Env,devices:Device[],payload:PushPayload,t:number)
  return delivered
 }
 
-// 图标角标：没看过的「和我有关」（完全静音的群除外）+ 没静音的私信未读数。页面在线时由页面自己设置。
+// 图标角标：没看过的「和我有关」和回应（完全静音的群除外）+ 没静音的私信未读数。页面在线时由页面自己设置。
 export async function badgeCount(env:Env,uid:number,kinds:RelevanceKind[]){
  const row=await env.DB.prepare(`SELECT
   (SELECT COUNT(*) FROM chat_relevance r INDEXED BY idx_chat_relevance_unseen CROSS JOIN chat_messages x ON x.id=r.message_id
@@ -115,7 +117,8 @@ export async function badgeCount(env:Env,uid:number,kinds:RelevanceKind[]){
   +(SELECT COUNT(*) FROM dm_threads t JOIN dm_messages m INDEXED BY idx_dm_messages_thread ON m.thread_id=t.id AND m.id>t.read_low
     WHERE t.user_low=?1 AND t.mute_low=0 AND t.last_message_id>t.read_low AND m.sender_id<>?1)
   +(SELECT COUNT(*) FROM dm_threads t JOIN dm_messages m INDEXED BY idx_dm_messages_thread ON m.thread_id=t.id AND m.id>t.read_high
-    WHERE t.user_high=?1 AND t.mute_high=0 AND t.last_message_id>t.read_high AND m.sender_id<>?1) AS n`).bind(uid,seesAnonGroup(env,{id:uid})?0:now()-ANON_HISTORY_SECONDS).first<{n:number}>()
+    WHERE t.user_high=?1 AND t.mute_high=0 AND t.last_message_id>t.read_high AND m.sender_id<>?1)
+  +${rxUnseenCount('?1',` AND (cm.group_id NOT IN (${[...ANON_GROUP_IDS].join(',')}) OR x.created_at>=?2)`)} AS n`).bind(uid,seesAnonGroup(env,{id:uid})?0:now()-ANON_HISTORY_SECONDS).first<{n:number}>()
  return row?.n??0
 }
 
@@ -199,6 +202,48 @@ async function pushDmThread(env:Env,uid:number,tid:number){
  }
 }
 
+// 回应（表情、短语）：认领还没推过、也没看过的，合成一条。和「和我有关」同走 relevant，已发的安卓安装包会照常弹出。
+// 推送里不写谁回应、回应了什么。认领即记为推过；推出去（或不用推）后从 fresh 里减掉这次的数，没推出去的放回去，下次连同新的一起推。
+const anonSince=(env:Env,uid:number)=>seesAnonGroup(env,{id:uid})?0:now()-ANON_HISTORY_SECONDS
+async function pushRx(env:Env,uid:number){
+ const t=now()
+ if(inUse(env,uid))return
+ const {devices,retrying}=await devicesOf(env,uid,t)
+ if(!devices.length&&retrying)return
+ const claimed=(await env.DB.prepare(`UPDATE chat_rx SET pushed_at=?2
+  WHERE user_id=?1 AND pushed_at IS NULL AND at>seen_at AND at>?3 RETURNING message_id,group_id,fresh,at`)
+  .bind(uid,t,t-RECENT).all<{message_id:number;group_id:number;fresh:number;at:number}>()).results
+ // 认领之后又有人新加的会把 pushed_at 清掉，所以按这次认领的数减，不直接清零。
+ const settle=(rows:typeof claimed)=>rows.length?env.DB.prepare(`UPDATE chat_rx
+  SET fresh=MAX(0,fresh-COALESCE((SELECT json_extract(value,'$[1]') FROM json_each(?2) WHERE json_extract(value,'$[0]')=chat_rx.message_id),0))
+  WHERE user_id=?1 AND message_id IN (SELECT json_extract(value,'$[0]') FROM json_each(?2))`).bind(uid,JSON.stringify(rows.map(r=>[r.message_id,r.fresh]))).run():null
+ if(!claimed.length)return
+ if(!devices.length){await settle(claimed);return}
+ const visible=new Set((await env.DB.prepare(`SELECT q.message_id FROM chat_rx q ${RX_JOIN}
+  WHERE q.message_id IN (SELECT value FROM json_each(?1)) AND q.user_id=?2 AND ${rxVisible()} AND ${rxPrefSql('?2')}
+  AND (cm.group_id NOT IN (${[...ANON_GROUP_IDS].join(',')}) OR x.created_at>=?3)`)
+  .bind(JSON.stringify(claimed.map(r=>r.message_id)),uid,anonSince(env,uid)).all<{message_id:number}>()).results.map(r=>r.message_id))
+ const items=claimed.filter(r=>visible.has(r.message_id)).sort((a,b)=>b.at-a.at)
+ await settle(claimed.filter(r=>!visible.has(r.message_id)))
+ if(!items.length)return
+ const n=items.reduce((a,r)=>a+Math.max(1,r.fresh),0),latest=items[0]
+ let delivered=false
+ try{
+  delivered=await deliverAll(env,devices,{kind:'relevant',tag:'jh-rx',url:`/chat/${latest.group_id}?m=${latest.message_id}`,badge:await badgeCount(env,uid,await userKinds(env.DB,uid)),
+   body:n>1?`你的群消息收到 ${n} 个新回应`:'有人回应了你的群消息'},t)
+ }finally{
+  if(delivered)await settle(items)
+  else await env.DB.prepare(`UPDATE chat_rx SET pushed_at=NULL WHERE user_id=?1 AND pushed_at=?2 AND message_id IN (SELECT value FROM json_each(?3))`)
+   .bind(uid,t,JSON.stringify(items.map(r=>r.message_id))).run()
+ }
+}
+// 点了表情、挂了短语之后调用（不等待）：等 10 秒再推，同一个人连着点几下合成一条；进程重启丢掉的由定时任务兜底。
+const rxTimers=new Map<number,ReturnType<typeof setTimeout>>()
+export function pushRxSoon(env:Env,uid:number){
+ if(!pushConfigured(env)||rxTimers.has(uid)||rxTimers.size>2000)return
+ rxTimers.set(uid,setTimeout(()=>{rxTimers.delete(uid);pushRx(env,uid).catch(()=>console.error('web_push_rx_failed'))},MERGE_MS))
+}
+
 // 普通群消息：对设备选了「全部」、这个群是「所有消息」、自己不在线的成员。冷却中的记下 pending_at，冷却结束后由定时任务补一条。
 async function pushOrdinary(env:Env,gid:number,mid:number,sender:number,t:number){
  const {results}=await env.DB.prepare(`${DEVICES} AND p.scope=0 AND p.user_id<>?3
@@ -255,20 +300,22 @@ export async function chatPushAway(env:Env,uid:number){
     (user_low=?1 AND mute_low=0 AND last_message_id>MAX(push_low,read_low) AND EXISTS(SELECT 1 FROM dm_messages m WHERE m.thread_id=dm_threads.id AND m.id>MAX(push_low,read_low) AND m.sender_id=user_high))
     OR (user_high=?1 AND mute_high=0 AND last_message_id>MAX(push_high,read_high) AND EXISTS(SELECT 1 FROM dm_messages m WHERE m.thread_id=dm_threads.id AND m.id>MAX(push_high,read_high) AND m.sender_id=user_low)))`).bind(uid,t-RECENT).all<{id:number}>(),
  ])
+ const rx=await env.DB.prepare('SELECT 1 FROM chat_rx WHERE user_id=?1 AND pushed_at IS NULL AND at>seen_at AND at>?2 LIMIT 1').bind(uid,t-RECENT).first()
  await Promise.all([
   ...groups.results.map(g=>merged(`${uid}:g${g.group_id}`,()=>pushRelevantGroup(env,uid,g.group_id))),
   ...threads.results.map(x=>merged(`${uid}:dm${x.id}`,()=>pushDmThread(env,uid,x.id))),
+  ...rx?[merged(`${uid}:rx`,()=>pushRx(env,uid))]:[],
  ])
 }
 
 // 每分钟的兜底。
 export async function runWebPush(env:Env,t:number){
- if(!pushConfigured(env))return {relevant:0,dm:0,group:0}
+ if(!pushConfigured(env))return {relevant:0,dm:0,group:0,rx:0}
  const db=env.DB
  // 停用的设备到点后重新启用，失败次数从头计。端点主机仍不在白名单的不启用；因主机不在白名单而停用的随时到点，站长重新允许后下一分钟就恢复。
  const off=(await db.prepare('SELECT p.id,p.endpoint FROM web_push_subscriptions p JOIN sessions s ON s.id=p.session_id WHERE p.enabled=0 AND p.next_check_at<=?1 AND s.expires_at>?1').bind(t).all<{id:string;endpoint:string}>()).results.filter(d=>validPushEndpoint(env,d.endpoint))
  if(off.length)await db.prepare('UPDATE web_push_subscriptions SET enabled=1,failures=0 WHERE enabled=0 AND next_check_at<=?2 AND id IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(off.map(d=>d.id)),t).run()
- const [relevant,threads,pending]=await Promise.all([
+ const [relevant,threads,pending,rx]=await Promise.all([
   db.prepare(`SELECT DISTINCT user_id,group_id FROM chat_relevance INDEXED BY idx_chat_relevance_push
    WHERE seen_at IS NULL AND pushed_at IS NULL AND created_at>?1 AND created_at<=?2 ORDER BY created_at DESC LIMIT 500`).bind(t-RECENT,t-SETTLE).all<{user_id:number;group_id:number}>(),
   db.prepare(`SELECT t.id,t.user_low AS recipient FROM dm_threads t INDEXED BY idx_dm_threads_last_at
@@ -280,11 +327,14 @@ export async function runWebPush(env:Env,t:number){
    LIMIT 200`).bind(t-RECENT,t-SETTLE).all<{id:number;recipient:number}>(),
   db.prepare(`${DEVICES} AND p.pending_at IS NOT NULL AND p.scope=0 AND p.pushed_at<=?1 ORDER BY p.pending_at LIMIT 100`)
    .bind(t-GROUP_GAP,t).all<Device>(),
+  db.prepare(`SELECT DISTINCT user_id FROM chat_rx INDEXED BY idx_chat_rx_notice_push WHERE pushed_at IS NULL AND at>?1 AND at<=?2 AND at>seen_at LIMIT 500`)
+   .bind(t-RECENT,t-SETTLE).all<{user_id:number}>(),
  ])
  const away=(uid:number)=>!inUse(env,uid)
  // 正在使用的账号留到离开时再推（离开时由实时连接直接触发），这里跳过。
  await pool(relevant.results.filter(r=>away(r.user_id)),4,r=>merged(`${r.user_id}:g${r.group_id}`,()=>pushRelevantGroup(env,r.user_id,r.group_id)))
  await pool(threads.results.filter(x=>away(x.recipient)),4,x=>merged(`${x.recipient}:dm${x.id}`,()=>pushDmThread(env,x.recipient,x.id)))
+ await pool(rx.results.filter(r=>away(r.user_id)),4,r=>merged(`${r.user_id}:rx`,()=>pushRx(env,r.user_id)))
  // 重查实际排队的消息，阅读、退群、撤回、切换账号或范围后不会再发。
  await pool(pending.results,4,async p=>{
   const group=away(p.user_id)?await db.prepare(`SELECT x.group_id FROM chat_messages x
@@ -299,5 +349,5 @@ export async function runWebPush(env:Env,t:number){
     .bind(p.id,p.user_id,p.session_id,p.pending_at,p.last_message_id,t).run()
   }
  })
- return {relevant:relevant.results.length,dm:threads.results.length,group:pending.results.length}
+ return {relevant:relevant.results.length,dm:threads.results.length,group:pending.results.length,rx:rx.results.length}
 }

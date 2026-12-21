@@ -8,7 +8,7 @@ import {
   listDirectImageProviders, listGroupImageAttempts, listGroupImageChannels, releaseImageSlot, requireImageProvidersReady, setImageProviderGroupDisabled,
   setImageProviderSharing, updateDirectImageProvider, updateGroupImageChannel, validateQueuedImageProviderTest,
 } from '../services/image-space-providers.ts'
-import { createProviderTestJob } from '../services/image-space-scheduler.ts'
+import { createProviderTestJob, kickImageDispatch } from '../services/image-space-scheduler.ts'
 import type { generateDirectImage } from '../services/image-space-direct.ts'
 
 export const isImageProviderPath = (path: string) => /^\/api\/image-providers(?:\/|$)/.test(path) ||
@@ -49,7 +49,9 @@ export function createImageProviderRoutes(transport: Parameters<typeof generateD
   })
   routes.post('/api/image-providers/:providerId/jobs/:jobId/release', async c => {
     if (!booleanField(await boundedJson(c,1024),'confirmed_stopped')) fail(400,'请确认生成已停止')
-    return c.json(await releaseImageSlot(c,c.req.param('providerId'),c.req.param('jobId')))
+    const released = await releaseImageSlot(c,c.req.param('providerId'),c.req.param('jobId'))
+    kickImageDispatch(c)
+    return c.json(released)
   })
   routes.get('/api/image-providers/:providerId', async c => c.json({ provider: await getDirectImageProvider(c, c.req.param('providerId')) }))
   routes.patch('/api/image-providers/:providerId', async c => c.json({ provider: await updateDirectImageProvider(c, c.req.param('providerId'), await boundedJson(c)) }))

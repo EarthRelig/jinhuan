@@ -148,11 +148,17 @@ test('回调失败不重发，失联占用并发位直到维护者确认停止',
   assert.equal(calls,1)
   assert.equal(job(f,next).status,'queued')
   assert.equal((await f.request(`/${provider.id}/jobs/${failed}/release`,'POST',{confirmed_stopped:false})).status,400)
-  assert.equal((await f.request(`/${provider.id}/jobs/${failed}/release`,'POST',{confirmed_stopped:true})).status,200)
   f.env.PUBLIC_BOT_CALLBACK=async ()=>{calls++; return new Response(null,{status:202})}
-  await Promise.all([api.dispatchImageJobs(f.context),api.dispatchImageJobs(f.context)])
+  // 释放后立即派单，不等每分钟的定时调度。
+  const before=f.tasks.length
+  assert.equal((await f.request(`/${provider.id}/jobs/${failed}/release`,'POST',{confirmed_stopped:true})).status,200)
+  assert.ok(f.tasks.length>before || calls===2, '释放后应当触发一次派单')
+  await Promise.all(f.tasks)
+  await new Promise(resolve=>setTimeout(resolve,50))
   assert.equal(calls,2)
   assert.equal(job(f,next).status,'running')
+  await Promise.all([api.dispatchImageJobs(f.context),api.dispatchImageJobs(f.context)])
+  assert.equal(calls,2)
   f.DB.sqlite.prepare('UPDATE image_jobs SET lease_until=unixepoch()-1 WHERE id=?').run(next)
   await api.dispatchImageJobs(f.context)
   assert.equal(job(f,next).holds_provider_slot,1)

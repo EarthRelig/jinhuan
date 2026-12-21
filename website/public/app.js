@@ -12542,17 +12542,28 @@ function chatToPost(m, pane, anchor, key, socialIndex) {
   const drawSeg = () => segBox.replaceChildren(...[['author', '记在 ' + (m.user?.name || m.user?.username || '原发言人') + ' 名下'], ['me', '记在我名下']].map(([k, l]) =>
     h('button', { class: 'seg' + (k === as ? ' on' : ''), type: 'button', role: 'radio', 'aria-checked': String(k === as), onclick: () => { as = k; drawSeg() } }, l)))
   drawSeg()
-  const chips = h('div', { class: 'tag-pick' })
-  const drawChips = (extra = []) => chips.replaceChildren(
-    ...[...TAG_PRESETS.filter(t=>S.me?.autumn_access || !AUTUMN_IMAGE_TAGS.includes(t)), ...extra].map((t) => h('button', { class: 'chip', type: 'button', onclick: () => go([t]) }, '#' + t)),
-    h('button', { class: 'chip ghost', type: 'button', onclick: () => go([]) }, '不加标签'))
-  drawChips()
-  allTags().then(drawChips)
-  openPop(anchor, h('div', { class: 'to-post' },
+  const chips = h('div', { class: 'tag-pick' }, h('span', { class: 'muted sm', role: 'status' }, '正在加载标签…'))
+  const popup = openPop(anchor, h('div', { class: 'to-post' },
     m.user?.anon ? h('div', { class: 'muted sm' }, '匿名消息转帖后记在你名下') : !m.mine && segBox,
     h('div', { class: 'muted sm' }, '选个标签就直接发布'),
     chips),
   { key, cls: 'pop-to-post' })
+  if (!popup) return
+  // 点一下就会发布，等顺序确定再显示按钮，避免加载时换位误发。
+  const userId = S.me.id
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 1800)
+  api('/tags/chat-post?' + new URLSearchParams(nsfwParam()), { signal: controller.signal, cache: 'no-store' })
+    .then(({ tags }) => Array.isArray(tags) ? tags : [], () => [])
+    .then(ranked => {
+      if (POP?.el !== popup || S.me?.id !== userId) return
+      const tags = [...new Set(['闺me', ...ranked, ...TAG_PRESETS])]
+        .filter(t => S.me.autumn_access || !AUTUMN_IMAGE_TAGS.includes(t))
+      chips.replaceChildren(
+        ...tags.map(t => h('button', { class: 'chip', type: 'button', onclick: () => go([t]) }, '#' + t)),
+        h('button', { class: 'chip ghost', type: 'button', onclick: () => go([]) }, '不加标签'))
+      placePop(POP.anchor, popup, POP.align, POP.up)
+    }).finally(() => clearTimeout(timer))
 }
 // 选群消息：先选群，再搜关键词 / 发言人；选中后插入一段引用（带群号，在公告里点也能跳回群里那条）
 function msgPicker(anchor, onPick, key, gid0) {

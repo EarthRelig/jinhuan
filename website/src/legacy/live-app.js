@@ -10919,6 +10919,25 @@ app.get("/api/chat-bots/:id/gallery/days", async (c) => {
 	return browseDays(c);
 });
 var STRIP_HIDE = /^(第.{1,4}期|梗图合集|摸.{1,2}时刻)$/u;
+// 转帖按当前账号排序，不能复用图廊的热门前 24 或共享缓存。
+app.get("/api/tags/chat-post", async (c) => {
+	const user = needUser(c);
+	c.header("Cache-Control", "private, no-store");
+	const where = ["m.hidden = 0", autumnVisibleSql(await seesAutumn(c))];
+	const mode = NSFW_WHERE[nsfwMode(c)];
+	if (mode) where.push(mode);
+	if (!await seesCircle(c.env, user)) where.push(FEED_NO_CIRCLE);
+	const since = now() - 30 * 86400;
+	// 近一个月在本人名下出现至少两次才算常用，再按站内近期次数和累计次数排序。
+	const { results } = await c.env.DB.prepare(`SELECT t.tag
+		FROM memes m JOIN meme_tags t ON t.meme_id=m.id
+		WHERE ${where.join(" AND ")}
+		GROUP BY t.tag
+		ORDER BY MAX(0, COUNT(*) FILTER (WHERE m.author_id=? AND m.created_at>=?) - 1) DESC,
+			COUNT(*) FILTER (WHERE m.created_at>=?) DESC, COUNT(*) DESC, MAX(m.created_at) DESC, t.tag
+		LIMIT 80`).bind(user.id, since, since).all();
+	return c.json({ tags: results.map(r => r.tag).filter(tag => !STRIP_HIDE.test(tag)).slice(0, 60) });
+});
 app.get("/api/tags", async (c) => {
 	const mode = nsfwMode(c);
 	const allowed = await seesAutumn(c);

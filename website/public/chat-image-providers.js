@@ -77,7 +77,7 @@ export function showImageProviders({ root, h, button, request, confirm, toast, g
       h('h3', null, name), paragraph(when), hint(how),
       h('button', { type: 'button', class: 'btn btn-primary sm', onclick: select }, action))
     render(row(title('选择接入方式'), button('取消', list)),
-      paragraph('只想生图？直接回作品墙生成，不用添加服务。想把自己的生图服务分享给群友，再从下面选一种。'),
+      paragraph('本群已有共享服务时，可直接在「我的创作」生图。要共享自己的服务，请先选择接入方式，再选择群聊并启用。'),
       method('API 直连', '我已有一个尽欢能访问的 HTTPS 生图 API 和 API Key。',
         '在这里填地址和密钥，尽欢替你调用。不用在自己电脑上常驻程序。', '填写 API 配置', () => editDirect()),
       method('已登记的群机器人', '我已经在群设置中登记了机器人回调。',
@@ -213,7 +213,8 @@ export function showGroupChannels({ root, h, button, request, confirm, toast, gr
   const patch = (id, body) => run(async () => { await request(`${base}/${id}`, { method: 'PATCH', body }); if (alive()) await list() })
   function channelBox(ch) {
     const s = ch.stats, total = s.succeeded + s.faults
-    const rate = total ? `成功率 ${Math.round(s.succeeded / total * 100)}%` : '近 7 天没有派单'
+    const period = s.days === 1 ? '今日' : '近 7 天'
+    const rate = total ? `成功率 ${Math.round(s.succeeded / total * 100)}%` : '没有派单'
     const label = h('input', { class: 'input', maxlength: 20, value: ch.label ?? '', placeholder: '备注名（成员可见）', 'aria-label': `${ch.name} 的备注名` })
     const priority = h('select', { class: 'input', 'aria-label': `${ch.name} 的派单优先级` },
       ...PRIORITIES.map(([value, text]) => { const o = h('option', { value: String(value) }, text); o.selected = value === ch.priority; return o }))
@@ -223,7 +224,7 @@ export function showGroupChannels({ root, h, button, request, confirm, toast, gr
     return h('section', { class: 'image-box image-channel' + (ch.state === 'active' ? '' : ' is-off') },
       row(h('strong', { class: 'grow' }, ch.name), hint(CHANNEL_STATES[ch.state] ?? ch.state)),
       hint(`${ch.kind === 'bot' ? `群机器人${ch.bot_name ? ' · ' + ch.bot_name : ''}` : `API 直连 · ${ch.model || '默认模型'}`} · 主人 ${ch.owner} · 并发 ${ch.max_concurrency}${ch.running ? ` · 生成中 ${ch.running}` : ''}`),
-      hint(`近 7 天：成功 ${s.succeeded} · 渠道故障 ${s.faults}${s.content_refused ? ` · 内容被拒 ${s.content_refused}` : ''} · ${rate}`),
+      hint(`${period}：成功 ${s.succeeded} · 渠道故障 ${s.faults}${s.content_refused ? ` · 内容被拒 ${s.content_refused}` : ''} · ${rate}`),
       fault ? hint(`最近故障：${when(fault.at)} · ${fault.text}${fault.detail ? `（${fault.detail}）` : ''}`) : null,
       ch.cooldown_until ? hint(`连续失败，自动冷却到 ${when(ch.cooldown_until)}`) : null,
       ch.disabled ? hint(`由 ${ch.disabled_by || '管理员'} 于 ${when(ch.disabled_at)} 停用`) : null,

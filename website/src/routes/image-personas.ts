@@ -4,6 +4,7 @@ import { boundedJson, fail, sameOrigin } from '../lib/http.ts'
 import { checkImageSpaceReadiness } from '../services/image-space-readiness.ts'
 import { imageSpaceCapabilities } from '../services/image-space.ts'
 import { imageReader } from './image-works.ts'
+import { isAnonGroup } from '../services/anon-identity.ts'
 import { deletePersona, listPersonas, matchPersonas, personaReference, publicPersona, savePersona, setPersonaImage } from '../services/image-space-personas.ts'
 
 const base = '/api/chat/groups/:id/image-personas'
@@ -21,9 +22,9 @@ async function guard(c: C, next: () => Promise<void>) {
 }
 
 // 只有本群当前成员、且生图空间开启时可用。
-async function member(c: C) {
+async function member(c: C, readList = false) {
   const id = Number(c.req.param('id'))
-  if (!Number.isSafeInteger(id) || id <= 0) return fail(404, '人物画像暂不可用')
+  if (!Number.isSafeInteger(id) || id <= 0 || (!readList && isAnonGroup(id))) return fail(404, '人物画像暂不可用')
   const { user } = await imageReader(c, id)
   if (!(await imageSpaceCapabilities(c, user, id)).enabled) return fail(404, '人物画像暂不可用')
   return { id, uid: user.id }
@@ -41,13 +42,14 @@ function self(c: C, uid: number) {
 }
 
 imagePersonaRoutes.get(base, async c => {
-  const { id, uid } = await member(c)
+  const { id, uid } = await member(c, true)
+  if (isAnonGroup(id)) return c.json({ me: null, personas: [] })
   return c.json({ me: uid, personas: (await listPersonas(c.env.DB, id)).map(row => publicPersona(row, uid)) })
 })
 
 // 生成前预览识别结果，和提交时服务端使用的规则一致。
 imagePersonaRoutes.post(base + '/match', async c => {
-  const { id, uid } = await member(c)
+  const { id, uid } = await member(c, true)
   const { prompt } = await boundedJson(c, 16384)
   if (typeof prompt !== 'string' || Array.from(prompt).length > 2000) fail(400, '提示词无效')
   const matches = matchPersonas(await listPersonas(c.env.DB, id), prompt as string)

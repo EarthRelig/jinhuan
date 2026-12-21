@@ -239,7 +239,7 @@ export function createImageSpace({ pane, chat, scroller, opener, group, groupNam
   function detectPersonas() {
     clearTimeout(personaTimer)
     const s = session, version = ++personaVersion, prompt = input.value
-    if (!prompt.trim()) { personaMatches = []; renderPersonas(); return }
+    if (tabs.personas.hidden || !prompt.trim()) { personaMatches = []; renderPersonas(); return }
     personaTimer = setTimeout(async () => {
       try {
         const { matches } = await request(`${base}/image-personas/match`, { method: 'POST', body: { prompt } })
@@ -255,6 +255,7 @@ export function createImageSpace({ pane, chat, scroller, opener, group, groupNam
   const restrictSizes = () => size.restrict(referenceFiles.length ? referenceSizes : groupSizes)
   const submit = h('button', { type: 'submit', class: 'btn btn-primary sm' }, '生成')
   const notice = h('small', { class: 'muted' })
+  const policyNote = h('small', { class: 'muted image-policy-note', hidden: true })
   const form = h('form', { class: 'bs-compose', onsubmit: create }, notice, input, personaBar,
     references, h('div', { class: 'image-reference-area' }, referenceList, dropZone), h('div', { class: 'image-reference-toolbar' }, referenceButton, h('span', { class: 'grow' })),
     size.root, h('div', { class: 'bs-send-row' }, count, h('span', { class: 'grow' }), submit))
@@ -264,10 +265,11 @@ export function createImageSpace({ pane, chat, scroller, opener, group, groupNam
       button('刷新', () => tab === 'services' ? services() : tab === 'channels' ? channels() : tab === 'personas' ? personas() : load({ tab })), button('收起', () => close(true))),
     h('div', { class: 'gr-current bs-body' },
       h('div', { class: 'image-tabs' }, ...Object.values(tabs), h('span', { class: 'grow' }), capacity),
-      sortBar, feed, settings, status, form), lightbox)
+      policyNote, sortBar, feed, settings, status, form), lightbox)
   const gutter = h('div', { class: 'gr-divider ca-gap', hidden: true })
   pane.append(gutter, panel)
   let session, page = 0, prior = null, retry, timer, canCreate, detailId, sending = false, maxRunning = 1, tab = 'wall'
+  let hasChannel = false
   const jobs = new Map()
   const current = s => s && s === session && active()
   const request = (path, options) => api(path, { ...options, signal: session.signal, cache: 'no-store' })
@@ -322,7 +324,7 @@ export function createImageSpace({ pane, chat, scroller, opener, group, groupNam
     const config = next === 'services' || next === 'personas' || next === 'channels'
     settings.hidden = !config
     feed.hidden = config
-    form.hidden = next !== 'mine' || !canCreate || !!id
+    form.hidden = next !== 'mine' || !canCreate || !hasChannel || !!id
     status.hidden = next !== 'mine'
     sortBar.hidden = next !== 'wall' || !!id
     for (const b of sortBar.children) b.setAttribute('aria-pressed', String(b.dataset.sort === sort))
@@ -531,10 +533,16 @@ export function createImageSpace({ pane, chat, scroller, opener, group, groupNam
     try {
       const data = await request(path)
       if (!current(s) || page !== version) return
+      if (data.capabilities && !id && !before && next !== 'favorites') {
+        updateCapabilities(data.capabilities)
+        form.hidden = next !== 'mine' || !canCreate || !hasChannel
+      }
       if (!before) { feed.replaceChildren(); feed.scrollTop = 0 }
       else feed.lastElementChild?.remove()
       const empty = { wall: '还没有作品，去「我的创作」画第一张吧。', mine: '还没有你的作品，在下方输入提示词生成。', favorites: '收藏室还是空的。在作品上点 ★ 收藏。' }[next]
-      if (!data.works.length && !before) feed.append(wallMessage(empty))
+      if (!hasChannel && !before && !id && (next === 'mine' || next === 'wall')) {
+        feed.append(wallMessage('本群暂无共享的生图服务。你可以添加自己的服务，或等待群友共享。',button('去配置服务',services)))
+      } else if (!data.works.length && !before) feed.append(wallMessage(empty))
       for (const work of data.works) feed.append(card(work, { can_read_prompt: data.can_read_prompt ?? true, can_manage: data.can_manage ?? false }, !!id))
       if (data.next) feed.append(wallMessage(button('更多作品', () => load({ tab: next, before: data.next }))))
     } catch {
@@ -598,7 +606,7 @@ export function createImageSpace({ pane, chat, scroller, opener, group, groupNam
   async function create(e) {
     e.preventDefault()
     const s = session, prompt = input.value, dimension = size.value
-    if (!current(s) || submit.disabled) return
+    if (!current(s) || !hasChannel || submit.disabled) return
     if (!prompt.trim() || Array.from(prompt).length > 2000) return toast('请输入 1 至 2000 字提示词', 'err')
     if (!size.usable) return toast('本群暂无服务支持这个比例和清晰度，请换一个', 'err')
     const total = count.disabled || count.hidden ? 1 : Number(count.value)
@@ -633,11 +641,13 @@ export function createImageSpace({ pane, chat, scroller, opener, group, groupNam
     } catch (error) { if (current(s)) toast(error.message, 'err') }
     finally { if (current(s)) { sending = false; renderJobs() } }
   }
-  function open(caps) {
-    if (session) return close(true)
-    session = new AbortController()
-    session.revision = 0
+  function updateCapabilities(caps) {
     canCreate = caps.can_create
+    hasChannel = caps.has_channel !== false
+    tabs.personas.hidden = !!caps.anonymous
+    policyNote.hidden = !caps.anonymous && !caps.daily_reset
+    policyNote.textContent = caps.anonymous ? '作品匿名展示，不使用成员画像。请勿在提示词和参考图中透露个人信息。'
+      : caps.daily_reset ? '每天北京时间 0 点清空本群作品、收藏和画像。重新入群后，需重新授权共享服务。' : ''
     tabs.channels.hidden = !caps.can_manage
     referenceButton.hidden = !caps.can_reference
     input.placeholder = caps.can_reference ? promptHint : '输入提示词，最多 2000 字'
@@ -645,9 +655,17 @@ export function createImageSpace({ pane, chat, scroller, opener, group, groupNam
     groupSizes = Array.isArray(caps.sizes) && caps.sizes.length ? caps.sizes : null
     referenceSizes = Array.isArray(caps.reference_sizes) && caps.reference_sizes.length ? caps.reference_sizes : null
     restrictSizes()
+    notice.textContent = (caps.anonymous ? '提示词会在群内展示并发送给生图服务。' : '提示词在群内展示，并会连同选中的人物画像发给服务提供者及其上游。')
+      + (caps.can_reference ? '参考图会发给图片编辑服务，任务结束后删除临时副本。' : '')
+      + (caps.media_public ? '图片链接公开。' : '图片仅本群可见。')
+  }
+  function open(caps) {
+    if (session) return close(true)
+    session = new AbortController()
+    session.revision = 0
+    updateCapabilities(caps)
     renderJobs()
     refreshJobs(session)
-    notice.textContent = `提示词会发给提供者及其上游，并在本群展示。${caps.can_reference ? '参考图仅发给支持图片编辑的 API，任务结束后从站点删除。' : ''}${caps.media_public ? '图片链接公开。' : '图片仅本群可见。'}`
     opener.setAttribute('aria-expanded', 'true')
     layout()
     load({ tab: 'wall' })

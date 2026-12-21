@@ -3,6 +3,7 @@ import { now } from '../lib/time.ts'
 import { fail } from '../lib/http.ts'
 import { checkImageSpaceReadiness } from './image-space-readiness.ts'
 import { imageSpaceSetupIsComplete } from './image-space.ts'
+import { cleanupAbyssImageSpace, currentImageDay, currentImageMember } from './image-space-daily.ts'
 import { imageProviderGrantIsActive, generateWithImageProvider } from './image-space-providers.ts'
 import { requireGroupSpeaking } from './chat-exile.ts'
 import { assertCurrentAccess } from './chat-access.ts'
@@ -53,12 +54,19 @@ export async function createImageJob(c: C, input: { groupId: number; prompt: str
   await requireGroupSpeaking(c, input.groupId, user.id)
   const member = await c.env.DB.prepare(`SELECT m.joined_at,m.realtime_epoch FROM chat_members m JOIN users u ON u.id=m.user_id
     WHERE m.group_id=? AND m.user_id=? AND u.kind='user' AND u.disabled=0
+    AND ${currentImageMember('m')}
     AND NOT EXISTS(SELECT 1 FROM chat_bans b WHERE b.group_id=m.group_id AND b.user_id=m.user_id)`).bind(input.groupId,user.id).first<{joined_at:number;realtime_epoch:string|null}>()
   if (!member) throw new Error('你不在这个群里')
   const key = input.idempotencyKey, purpose = input.purpose ?? 'creation'
   const referenceDigests=await Promise.all((input.references??[]).map(file=>digestBytes(file.bytes)))
   const requestHash = await digest(JSON.stringify([input.prompt,input.size,purpose,input.requestedProviderId ?? null,referenceDigests,input.personaContext ?? '']))
-  const existing = await c.env.DB.prepare('SELECT id,request_hash,status,purpose FROM image_jobs WHERE requester_id=? AND group_id=? AND idempotency_key=?').bind(user.id,input.groupId,key).first<{id:string;request_hash:string;status:string;purpose:'creation'|'test'}>()
+  // 午夜后的第一单可能早于定时清理，先释放本人已过期的排队和运行位。
+  await c.env.DB.prepare(`UPDATE image_jobs SET status='expired',failure_code='expired',finished_at=unixepoch(),lease_token=NULL,lease_until=NULL
+    WHERE requester_id=? AND status IN ('queued','running') AND NOT ${currentImageDay('image_jobs')}`).bind(user.id).run()
+  const replayJob = () => c.env.DB.prepare(`SELECT id,request_hash,status,purpose FROM image_jobs
+    WHERE requester_id=? AND group_id=? AND idempotency_key=? AND ${currentImageDay('image_jobs')}`)
+    .bind(user.id,input.groupId,key).first<{id:string;request_hash:string;status:string;purpose:'creation'|'test'}>()
+  const existing = await replayJob()
   if (existing) {
     if (existing.request_hash !== requestHash) throw new Error('幂等键已用于不同请求')
     return { id: existing.id, status: existing.status, purpose: existing.purpose }
@@ -66,10 +74,15 @@ export async function createImageJob(c: C, input: { groupId: number; prompt: str
   const id=crypto.randomUUID(),timestamp=now()
   const referencesReady=input.references?.length ? 0 : 1
   try {
-    await c.env.DB.prepare(`INSERT INTO image_jobs(id,group_id,requester_id,requester_joined_at,requester_epoch,idempotency_key,request_hash,prompt,persona_context,size,purpose,requested_provider_id,space_version,policy_snapshot,status,created_at,expires_at,references_ready)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,'queued',?,?,?)`).bind(id,input.groupId,user.id,member.joined_at,member.realtime_epoch,key,requestHash,input.prompt,input.personaContext ?? '',input.size,purpose,input.requestedProviderId ?? null,space.version,space.policy,timestamp,timestamp+600,referencesReady).run()
+    const queued=await c.env.DB.prepare(`INSERT INTO image_jobs(id,group_id,requester_id,requester_joined_at,requester_epoch,idempotency_key,request_hash,prompt,persona_context,size,purpose,requested_provider_id,space_version,policy_snapshot,status,created_at,expires_at,references_ready)
+      SELECT ?,m.group_id,m.user_id,m.joined_at,m.realtime_epoch,?,?,?,?,?,?,?,?,?,'queued',?,?,?
+      FROM chat_members m WHERE m.group_id=? AND m.user_id=? AND m.joined_at=? AND m.realtime_epoch IS ?
+        AND ${currentImageMember('m')}`)
+      .bind(id,key,requestHash,input.prompt,input.personaContext ?? '',input.size,purpose,input.requestedProviderId ?? null,
+        space.version,space.policy,timestamp,timestamp+600,referencesReady,input.groupId,user.id,member.joined_at,member.realtime_epoch).run()
+    if (!changeCount(queued)) throw new Error('群成员信息已变化，请重新入群')
   } catch (error) {
-    const replay = await c.env.DB.prepare('SELECT id,request_hash,status,purpose FROM image_jobs WHERE requester_id=? AND group_id=? AND idempotency_key=?').bind(user.id,input.groupId,key).first<{id:string;request_hash:string;status:string;purpose:'creation'|'test'}>()
+    const replay = await replayJob()
     if (replay) {
       if (replay.request_hash !== requestHash) throw new Error('幂等键已用于不同请求')
       return { id: replay.id, status: replay.status }
@@ -99,14 +112,20 @@ export async function createImageJob(c: C, input: { groupId: number; prompt: str
 export async function getMyImageJob(c: C, id: string) {
   const user = c.get('user')
   if (!user) throw new Error('请先登录')
-  return c.env.DB.prepare('SELECT id,group_id,status,size,purpose,failure_code,created_at,finished_at FROM image_jobs WHERE id=? AND requester_id=?').bind(id,user.id).first()
+  return c.env.DB.prepare(`SELECT id,group_id,status,size,purpose,failure_code,created_at,finished_at FROM image_jobs
+    WHERE id=? AND requester_id=? AND ${currentImageDay('image_jobs')}`).bind(id,user.id).first()
 }
 
 export async function createProviderTestJob(c:C, providerId:string, input:{prompt:string;size:string;idempotencyKey:string}) {
   const user=c.get('user')
   if(!user)throw new Error('请先登录')
   const group=await c.env.DB.prepare(`SELECT g.group_id FROM image_provider_groups g JOIN image_providers p ON p.id=g.provider_id
+    JOIN image_spaces s ON s.group_id=g.group_id AND s.enabled=1
+    JOIN chat_members m ON m.group_id=g.group_id AND m.user_id=p.owner_id
+      AND m.joined_at=g.member_joined_at AND m.realtime_epoch IS g.member_epoch
     WHERE p.id=? AND p.owner_id=? AND p.paused=0 AND p.deleted_at IS NULL
+      AND ${currentImageMember('m')}
+      AND NOT EXISTS(SELECT 1 FROM chat_bans b WHERE b.group_id=m.group_id AND b.user_id=m.user_id)
       AND g.revoked_at IS NULL AND g.disabled_at IS NULL ORDER BY g.group_id LIMIT 1`).bind(providerId,user.id).first<{group_id:number}>()
   if(!group)throw new Error('需先启用并共享该服务，才能测试')
   return createImageJob(c,{groupId:group.group_id,prompt:input.prompt,size:input.size,idempotencyKey:input.idempotencyKey,purpose:'test',requestedProviderId:providerId})
@@ -119,6 +138,7 @@ const providerEligible = `p.deleted_at IS NULL AND p.paused=0
     AND NOT EXISTS(SELECT 1 FROM image_jobs x WHERE x.provider_id=p.id AND x.status='running')))
   AND EXISTS(SELECT 1 FROM chat_members m JOIN users u ON u.id=m.user_id
     WHERE m.group_id=g.group_id AND m.user_id=p.owner_id AND u.kind='user' AND u.disabled=0
+      AND ${currentImageMember('m')}
       AND m.joined_at=g.member_joined_at AND m.realtime_epoch IS g.member_epoch
       AND NOT EXISTS(SELECT 1 FROM chat_bans b WHERE b.group_id=m.group_id AND b.user_id=m.user_id))
   AND (SELECT COUNT(*) FROM image_jobs x WHERE x.provider_id=p.id AND (x.status='running' OR x.holds_provider_slot=1)) < p.max_concurrency`
@@ -128,6 +148,7 @@ async function nextJob(db: D1Database, at: number, userLimit: number, callbacksR
     FROM image_jobs j JOIN image_provider_groups g ON g.group_id=j.group_id
     JOIN image_providers p ON p.id=g.provider_id
     WHERE (p.kind='direct' OR (? AND ${imageBotAvailable})) AND j.status='queued' AND j.references_ready=1 AND j.expires_at>? AND j.provider_id IS NOT p.id
+      AND ${currentImageDay('j')}
       AND (j.requested_provider_id IS NULL OR j.requested_provider_id=p.id)
       AND (p.kind='direct' AND (NOT EXISTS(SELECT 1 FROM image_job_references r WHERE r.job_id=j.id) OR p.supports_image_edits=1)
         OR p.kind='bot' AND NOT EXISTS(SELECT 1 FROM image_job_references r WHERE r.job_id=j.id))
@@ -149,6 +170,7 @@ export async function claimImageJob(db: D1Database, job: Job, p: Provider, at: n
       grant_version=(SELECT version FROM image_provider_groups WHERE provider_id=? AND group_id=image_jobs.group_id),
       lease_token=?,lease_until=?,event_id=?,holds_provider_slot=0
     WHERE id=? AND status='queued' AND references_ready=1 AND expires_at>? AND provider_id IS NOT ?
+    AND ${currentImageDay('image_jobs')}
     AND (requested_provider_id IS NULL OR requested_provider_id=?)
     AND (${p.kind==='bot'
       ? 'NOT EXISTS(SELECT 1 FROM image_job_references r WHERE r.job_id=image_jobs.id)'
@@ -177,6 +199,7 @@ async function markDispatched(c:C,job:Job,p:Provider,token:string,receiver:Image
   const current=await c.env.DB.prepare(`SELECT 1 FROM image_jobs j JOIN image_spaces s ON s.group_id=j.group_id AND s.enabled=1 AND s.version=?
     JOIN chat_members m ON m.group_id=j.group_id AND m.user_id=j.requester_id AND m.joined_at=j.requester_joined_at AND m.realtime_epoch IS j.requester_epoch
     WHERE j.id=? AND j.status='running' AND j.lease_token=? AND j.lease_until>? AND j.sent_at IS NULL
+    AND ${currentImageDay('j')}
     AND NOT EXISTS(SELECT 1 FROM chat_bans b WHERE b.group_id=j.group_id AND b.user_id=j.requester_id)`).bind((await c.env.DB.prepare('SELECT space_version FROM image_jobs WHERE id=?').bind(job.id).first<{space_version:number}>())?.space_version,job.id,token,now()).first()
   if(!current)return false
   const day = dayInShanghai(now())
@@ -184,10 +207,12 @@ async function markDispatched(c:C,job:Job,p:Provider,token:string,receiver:Image
   const timestamp=now()
   const results=await c.env.DB.batch([
     c.env.DB.prepare(`UPDATE image_jobs SET sent_at=? WHERE id=? AND status='running' AND lease_token=? AND lease_until>? AND sent_at IS NULL
+      AND ${currentImageDay('image_jobs')}
       AND EXISTS(SELECT 1 FROM image_spaces s WHERE s.group_id=image_jobs.group_id AND s.enabled=1 AND s.version=image_jobs.space_version)
       AND EXISTS(SELECT 1 FROM chat_members m JOIN users u ON u.id=m.user_id WHERE m.group_id=image_jobs.group_id AND m.user_id=image_jobs.requester_id AND m.joined_at=image_jobs.requester_joined_at AND m.realtime_epoch IS image_jobs.requester_epoch AND u.kind='user' AND u.disabled=0 AND u.silenced=0 AND NOT EXISTS(SELECT 1 FROM chat_bans b WHERE b.group_id=m.group_id AND b.user_id=m.user_id))
       AND EXISTS(SELECT 1 FROM image_provider_groups g JOIN image_providers p ON p.id=g.provider_id JOIN chat_members m ON m.group_id=g.group_id AND m.user_id=p.owner_id
         WHERE g.provider_id=image_jobs.provider_id AND g.group_id=image_jobs.group_id AND g.version=image_jobs.grant_version AND g.revoked_at IS NULL AND g.disabled_at IS NULL
+          AND ${currentImageMember('m')}
           AND m.joined_at=g.member_joined_at AND m.realtime_epoch IS g.member_epoch AND p.version=image_jobs.provider_version AND p.paused=0 AND p.deleted_at IS NULL
           AND (p.cooldown_until IS NULL OR (p.cooldown_until<=? AND p.probe_token IS NOT NULL)) AND p.probe_token IS ?
           AND ((p.kind='direct' AND ? IS NULL) OR (p.kind='bot' AND EXISTS(
@@ -229,10 +254,12 @@ async function sendBotClaim(c:C, job:Job, p:Provider, token:string, started:()=>
 type BotReply = { installationId:string; tokenHash:string; eventId:string }
 // 在接收、心跳和最终写入时验证同一安装、当前凭证、签名事件和群授权。
 const botReplyGuard = ` AND event_id=? AND sent_at IS NOT NULL
+  AND ${currentImageDay('image_jobs')}
   AND EXISTS(SELECT 1 FROM image_providers p JOIN image_provider_groups g ON g.provider_id=p.id AND g.group_id=image_jobs.group_id
     JOIN chat_bot_installations i ON ${imageBotIsBound}
     JOIN chat_members m ON m.group_id=g.group_id AND m.user_id=p.owner_id AND m.joined_at=g.member_joined_at AND m.realtime_epoch IS g.member_epoch
     WHERE p.id=image_jobs.provider_id AND p.kind='bot' AND p.deleted_at IS NULL AND g.version=image_jobs.grant_version
+      AND ${currentImageMember('m')}
       AND g.revoked_at IS NULL AND g.disabled_at IS NULL AND i.id=? AND i.token_hash=?)
   AND EXISTS(SELECT 1 FROM image_spaces s WHERE s.group_id=image_jobs.group_id AND s.enabled=1 AND s.version=image_jobs.space_version)`
 const botReplyArgs = (reply?:BotReply) => reply ? [reply.eventId,reply.installationId,reply.tokenHash] : []
@@ -244,7 +271,7 @@ async function finish(c: C, job: Job, p: Provider, token: string, result: ImageD
     if (await receiveImageResult(c, job.id, token, result, reply)) return
   }
   const at = now()
-  const live = `id=? AND status='running' AND lease_token=? AND lease_until>?` + (reply ? botReplyGuard : '')
+  const live = `id=? AND status='running' AND lease_token=? AND lease_until>? AND ${currentImageDay('image_jobs')}` + (reply ? botReplyGuard : '')
   const args = [job.id,token,at,...botReplyArgs(reply)]
   const batch: D1PreparedStatement[] = []
   const unsent = result.status === 'not_sent'
@@ -304,19 +331,23 @@ async function receiveImageResult(c:C,jobId:string,token:string,result:Extract<I
   const work = crypto.randomUUID(), key = `d/image-space/${crypto.randomUUID()}`
   const thumb = `d/image-space/${crypto.randomUUID()}`
   const guard = `id=? AND status='running' AND lease_token=? AND lease_until>? AND sent_at IS NOT NULL AND purpose='creation'
+    AND ${currentImageDay('image_jobs')}
     AND EXISTS(SELECT 1 FROM image_spaces s WHERE s.group_id=image_jobs.group_id AND s.enabled=1
       AND s.version=image_jobs.space_version AND s.policy=image_jobs.policy_snapshot)
     AND EXISTS(SELECT 1 FROM image_providers p JOIN image_provider_groups g ON p.id=g.provider_id
       JOIN chat_members m ON m.user_id=p.owner_id AND m.group_id=g.group_id JOIN users u ON u.id=m.user_id
       WHERE p.id=image_jobs.provider_id AND p.deleted_at IS NULL AND g.group_id=image_jobs.group_id
+        AND ${currentImageMember('m')}
         AND g.version=image_jobs.grant_version AND g.revoked_at IS NULL AND g.disabled_at IS NULL
         AND m.joined_at=g.member_joined_at AND m.realtime_epoch IS g.member_epoch AND u.disabled=0 AND u.kind='user'
         AND NOT EXISTS(SELECT 1 FROM chat_bans b WHERE b.group_id=m.group_id AND b.user_id=m.user_id))
     AND EXISTS(SELECT 1 FROM chat_members m JOIN users u ON u.id=m.user_id WHERE m.group_id=image_jobs.group_id
       AND m.user_id=image_jobs.requester_id AND m.joined_at=image_jobs.requester_joined_at AND m.realtime_epoch IS image_jobs.requester_epoch
       AND u.disabled=0 AND u.kind='user' AND NOT EXISTS(SELECT 1 FROM chat_bans b WHERE b.group_id=m.group_id AND b.user_id=m.user_id))` + (reply ? botReplyGuard : '')
-  const current = await db.prepare(`SELECT provider_id,provider_version FROM image_jobs WHERE ${guard}`)
-    .bind(jobId,token,now(),...botReplyArgs(reply)).first<{provider_id:string;provider_version:number}>()
+  const current = await db.prepare(`SELECT provider_id,provider_version,
+    EXISTS(SELECT 1 FROM chat_group_policy d WHERE d.group_id=image_jobs.group_id AND d.kind='abyss') AS abyss
+    FROM image_jobs WHERE ${guard}`)
+    .bind(jobId,token,now(),...botReplyArgs(reply)).first<{provider_id:string;provider_version:number;abyss:number}>()
   if (!current || !await imageSpaceSetupIsComplete(db)) return false
   try {
     const small = await imageThumbnail(result.bytes)
@@ -338,7 +369,12 @@ async function receiveImageResult(c:C,jobId:string,token:string,result:Extract<I
     // 写入回执丢失时先核实，绝不删除可能已经发布的对象。
     if (await db.prepare('SELECT 1 FROM image_jobs WHERE image_key=? AND work_id=?').bind(key,work).first()) return true
   }
-  await Promise.all([bucket.delete(key),bucket.delete(thumb)]).catch(() => console.warn('image_space_cleanup_pending'))
+  await Promise.all([key,thumb].map(async objectKey=>{
+    try { await bucket.delete(objectKey) } catch {
+      if (current.abyss) await db.prepare('INSERT OR IGNORE INTO image_abyss_cleanup(object_key) VALUES(?)').bind(objectKey).run()
+      else console.warn('image_space_cleanup_pending')
+    }
+  }))
   return false
 }
 
@@ -348,7 +384,8 @@ export async function dispatchImageJobs(c:C, limit=BATCH_SIZE) {
   const at=now()
   await c.env.DB.prepare(`UPDATE image_jobs SET status='cancelled',failure_code='cancelled',finished_at=?
     WHERE status='queued' AND (
-      NOT EXISTS(SELECT 1 FROM image_spaces s WHERE s.group_id=image_jobs.group_id AND s.enabled=1 AND s.version=image_jobs.space_version)
+      NOT ${currentImageDay('image_jobs')}
+      OR NOT EXISTS(SELECT 1 FROM image_spaces s WHERE s.group_id=image_jobs.group_id AND s.enabled=1 AND s.version=image_jobs.space_version)
       OR NOT EXISTS(SELECT 1 FROM chat_members m JOIN users u ON u.id=m.user_id
         WHERE m.group_id=image_jobs.group_id AND m.user_id=image_jobs.requester_id
           AND m.joined_at=image_jobs.requester_joined_at AND m.realtime_epoch IS image_jobs.requester_epoch
@@ -411,6 +448,8 @@ export async function dispatchImageJobs(c:C, limit=BATCH_SIZE) {
 }
 
 export async function runImageSpaceCron(env:C['env']) {
+  // 即使所有群都暂停生图或存储暂不可用，也要照常清理已过期的地狱数据。
+  if (env.DB) await cleanupAbyssImageSpace(env)
   const context={env,req:{url:'',method:'GET',header:()=>null},get:()=>undefined} as unknown as C
   return dispatchImageJobs(context,BATCH_SIZE)
 }

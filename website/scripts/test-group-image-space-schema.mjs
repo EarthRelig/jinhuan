@@ -10,6 +10,7 @@ import { checkImageSpaceReadiness } from '../src/services/image-space-readiness.
 import { applyChatRealtimeTestMigrations, initializeChatRealtimeTestDb } from './chat-realtime-test-db.mjs'
 
 const migrationName = '0277_group_image_space.sql'
+const groupMigrationName = '0278_image_spaces_per_group.sql'
 const migration = readFileSync(new URL(`../migrations/${migrationName}`, import.meta.url), 'utf8')
 const number = Number(migrationName.slice(0, 4))
 
@@ -26,6 +27,8 @@ const upgrade = db => {
   try {
     db.exec(migration)
     db.prepare('INSERT INTO d1_migrations(name) VALUES (?)').run(migrationName)
+    db.exec(readFileSync(new URL(`../migrations/${groupMigrationName}`, import.meta.url), 'utf8'))
+    db.prepare('INSERT INTO d1_migrations(name) VALUES (?)').run(groupMigrationName)
     db.exec('COMMIT')
   } catch (error) { db.exec('ROLLBACK'); throw error }
 }
@@ -152,6 +155,9 @@ test('V2：快照与本地旧库升级的结构一致，无预开通数据，已
   // 按迁移工具的行为：未登记就执行并登记，已登记就跳过；之后的迁移继续补齐。
   assert.deepEqual(applyChatRealtimeTestMigrations(db, number), [migrationName])
   assert.deepEqual(applyChatRealtimeTestMigrations(db, number), [])
+  assert.deepEqual(await checkImageSpaceReadiness({ DB: upgraded, BUCKET: fakeBucket() }), {ready:false, reason:'schema_incomplete'})
+  assert.deepEqual(applyChatRealtimeTestMigrations(db, number+1), [groupMigrationName])
+  assert.deepEqual(applyChatRealtimeTestMigrations(db, number+1), [])
   applyChatRealtimeTestMigrations(db)
   assert.equal(recorded(migrationName), true)
   const upgradedObjects = db.prepare(objects).all()
@@ -161,7 +167,7 @@ test('V2：快照与本地旧库升级的结构一致，无预开通数据，已
   assert.deepEqual(oldRows(), before)
   for (const DB of [fresh, upgraded]) {
     const tables = DB.sqlite.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name GLOB 'image_*' ORDER BY name").all()
-    assert.deepEqual(tables.map(row => row.name), ['image_job_attempts', 'image_job_references', 'image_jobs', 'image_member_personas', 'image_provider_groups', 'image_providers', 'image_spaces', 'image_work_reactions'])
+    assert.deepEqual(tables.map(row => row.name), ['image_abyss_cleanup', 'image_job_attempts', 'image_job_references', 'image_jobs', 'image_member_personas', 'image_provider_groups', 'image_providers', 'image_spaces', 'image_work_reactions'])
     for (const { name } of tables) assert.equal(DB.sqlite.prepare(`SELECT count(*) AS n FROM ${name}`).get().n, 0)
     assert.deepEqual(DB.sqlite.prepare('PRAGMA foreign_key_check').all(), [])
     assert.deepEqual(await checkImageSpaceReadiness({ DB, BUCKET: fakeBucket() }), { ready: true })
@@ -180,13 +186,14 @@ test('关键约束：按策略绑定、逐群授权、跨群运行位唯一、�
   `)
   const unique = /UNIQUE constraint failed/
   assert.equal(db.prepare('SELECT enabled FROM image_spaces WHERE group_id=101').get().enabled, 0)
-  assert.throws(() => db.exec("INSERT INTO image_spaces VALUES (103,'members_only',0,1,601,1,1)"), unique)
+  db.exec("INSERT INTO image_spaces VALUES (103,'members_only',0,1,601,1,1)")
+  assert.throws(() => db.exec("INSERT INTO image_spaces VALUES (103,'public_media',0,1,601,1,1)"), unique)
   assert.throws(() => db.exec(`INSERT INTO image_providers(id,owner_id,kind,sizes,created_at,updated_at,bot_installation_id)
     VALUES ('bot-2',601,'bot','[]',1,1,'install-1')`), unique)
   const grant = db.prepare("INSERT INTO image_provider_groups(provider_id,group_id,consented_at,member_joined_at) VALUES ('direct-1',?,2,1)")
   grant.run(101)
   assert.throws(() => grant.run(101), unique)
-  assert.throws(() => grant.run(103), /FOREIGN KEY constraint failed/)
+  assert.throws(() => grant.run(104), /FOREIGN KEY constraint failed/)
   grant.run(102)
   db.exec("UPDATE image_provider_groups SET disabled_by=602,disabled_at=2 WHERE group_id=101; UPDATE image_provider_groups SET consented_at=3,revoked_at=NULL WHERE provider_id='direct-1'")
   assert.deepEqual(db.prepare('SELECT disabled_at FROM image_provider_groups ORDER BY group_id').all().map(row => row.disabled_at), [2, null])

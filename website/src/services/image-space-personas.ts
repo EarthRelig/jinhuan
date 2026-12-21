@@ -4,6 +4,7 @@ import { now } from '../lib/time.ts'
 import { sanitizeDirectImage, type DirectImageMime } from './image-space-image.ts'
 import type { CleanImageReference } from './image-space-references.ts'
 import { isAnonGroup } from './anon-identity.ts'
+import { cleanupAbyssImageSpace, currentImageMember } from './image-space-daily.ts'
 import { fetchWebLinkCover } from './web-link-preview.ts'
 
 // 群成员人物画像。每群每人一条，只有本人能编辑，群友生图时都用这一份；本人没填时用默认画像（昵称 + 头像）。
@@ -31,6 +32,10 @@ export type PublicPersona = {
 const activeMember = `JOIN chat_members m ON m.group_id=pe.group_id AND m.user_id=pe.user_id
   JOIN users u ON u.id=pe.user_id AND u.disabled=0 AND u.kind='user'`
 const notBanned = `NOT EXISTS(SELECT 1 FROM chat_bans b WHERE b.group_id=pe.group_id AND b.user_id=pe.user_id)`
+// 每日群按 UTC+8 换日。后台清理还没执行时，昨天的成员和画像同样不可见。
+const currentMember = currentImageMember('m')
+const currentPersona = `NOT EXISTS(SELECT 1 FROM chat_group_policy gp
+  WHERE gp.group_id=pe.group_id AND gp.kind='abyss' AND (pe.updated_at+28800)/86400<>(unixepoch()+28800)/86400)`
 const columns = `pe.user_id,u.username,COALESCE(u.nick,u.name,u.username) AS display,u.avatar,pe.aliases,pe.look,pe.memory,
   pe.reference_key,pe.reference_mime,pe.updated_at`
 
@@ -59,22 +64,26 @@ export function publicPersona(row: PersonaRow, viewer?: number): PublicPersona {
 }
 
 export async function personaReference(db: D1Database, groupId: number, userId: number) {
+  if (isAnonGroup(groupId)) return null
   return db.prepare(`SELECT pe.reference_key,pe.reference_mime FROM image_member_personas pe ${activeMember}
-    WHERE pe.group_id=? AND pe.user_id=? AND ${notBanned}`)
+    WHERE pe.group_id=? AND pe.user_id=? AND ${notBanned} AND ${currentMember} AND ${currentPersona}`)
     .bind(groupId,userId).first<{reference_key: string | null; reference_mime: string | null}>()
 }
 
 export async function listPersonas(db: D1Database, groupId: number, { defaults = true }: { defaults?: boolean } = {}) {
+  // 提交时也会直接调用这里。即使有人曾经编辑过画像，匿名群也不得传出真实头像、昵称和用户 ID。
+  if (isAnonGroup(groupId)) return []
   const { results } = await db.prepare(`SELECT ${columns},0 AS is_default FROM image_member_personas pe ${activeMember}
-    WHERE pe.group_id=? AND ${notBanned} ORDER BY pe.updated_at DESC,pe.user_id`).bind(groupId).all<PersonaRow>()
+    WHERE pe.group_id=? AND ${notBanned} AND ${currentMember} AND ${currentPersona}
+    ORDER BY pe.updated_at DESC,pe.user_id`).bind(groupId).all<PersonaRow>()
   const edited = results ?? []
-  if (!defaults || isAnonGroup(groupId)) return edited
+  if (!defaults) return edited
   // 默认画像：本群其他有效成员，只带昵称和头像，长相与记忆留空。
   const { results: rest } = await db.prepare(`SELECT u.id AS user_id,u.username,COALESCE(u.nick,u.name,u.username) AS display,u.avatar,
       '[]' AS aliases,'' AS look,'' AS memory,NULL AS reference_key,NULL AS reference_mime,0 AS updated_at,1 AS is_default
     FROM chat_members m JOIN users u ON u.id=m.user_id AND u.disabled=0 AND u.kind='user'
-    WHERE m.group_id=?1 AND NOT EXISTS(SELECT 1 FROM chat_bans b WHERE b.group_id=m.group_id AND b.user_id=m.user_id)
-      AND NOT EXISTS(SELECT 1 FROM image_member_personas pe WHERE pe.group_id=m.group_id AND pe.user_id=m.user_id)
+    WHERE m.group_id=?1 AND ${currentMember} AND NOT EXISTS(SELECT 1 FROM chat_bans b WHERE b.group_id=m.group_id AND b.user_id=m.user_id)
+      AND NOT EXISTS(SELECT 1 FROM image_member_personas pe WHERE pe.group_id=m.group_id AND pe.user_id=m.user_id AND ${currentPersona})
     ORDER BY u.id LIMIT 2000`).bind(groupId).all<PersonaRow>()
   return [...edited, ...(rest ?? [])]
 }
@@ -105,9 +114,11 @@ function cleanText(value: unknown, max: number, label: string) {
 export async function savePersona(c: C, groupId: number, userId: number, body: Record<string, unknown>) {
   const db = c.env.DB
   if (Object.keys(body).some(key => !['aliases', 'look', 'memory'].includes(key))) fail(400, '画像字段无效')
-  const member = await db.prepare(`SELECT COALESCE(u.nick,u.name,u.username) AS display FROM chat_members m JOIN users u ON u.id=m.user_id
-    WHERE m.group_id=? AND m.user_id=? AND u.disabled=0 AND u.kind='user'
-      AND NOT EXISTS(SELECT 1 FROM chat_bans b WHERE b.group_id=m.group_id AND b.user_id=m.user_id)`).bind(groupId, userId).first<{ display: string }>()
+  const member = await db.prepare(`SELECT EXISTS(SELECT 1 FROM image_member_personas pe
+      WHERE pe.group_id=m.group_id AND pe.user_id=m.user_id AND NOT (${currentPersona})) AS expired
+    FROM chat_members m JOIN users u ON u.id=m.user_id
+    WHERE m.group_id=? AND m.user_id=? AND u.disabled=0 AND u.kind='user' AND ${currentMember}
+      AND NOT EXISTS(SELECT 1 FROM chat_bans b WHERE b.group_id=m.group_id AND b.user_id=m.user_id)`).bind(groupId, userId).first<{ expired: number }>()
   if (!member) return fail(404, '你不是本群当前成员')
   const aliases = cleanAliases(body.aliases), look = cleanText(body.look, 500, '长相'), memory = cleanText(body.memory, 1000, '记忆')
   if (aliases) {
@@ -118,22 +129,24 @@ export async function savePersona(c: C, groupId: number, userId: number, body: R
     const clash = aliases.find(name => taken.has(name))
     if (clash) fail(409, `「${clash}」已是 ${taken.get(clash)} 的名字或外号`)
   }
-  const at = now()
-  await db.prepare(`INSERT INTO image_member_personas(group_id,user_id,aliases,look,memory,created_at,updated_at)
-    VALUES(?1,?2,?3,?4,?5,?6,?6)
+  // 换日后首次保存应创建全新的画像，未填写的字段和参考图都不能沿用昨日内容。
+  if (member.expired) await cleanupAbyssImageSpace(c.env)
+  const saved = await db.prepare(`INSERT INTO image_member_personas AS pe(group_id,user_id,aliases,look,memory,created_at,updated_at)
+    SELECT ?1,?2,?3,?4,?5,?6,?6 FROM chat_members m WHERE m.group_id=?1 AND m.user_id=?2 AND ${currentMember}
     ON CONFLICT(group_id,user_id) DO UPDATE SET
       aliases=CASE WHEN ?7 THEN excluded.aliases ELSE aliases END,
       look=CASE WHEN ?8 THEN excluded.look ELSE look END,
       memory=CASE WHEN ?9 THEN excluded.memory ELSE memory END,
-      updated_at=excluded.updated_at`)
-    .bind(groupId, userId, JSON.stringify(aliases ?? []), look ?? '', memory ?? '', at,
+      updated_at=excluded.updated_at WHERE ${currentPersona}`)
+    .bind(groupId, userId, JSON.stringify(aliases ?? []), look ?? '', memory ?? '', now(),
       Number(aliases !== undefined), Number(look !== undefined), Number(memory !== undefined)).run()
+  if (!saved.meta.changes) fail(409, '群成员或画像信息已更新，请刷新后重试')
 }
 
 /** 本人上传或清除专用形象图。清除后回退到头像。 */
 export async function setPersonaImage(c: C, groupId: number, userId: number, file: File | null) {
   const db = c.env.DB
-  const current = await db.prepare('SELECT reference_key FROM image_member_personas WHERE group_id=? AND user_id=?').bind(groupId, userId).first<{ reference_key: string | null }>()
+  const current = await personaReference(db,groupId,userId)
   if (!current) return fail(404, '请先保存画像')
   let key: string | null = null, mime: DirectImageMime | null = null
   if (file) {
@@ -143,8 +156,8 @@ export async function setPersonaImage(c: C, groupId: number, userId: number, fil
     key = `d/image-space/${crypto.randomUUID()}`; mime = cleaned!.mime
     if (!await c.env.BUCKET.put(key, cleaned!.bytes, { httpMetadata: { contentType: mime, cacheControl: 'private, no-store' } })) fail(503, '形象图保存失败')
   }
-  const updated = await db.prepare(`UPDATE image_member_personas SET reference_key=?,reference_mime=?,updated_at=?
-    WHERE group_id=? AND user_id=? AND reference_key IS ?`).bind(key, mime, now(), groupId, userId, current.reference_key).run()
+  const updated = await db.prepare(`UPDATE image_member_personas AS pe SET reference_key=?,reference_mime=?,updated_at=?
+    WHERE group_id=? AND user_id=? AND reference_key IS ? AND ${currentPersona}`).bind(key, mime, now(), groupId, userId, current.reference_key).run()
   if (!updated.meta.changes) {
     if (key) await c.env.BUCKET.delete(key).catch(() => {})
     return fail(409, '画像已在别处修改，请刷新后重试')
@@ -153,7 +166,7 @@ export async function setPersonaImage(c: C, groupId: number, userId: number, fil
 }
 
 export async function deletePersona(c: C, groupId: number, userId: number) {
-  const row = await c.env.DB.prepare('DELETE FROM image_member_personas WHERE group_id=? AND user_id=? RETURNING reference_key')
+  const row = await c.env.DB.prepare(`DELETE FROM image_member_personas AS pe WHERE group_id=? AND user_id=? AND ${currentPersona} RETURNING reference_key`)
     .bind(groupId, userId).first<{ reference_key: string | null }>()
   if (!row) return fail(404, '画像不存在')
   if (row.reference_key) await c.env.BUCKET.delete(row.reference_key).catch(() => console.warn('persona_image_cleanup_pending'))

@@ -13,6 +13,7 @@ import { findImageSpace, imageSpaceCapabilities, imageSpaceSetupIsComplete, vali
 import { validateImageDirectInput } from '../services/image-space-direct.ts'
 import { cleanImageReferences, IMAGE_REFERENCE_MAX_BYTES, IMAGE_REFERENCE_MAX_COUNT, type CleanImageReference } from '../services/image-space-references.ts'
 import { createImageJob, getMyImageJob, imageUserLimit } from '../services/image-space-scheduler.ts'
+import { currentImageDay } from '../services/image-space-daily.ts'
 
 export const imageSpaceRoutes = new Hono<Ctx>()
 imageSpaceRoutes.route('/', imageWorkRoutes)
@@ -67,25 +68,17 @@ imageSpaceRoutes.put('/api/admin/image-spaces/:id', async c => {
   const policy = body.policy
   const enabled = body.enabled
   if (typeof policy !== 'string' || !policies.has(policy as ImageSpacePolicy) || typeof enabled !== 'boolean') fail(400, '群策略或开关无效')
-  if (!(await validateImageSpaceGroup(c.env.DB, id))) fail(400, '群不存在或不允许开通生图空间')
+  if (!(await validateImageSpaceGroup(c.env.DB, id, policy as ImageSpacePolicy))) fail(400, '群不存在或该群仅允许群成员查看作品')
   const existing = await findImageSpace(c.env.DB, id)
-  const conflict = await c.env.DB.prepare('SELECT group_id FROM image_spaces WHERE policy=? AND group_id<>?').bind(policy, id).first<{ group_id: number }>()
-  if (conflict) fail(409, '该策略已绑定其他群')
   if (existing && existing.policy !== policy) {
     const history = await c.env.DB.prepare('SELECT 1 FROM image_jobs WHERE group_id=? AND work_id IS NOT NULL LIMIT 1').bind(id).first()
     if (history) fail(409, '已有作品的群不能更换策略')
   }
-  if (enabled) {
-    const configs = (await c.env.DB.prepare('SELECT group_id,policy FROM image_spaces WHERE group_id<>?').bind(id).all<{ group_id: number; policy: ImageSpacePolicy }>()).results ?? []
-    const proposed = [...configs.filter(row => row.policy !== policy), { group_id: id, policy: policy as ImageSpacePolicy }]
-    if (proposed.length !== 2 || proposed[0].group_id === proposed[1].group_id ||
-        new Set(proposed.map(row => row.policy)).size !== 2) fail(409, '须先按两种不同策略绑定两个有效群')
-    for (const row of proposed) if (!(await validateImageSpaceGroup(c.env.DB, row.group_id))) fail(409, '群绑定不完整或已失效')
-  }
   const timestamp = now()
   await c.env.DB.prepare(`INSERT INTO image_spaces(group_id,policy,enabled,version,updated_by,created_at,updated_at)
     VALUES(?,?,?,1,?,?,?) ON CONFLICT(group_id) DO UPDATE SET policy=excluded.policy,enabled=excluded.enabled,
-    version=image_spaces.version+1,updated_by=excluded.updated_by,updated_at=excluded.updated_at`)
+    version=image_spaces.version+1,updated_by=excluded.updated_by,updated_at=excluded.updated_at
+    WHERE image_spaces.policy<>excluded.policy OR image_spaces.enabled<>excluded.enabled`)
     .bind(id, policy, enabled ? 1 : 0, user.id, timestamp, timestamp).run()
   return c.json({ ok: true, space: await c.env.DB.prepare('SELECT group_id,policy,enabled,version,updated_by,updated_at FROM image_spaces WHERE group_id=?').bind(id).first() })
 })
@@ -106,6 +99,7 @@ imageSpaceRoutes.post('/api/chat/groups/:id/image-jobs', async c => {
   if (user.silenced) fail(403, '禁言期间无法提交生图')
   const caps = await imageSpaceCapabilities(c,user,id)
   if (!caps.can_create) fail(403, '该群暂未开放生图')
+  if (!caps.has_channel) fail(409, '本群暂无共享的生图服务，请先在「我的服务」中添加、共享并启用服务')
   await requireGroupSpeaking(c,id,user.id)
   const contentType=c.req.header('content-type')??''
   let body:Record<string,unknown>, references:CleanImageReference[]=[], referenceFiles:File[]=[]
@@ -150,7 +144,8 @@ imageSpaceRoutes.get('/api/image-jobs', async c => {
   c.header('Cache-Control', 'private, no-store')
   if (!(await checkImageSpaceReadiness(c.env)).ready) fail(503, '生图空间暂不可用')
   const { results } = await c.env.DB.prepare(`SELECT id,group_id,status,size,purpose,created_at FROM image_jobs
-    WHERE requester_id=? AND status IN ('queued','running') ORDER BY created_at,id LIMIT 3`).bind(user.id).all()
+    WHERE requester_id=? AND status IN ('queued','running') AND ${currentImageDay('image_jobs')}
+    ORDER BY created_at,id LIMIT 3`).bind(user.id).all()
   return c.json({ jobs: results, max_running: imageUserLimit(c.env) })
 })
 

@@ -19,27 +19,30 @@ export type ImageSpaceCapabilities = {
   can_read_media: boolean
   media_public: boolean
   can_manage: boolean
+  anonymous?: boolean
+  daily_reset?: boolean
+  has_channel?: boolean
 }
 
 export async function findImageSpace(db: D1Database, groupId: number) {
   return db.prepare('SELECT group_id,policy,enabled,version FROM image_spaces WHERE group_id=?').bind(groupId).first<ImageSpaceRow>()
 }
 
-/** 绑定必须以群 ID 为准；匿名群及 BOT 空间所属的站长内部群不接受绑定。 */
-export async function validateImageSpaceGroup(db: D1Database, groupId: number) {
-  // chat/1 is the site's fixed anonymous group; reject it independently of display name.
-  if (!Number.isSafeInteger(groupId) || groupId <= 0 || groupId === 1) return false
-  const group = await db.prepare('SELECT id FROM chat_groups WHERE id=?').bind(groupId).first()
-  const internal = await db.prepare('SELECT 1 FROM chat_group_policy WHERE group_id=?').bind(groupId).first()
-  return !!group && !internal
+/** 匿名群和有特殊访问策略的群仅允许成员读图。 */
+export async function validateImageSpaceGroup(db: D1Database, groupId: number, policy: ImageSpacePolicy = 'members_only') {
+  if (!Number.isSafeInteger(groupId) || groupId <= 0) return false
+  const group = await db.prepare(`SELECT g.id,p.kind FROM chat_groups g LEFT JOIN chat_group_policy p ON p.group_id=g.id
+    WHERE g.id=?`).bind(groupId).first<{id:number;kind:string|null}>()
+  return !!group && (policy==='members_only' || (policy==='public_media' && groupId!==1 && group.kind===null))
 }
 
 export async function imageSpaceSetupIsComplete(db: D1Database) {
-  const rows = (await db.prepare('SELECT group_id,policy FROM image_spaces').all<ImageSpaceRow>()).results ?? []
-  if (rows.length !== 2 || rows[0].group_id === rows[1].group_id ||
-      !rows.some(row => row.policy === 'members_only') || !rows.some(row => row.policy === 'public_media')) return false
-  for (const row of rows) if (!await validateImageSpaceGroup(db, row.group_id)) return false
-  return true
+  // 已删除或已停用的群不影响其他群。若群后来改为内部群，禁止继续按公开策略提供媒体。
+  const status=await db.prepare(`SELECT COUNT(*) AS spaces,
+    COUNT(*) FILTER (WHERE s.policy='public_media' AND (g.id=1 OR p.kind IS NOT NULL)) AS unsafe
+    FROM image_spaces s JOIN chat_groups g ON g.id=s.group_id
+    LEFT JOIN chat_group_policy p ON p.group_id=s.group_id WHERE s.enabled=1`).first<{spaces:number;unsafe:number}>()
+  return !!status && status.spaces>0 && status.unsafe===0
 }
 
 /** 管理员只能管理公开媒体空间；members_only 专属分支不继承 gadmin 权限。 */
@@ -62,7 +65,7 @@ async function readableImageWorkPolicy(c: C, work: ImageWorkReadInput): Promise<
   if (!ready.ready) return null
   const current = await findImageSpace(c.env.DB, work.groupId)
   if (!current || current.enabled !== 1 || current.policy !== work.snapshot ||
-      !(await imageSpaceSetupIsComplete(c.env.DB))) return null
+      !(await validateImageSpaceGroup(c.env.DB,work.groupId,current.policy))) return null
   return current.policy
 }
 
@@ -96,14 +99,23 @@ export async function imageSpaceCapabilities(c: C, user: User, groupId: number):
     can_read_prompt: false, can_read_media: false, media_public: false, can_manage: false,
   }
   const ready = await checkImageSpaceReadiness(c.env)
-  if (!ready.ready || !(await imageSpaceSetupIsComplete(c.env.DB))) return noAccess
+  if (!ready.ready) return noAccess
   const space = await findImageSpace(c.env.DB, groupId)
   if (!space || space.enabled !== 1) return noAccess
+  const membership=await c.env.DB.prepare(`SELECT p.kind FROM chat_members m JOIN chat_groups g ON g.id=m.group_id
+    JOIN users u ON u.id=m.user_id LEFT JOIN chat_group_policy p ON p.group_id=m.group_id
+    WHERE m.group_id=? AND m.user_id=? AND u.disabled=0 AND u.kind='user'
+      AND NOT EXISTS(SELECT 1 FROM chat_bans b WHERE b.group_id=m.group_id AND b.user_id=m.user_id)
+      AND (p.kind IS NOT 'abyss' OR (m.joined_at+28800)/86400=(unixepoch()+28800)/86400)`)
+    .bind(groupId,user.id).first<{kind:string|null}>()
+  if (!membership || (space.policy==='public_media' && (groupId===1 || membership.kind!==null))) return noAccess
   // 只看本群当前可派单的服务；结果仅用于界面提示，派单时调度器仍按尺寸逐单复核。
   const { results: active } = await c.env.DB.prepare(`SELECT p.kind,p.sizes,p.supports_image_edits FROM image_provider_groups g JOIN image_providers p ON p.id=g.provider_id
     JOIN chat_members m ON m.group_id=g.group_id AND m.user_id=p.owner_id JOIN users u ON u.id=m.user_id
     WHERE g.group_id=? AND p.paused=0 AND p.deleted_at IS NULL AND g.revoked_at IS NULL AND g.disabled_at IS NULL
       AND m.joined_at=g.member_joined_at AND m.realtime_epoch IS g.member_epoch AND u.disabled=0 AND u.kind='user'
+      AND NOT EXISTS(SELECT 1 FROM chat_group_policy p WHERE p.group_id=m.group_id AND p.kind='abyss'
+        AND (m.joined_at+28800)/86400<>(unixepoch()+28800)/86400)
       AND NOT EXISTS(SELECT 1 FROM chat_bans b WHERE b.group_id=m.group_id AND b.user_id=m.user_id)`).bind(groupId).all<{ kind: string; sizes: string; supports_image_edits: number }>()
   // 有任一服务未配置尺寸（不限）时返回 null：界面不禁用任何组合，也允许不指定尺寸。
   const sizesOf = (rows: typeof active): string[] | null => {
@@ -113,6 +125,9 @@ export async function imageSpaceCapabilities(c: C, user: User, groupId: number):
   const editors = active.filter(row => row.kind === 'direct' && row.supports_image_edits === 1)
   return {
     enabled: true,
+    anonymous: groupId===1,
+    daily_reset: membership.kind==='abyss',
+    has_channel: active.length>0,
     policy: space.policy,
     can_create: true,
     can_reference: editors.length > 0,

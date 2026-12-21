@@ -1,6 +1,7 @@
 import type { Env } from '../env'
 
 const tables = [
+  ['image_abyss_cleanup', 'object_key', ''],
   ['image_spaces', 'group_id', 'policy enabled version updated_by created_at updated_at'],
   ['image_providers', 'id', 'owner_id kind sizes max_concurrency version endpoint model credential_box bot_installation_id supports_image_edits paused deleted_at consecutive_failures cooldown_until cooldown_seconds probe_token dispatch_day dispatch_count last_dispatched_at created_at updated_at'],
   ['image_provider_groups', 'provider_id group_id', 'consented_at member_joined_at member_epoch version revoked_at disabled_at disabled_by label priority managed_by managed_at'],
@@ -13,7 +14,8 @@ const tables = [
 
 // 核对定义而非只看名字，避免同名普通索引或错误的部分索引放行派发。
 const indexes = [
-  'CREATE UNIQUE INDEX image_spaces_policy ON image_spaces(policy)',
+  'CREATE INDEX image_spaces_policy ON image_spaces(policy,enabled)',
+  'CREATE INDEX image_jobs_group_created ON image_jobs(group_id,created_at)',
   'CREATE UNIQUE INDEX image_providers_bot_installation ON image_providers(bot_installation_id) WHERE bot_installation_id IS NOT NULL',
   'CREATE INDEX image_providers_owner ON image_providers(owner_id,id)',
   'CREATE INDEX image_provider_groups_group ON image_provider_groups(group_id,provider_id) WHERE revoked_at IS NULL AND disabled_at IS NULL',
@@ -55,7 +57,7 @@ function hasRequiredSchema(rows: SchemaRow[]): boolean {
     if (!names.has(name)) return false
     const columns = rows.filter(row => row.type === 'column' && row.tbl_name === name)
     const primaryKey = columns.filter(row => row.pk > 0).sort((a, b) => a.pk - b.pk).map(row => row.name).join(' ')
-    return primaryKey === keySpec && columnSpec.split(' ').every(column => columns.some(row => row.name === column))
+    return primaryKey === keySpec && columnSpec.split(' ').filter(Boolean).every(column => columns.some(row => row.name === column))
   })
 }
 

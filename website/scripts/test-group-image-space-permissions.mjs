@@ -23,16 +23,18 @@ function fixture(t) {
   return { DB, BUCKET, user, context }
 }
 
-test('空间绑定仅接受有效实际群 ID，策略各一且两个群均就绪后才启用', async t => {
+test('按有效群 ID 独立开通，特殊群只允许成员查看，同一策略可用于多个群', async t => {
   const { DB } = fixture(t), db = DB.sqlite
   assert.equal(await validateImageSpaceGroup(DB, 101), true)
   assert.equal(await validateImageSpaceGroup(DB, 999), false)
-  assert.equal(await validateImageSpaceGroup(DB, 103), false)
+  assert.equal(await validateImageSpaceGroup(DB, 103), true)
+  assert.equal(await validateImageSpaceGroup(DB, 103, 'public_media'), false)
   db.exec(`INSERT INTO image_spaces(group_id,policy,updated_by,created_at,updated_at) VALUES
     (101,'members_only',601,1,1),(102,'public_media',601,1,1)`)
   const rows = db.prepare('SELECT group_id,policy,enabled FROM image_spaces ORDER BY group_id').all()
   assert.deepEqual(rows.map(row => row.enabled), [0, 0])
-  assert.throws(() => db.exec("INSERT INTO image_spaces(group_id,policy,updated_by,created_at,updated_at) VALUES (103,'members_only',601,1,1)"), /UNIQUE constraint failed/)
+  db.exec("INSERT INTO image_spaces(group_id,policy,updated_by,created_at,updated_at) VALUES (103,'members_only',601,1,1)")
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM image_spaces WHERE policy='members_only'").get().n,2)
 })
 
 test('成员能力遵循启用状态；作品详情不能因管理身份或策略重配扩权', async t => {
@@ -42,6 +44,7 @@ test('成员能力遵循启用状态；作品详情不能因管理身份或策�
   const c = context(604)
   assert.deepEqual(await imageSpaceCapabilities(c, user(604), 101), {
     enabled: true, policy: 'members_only', can_create: true, can_reference: false, sizes: [], reference_sizes: [], can_read_details: true,
+    anonymous: false, daily_reset: false, has_channel: false,
     can_read_prompt: true, can_read_media: true, media_public: false, can_manage: false,
   })
   const work = { groupId: 101, snapshot: 'members_only', publishedAt: 11 }

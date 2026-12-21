@@ -1,5 +1,6 @@
 import type { C } from '../types.ts'
 import { fail } from '../lib/http.ts'
+import { hmacHex } from '../lib/crypto.ts'
 import { now } from '../lib/time.ts'
 import { seal, unseal } from '../ldc/core.ts'
 import { botCallbackUrl } from './chat-bots.ts'
@@ -7,6 +8,8 @@ import { imageBotAvailable, imageBotIsActive, imageBotTransportReady } from './i
 import { directImageDecoderAvailable } from './image-space-image.ts'
 import { needUser } from './auth.ts'
 import { assertCurrentAccess } from './chat-access.ts'
+import { isAnonGroup } from './anon-identity.ts'
+import { currentImageMember } from './image-space-daily.ts'
 import { checkImageSpaceReadiness } from './image-space-readiness.ts'
 import { canManageImageSpace, findImageSpace, imageSpaceSetupIsComplete } from './image-space.ts'
 import { generateDirectImage, normalizeImageEndpoint, validateImageDirectInput, type ImageDirectResult } from './image-space-direct.ts'
@@ -251,6 +254,7 @@ export async function setImageProviderSharing(c: C, id: string, groupId: number,
     JOIN chat_members m ON m.group_id=s.group_id AND m.user_id=p.owner_id
     JOIN users u ON u.id=p.owner_id AND u.kind='user' AND u.disabled=0
     WHERE p.id=?1 AND p.owner_id=?4 AND p.deleted_at IS NULL
+      AND ${currentImageMember('m')}
       AND (p.kind='direct' OR EXISTS(SELECT 1 FROM chat_bot_installations i WHERE i.id=p.bot_installation_id
         AND i.group_id=s.group_id AND i.created_by=p.owner_id AND ${imageBotIsActive}))
       AND NOT EXISTS(SELECT 1 FROM chat_bans b WHERE b.group_id=m.group_id AND b.user_id=m.user_id)
@@ -304,8 +308,27 @@ export const IMAGE_ATTEMPT_REASONS: Record<string, string> = {
 }
 async function managedSpace(c: C, groupId: number) {
   const user = needUser(c), space = await findImageSpace(c.env.DB, groupId)
-  if (!space || !await canManageImageSpace(c, user, groupId, space.policy)) fail(403, '无权管理该群生图服务')
-  return user
+  if (!space?.enabled || !await canManageImageSpace(c, user, groupId, space.policy)) fail(403, '无权管理该群生图服务')
+  const policy = await c.env.DB.prepare('SELECT kind FROM chat_group_policy WHERE group_id=?').bind(groupId).first<{ kind: string }>()
+  const anonymous = isAnonGroup(groupId)
+  // 特殊群的管理员也必须在群。地狱过零点即失效，不依赖定时清场。
+  if (anonymous || policy) await assertCurrentAccess(c, user.id, groupId)
+  const dayStart = policy?.kind === 'abyss' ? Math.floor((now() + 28800) / 86400) * 86400 - 28800 : 0
+  return { user, anonymous, dayStart }
+}
+
+// 同一渠道可以共享给多个群。匿名群只给管理面板本群代号，不外发可与别群对照的渠道 ID。
+async function channelAlias(c: C, groupId: number, id: string) {
+  const secret = c.env.CHAT_BOT_WEBHOOK_KEY || c.env.LDC_ENCRYPTION_KEY
+  if (!secret) return fail(503, '匿名渠道配置未就绪')
+  const token = await hmacHex(secret, `image-channel-v1:${groupId}:${id}`)
+  return `${token.slice(0,8)}-${token.slice(8,12)}-${token.slice(12,16)}-${token.slice(16,20)}-${token.slice(20,32)}`
+}
+async function channelByAlias(c: C, groupId: number, alias: string) {
+  const { results } = await c.env.DB.prepare('SELECT provider_id FROM image_provider_groups WHERE group_id=?')
+    .bind(groupId).all<{ provider_id: string }>()
+  for (const { provider_id } of results) if (await channelAlias(c, groupId, provider_id) === alias) return provider_id
+  return fail(404, '渠道不存在')
 }
 type ChannelRow = {
   id: string; kind: string; model: string | null; paused: number; deleted_at: number | null; cooldown_until: number | null; max_concurrency: number
@@ -317,42 +340,51 @@ export const imageChannelName = (row: { label: string | null; owner_name: string
   row.label ?? `${row.owner_name} 的${row.kind === 'bot' ? `机器人${row.bot_name ? ' ' + row.bot_name : ''}` : row.model ? ' ' + row.model : ' API'}`
 
 export async function listGroupImageChannels(c: C, groupId: number) {
-  await managedSpace(c, groupId)
-  const since = now() - STATS_WINDOW_SECONDS
+  const { anonymous, dayStart } = await managedSpace(c, groupId)
+  const since = Math.max(dayStart, now() - STATS_WINDOW_SECONDS)
+  // 跨日才收到的回调也属于前一天的任务。
+  const currentAttempt = `x.finished_at>=?3 AND (?3=0 OR EXISTS(
+    SELECT 1 FROM image_jobs j WHERE j.id=x.job_id AND j.group_id=x.group_id AND j.created_at>=?3))`
   const { results } = await c.env.DB.prepare(`SELECT p.id,p.kind,p.model,p.paused,p.deleted_at,p.cooldown_until,p.max_concurrency,
       COALESCE(o.nick,o.name,o.username,'已注销') AS owner_name,b.name AS bot_name,
       g.label,g.priority,g.revoked_at,g.disabled_at,COALESCE(d.nick,d.name,d.username) AS disabled_name,
       a.ok,a.faults,a.refused,a.last_ok,
-      (SELECT finished_at FROM image_job_attempts x WHERE x.provider_id=p.id AND x.group_id=g.group_id AND ${channelFault} ORDER BY finished_at DESC,id DESC LIMIT 1) AS last_fault_at,
-      (SELECT reason FROM image_job_attempts x WHERE x.provider_id=p.id AND x.group_id=g.group_id AND ${channelFault} ORDER BY finished_at DESC,id DESC LIMIT 1) AS last_fault_reason,
-      (SELECT detail FROM image_job_attempts x WHERE x.provider_id=p.id AND x.group_id=g.group_id AND ${channelFault} ORDER BY finished_at DESC,id DESC LIMIT 1) AS last_fault_detail,
-      (SELECT COUNT(*) FROM image_jobs j WHERE j.provider_id=p.id AND j.status='running') AS running
+      (SELECT finished_at FROM image_job_attempts x WHERE x.provider_id=p.id AND x.group_id=g.group_id AND ${currentAttempt} AND ${channelFault} ORDER BY finished_at DESC,id DESC LIMIT 1) AS last_fault_at,
+      (SELECT reason FROM image_job_attempts x WHERE x.provider_id=p.id AND x.group_id=g.group_id AND ${currentAttempt} AND ${channelFault} ORDER BY finished_at DESC,id DESC LIMIT 1) AS last_fault_reason,
+      (SELECT detail FROM image_job_attempts x WHERE x.provider_id=p.id AND x.group_id=g.group_id AND ${currentAttempt} AND ${channelFault} ORDER BY finished_at DESC,id DESC LIMIT 1) AS last_fault_detail,
+      (SELECT COUNT(*) FROM image_jobs j WHERE j.provider_id=p.id AND j.group_id=g.group_id AND j.created_at>=?3 AND j.status='running') AS running
     FROM image_provider_groups g JOIN image_providers p ON p.id=g.provider_id
     LEFT JOIN users o ON o.id=p.owner_id LEFT JOIN users d ON d.id=g.disabled_by
     LEFT JOIN chat_bot_installations i ON i.id=p.bot_installation_id LEFT JOIN users b ON b.id=i.bot_id
     LEFT JOIN (SELECT provider_id,SUM(outcome='succeeded') AS ok,SUM(${channelFault}) AS faults,
         SUM(outcome='refused' AND reason='content_policy') AS refused,MAX(CASE WHEN outcome='succeeded' THEN finished_at END) AS last_ok
-      FROM image_job_attempts WHERE group_id=? AND finished_at>? GROUP BY provider_id) a ON a.provider_id=p.id
-    WHERE g.group_id=? AND (p.deleted_at IS NULL AND g.revoked_at IS NULL OR g.disabled_at IS NOT NULL OR a.provider_id IS NOT NULL)
+      FROM image_job_attempts x WHERE group_id=?1 AND finished_at>=?2 AND ${currentAttempt} GROUP BY provider_id) a ON a.provider_id=p.id
+    WHERE g.group_id=?1 AND g.member_joined_at>=?3 AND (p.deleted_at IS NULL AND g.revoked_at IS NULL OR g.disabled_at IS NOT NULL OR a.provider_id IS NOT NULL)
     ORDER BY p.deleted_at IS NOT NULL,g.revoked_at IS NOT NULL,g.priority DESC,p.created_at,p.id`)
-    .bind(groupId, since, groupId).all<ChannelRow>()
+    .bind(groupId, since, dayStart).all<ChannelRow>()
   const at = now()
-  return results.map(row => ({
-    id: row.id, name: imageChannelName(row), label: row.label, owner: row.owner_name, kind: row.kind as 'direct' | 'bot',
-    model: row.kind === 'bot' ? null : row.model, bot_name: row.bot_name, priority: row.priority, max_concurrency: row.max_concurrency,
-    // 状态优先级：主人已删除/撤销共享 > 群里停用 > 主人暂停 > 自动冷却 > 可用。
-    state: row.deleted_at !== null ? 'deleted' : row.revoked_at !== null ? 'unshared' : row.disabled_at !== null ? 'disabled'
-      : row.paused ? 'paused' : row.cooldown_until !== null && row.cooldown_until > at ? 'cooling' : 'active',
-    disabled: row.disabled_at !== null, disabled_by: row.disabled_name, disabled_at: row.disabled_at,
-    cooldown_until: row.cooldown_until !== null && row.cooldown_until > at ? row.cooldown_until : null, running: row.running,
-    stats: { days: 7, succeeded: row.ok ?? 0, faults: row.faults ?? 0, content_refused: row.refused ?? 0, last_succeeded_at: row.last_ok,
-      last_fault: row.last_fault_at === null ? null : { at: row.last_fault_at, reason: row.last_fault_reason,
-        text: IMAGE_ATTEMPT_REASONS[row.last_fault_reason ?? ''] ?? '失败', detail: row.last_fault_detail } },
+  return Promise.all(results.map(async row => {
+    if (anonymous) row = { ...row, id: await channelAlias(c, groupId, row.id), owner_name: '匿名成员',
+      model: null, bot_name: null, disabled_name: row.disabled_at === null ? null : '管理员', last_fault_detail: null }
+    return {
+      id: row.id, name: anonymous ? row.label ?? '匿名渠道 ' + row.id.slice(0, 6) : imageChannelName(row),
+      label: row.label, owner: row.owner_name, kind: row.kind as 'direct' | 'bot',
+      model: row.kind === 'bot' ? null : row.model, bot_name: row.bot_name, priority: row.priority, max_concurrency: row.max_concurrency,
+      // 状态优先级：主人已删除/撤销共享 > 群里停用 > 主人暂停 > 自动冷却 > 可用。
+      state: row.deleted_at !== null ? 'deleted' : row.revoked_at !== null ? 'unshared' : row.disabled_at !== null ? 'disabled'
+        : row.paused ? 'paused' : row.cooldown_until !== null && row.cooldown_until > at ? 'cooling' : 'active',
+      disabled: row.disabled_at !== null, disabled_by: row.disabled_name, disabled_at: row.disabled_at,
+      cooldown_until: row.cooldown_until !== null && row.cooldown_until > at ? row.cooldown_until : null, running: row.running,
+      stats: { days: dayStart ? 1 : 7, succeeded: row.ok ?? 0, faults: row.faults ?? 0, content_refused: row.refused ?? 0, last_succeeded_at: row.last_ok,
+        last_fault: row.last_fault_at === null ? null : { at: row.last_fault_at, reason: row.last_fault_reason,
+          text: IMAGE_ATTEMPT_REASONS[row.last_fault_reason ?? ''] ?? '失败', detail: row.last_fault_detail } },
+    }
   }))
 }
 
 export async function updateGroupImageChannel(c: C, id: string, groupId: number, body: Record<string, unknown>) {
-  const user = await managedSpace(c, groupId)
+  const { user, anonymous, dayStart } = await managedSpace(c, groupId)
+  const providerId = anonymous ? await channelByAlias(c, groupId, id) : id
   assertFields(body, ['disabled', 'label', 'priority'])
   if (!Object.keys(body).length) fail(400, '没有要修改的内容')
   const sets: string[] = [], args: (string | number | null)[] = []
@@ -372,19 +404,25 @@ export async function updateGroupImageChannel(c: C, id: string, groupId: number,
     sets.push('priority=?'); args.push(body.priority as number)
   }
   sets.push('managed_by=?', 'managed_at=?'); args.push(user.id, now())
-  changed(await c.env.DB.prepare(`UPDATE image_provider_groups SET ${sets.join(',')} WHERE provider_id=? AND group_id=?`)
-    .bind(...args, id, groupId).run())
+  changed(await c.env.DB.prepare(`UPDATE image_provider_groups SET ${sets.join(',')} WHERE provider_id=? AND group_id=? AND member_joined_at>=?`)
+    .bind(...args, providerId, groupId, dayStart).run())
   return (await listGroupImageChannels(c, groupId)).find(row => row.id === id) ?? null
 }
 
 export async function listGroupImageAttempts(c: C, groupId: number, providerId: string | null, before: number | null) {
-  await managedSpace(c, groupId)
+  const { anonymous, dayStart } = await managedSpace(c, groupId)
+  if (anonymous && providerId) providerId = await channelByAlias(c, groupId, providerId)
   const { results } = await c.env.DB.prepare(`SELECT x.id,x.job_id,x.provider_id,x.provider_kind,x.model,x.purpose,x.sent_at,x.finished_at,x.outcome,x.reason,x.detail,
       j.work_id,j.size,CASE WHEN j.id IS NULL THEN NULL ELSE COALESCE(r.nick,r.name,r.username,'已注销') END AS requester
-    FROM image_job_attempts x LEFT JOIN image_jobs j ON j.id=x.job_id LEFT JOIN users r ON r.id=j.requester_id
-    WHERE x.group_id=? AND (? IS NULL OR x.provider_id=?) AND (? IS NULL OR x.id<?)
-    ORDER BY x.id DESC LIMIT 51`).bind(groupId, providerId, providerId, before, before).all<{ id: number; reason: string | null } & Record<string, unknown>>()
-  const page = results.slice(0, 50).map(row => ({ ...row, reason_text: row.reason ? IMAGE_ATTEMPT_REASONS[row.reason] ?? row.reason : null }))
+    FROM image_job_attempts x LEFT JOIN image_jobs j ON j.id=x.job_id AND j.group_id=x.group_id LEFT JOIN users r ON r.id=j.requester_id
+    WHERE x.group_id=?1 AND (?2 IS NULL OR x.provider_id=?2) AND (?3 IS NULL OR x.id<?3)
+      AND x.finished_at>=?4 AND (?4=0 OR j.created_at>=?4)
+    ORDER BY x.id DESC LIMIT 51`).bind(groupId, providerId, before, dayStart).all<{ id: number; provider_id: string; reason: string | null } & Record<string, unknown>>()
+  const page = await Promise.all(results.slice(0, 50).map(async row => ({
+    ...row, reason_text: row.reason ? IMAGE_ATTEMPT_REASONS[row.reason] ?? '失败' : null,
+    ...(anonymous ? { provider_id: await channelAlias(c, groupId, row.provider_id), job_id: null, work_id: null,
+      requester: row.requester === null ? null : '匿名成员', model: null, detail: null } : {})
+  })))
   return { attempts: page, next: results.length > 50 ? page.at(-1)!.id : null }
 }
 

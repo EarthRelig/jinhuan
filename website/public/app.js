@@ -11522,6 +11522,10 @@ function chatPane(g, { onHead, onDestroy, targetDocument = document, topBarsTogg
     if (extras.length) bar.insertBefore(tb('more', '更多聊天操作', e => openPop(e.currentTarget,
       h('div', { class: 'menu-list' }, extras.map(b => h('button', { class: 'menu-item', type: 'button', onclick: () => { closePop(); b.click() } }, b.title))),
       { key: 'cm-more' + g.id, up: true }), { class: 'cm-ibtn cm-mobile-more' }), sendBtn)
+    if (compose.classList.contains('cskin-reply-yimao-simao')) {
+      bar.before(h('div', { class: 'cm-compose-editor' }, reply, att.el, att.input, fileIn, ta))
+      bar.prepend(h('div', { class: 'cm-bar-scroll' }, [...bar.children].filter(el => el !== sendBtn)))
+    }
   }
 
   function quoteMsg(m) {
